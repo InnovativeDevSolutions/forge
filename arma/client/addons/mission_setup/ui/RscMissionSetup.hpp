@@ -8,7 +8,18 @@ class RscMissionSetup {
     onLoad = "uiNamespace setVariable ['RscMissionSetup', _this select 0]";
     onUnLoad = "uiNamespace setVariable ['RscMissionSetup', nil]";
 
-    class controlsBackground {};
+    class controlsBackground {
+        // Solid black behind the setup window so the briefing map and the
+        // mission-load screen don't show through. Closes with the dialog.
+        class Backdrop: RscText {
+            idc = -1;
+            x = "safeZoneXAbs";
+            y = "safeZoneY";
+            w = "safeZoneWAbs";
+            h = "safeZoneH";
+            colorBackground[] = {0, 0, 0, 1};
+        };
+    };
     class controls {
         class Browser: RscText {
             type = 106;
