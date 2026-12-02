@@ -1,12 +1,12 @@
 //! Store checkout command for the Arma 3 server extension.
 //!
-//! TODO(bridge): checkout stays local. It is a hot-state transaction
-//! over the in-memory bank/org/locker/vlocker/vgarage services, and
-//! the API's `POST /store/checkout` is a separate server-side flow
-//! that charges and grants against API-side records — which requires
-//! the bank and org domains to be bridged first. Durability of a
-//! checkout still flows through the bridged repositories when the
-//! individual hot states are saved (`save` on each domain).
+//! Checkout runs here on purpose, not through the API's
+//! `POST /store/checkout`. It is one transaction over the server's live
+//! in-memory bank/org/locker/vlocker/vgarage copies, which are what players
+//! see in game. The API checkout charges and grants against the stored
+//! records instead, so using it would bypass (and then be overwritten by) the
+//! live copies. Durability still goes through the API: each domain saves its
+//! hot state to forge-webapi on autosave, disconnect and mission end.
 
 use arma_rs::Group;
 use forge_models::{StoreCheckoutContext, StoreCheckoutResult};
