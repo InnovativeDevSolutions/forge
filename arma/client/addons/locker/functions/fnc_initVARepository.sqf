@@ -74,19 +74,19 @@ GVAR(VARepositoryBaseClass) = compileFinal createHashMapFromArray [
     }],
     ["applyItems", compileFinal {
         private _items = _self call ["get", ["items", []]];
-        [FORGE_Locker_Box, _items] call AFUNC(arsenal,addVirtualItems);
+        GVAR(ArsenalProvider) call ["addVirtualCargo", [FORGE_Locker_Box, "items", _items]];
     }],
     ["applyWeapons", compileFinal {
         private _weapons = _self call ["get", ["weapons", []]];
-        [FORGE_Locker_Box, _weapons] call AFUNC(arsenal,addVirtualItems);
+        GVAR(ArsenalProvider) call ["addVirtualCargo", [FORGE_Locker_Box, "weapons", _weapons]];
     }],
     ["applyMagazines", compileFinal {
         private _magazines = _self call ["get", ["magazines", []]];
-        [FORGE_Locker_Box, _magazines] call AFUNC(arsenal,addVirtualItems);
+        GVAR(ArsenalProvider) call ["addVirtualCargo", [FORGE_Locker_Box, "magazines", _magazines]];
     }],
     ["applyBackpacks", compileFinal {
         private _backpacks = _self call ["get", ["backpacks", []]];
-        [FORGE_Locker_Box, _backpacks] call AFUNC(arsenal,addVirtualItems);
+        GVAR(ArsenalProvider) call ["addVirtualCargo", [FORGE_Locker_Box, "backpacks", _backpacks]];
     }]
 ];
 

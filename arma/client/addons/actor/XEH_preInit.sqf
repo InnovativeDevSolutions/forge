@@ -9,17 +9,17 @@ private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
 #include "initSettings.inc.sqf"
 #include "initKeybinds.inc.sqf"
 
-["ace_refuel_started", {
-    params ["_source", "_target", "", "_unit"];
-    [SRPC(economy,FuelStart), [_source, _target, _unit]] call CFUNC(serverEvent);
-}] call CFUNC(addEventHandler);
+// Weapon handling goes through this provider so ACE stays optional.
+// forge_client_compat_ace replaces it with ACE weapon select when ACE is loaded.
+// (Fuel billing needs ACE refuel events; compat_ace registers those too.)
+GVAR(WeaponProvider) = createHashMapObject [[
+    ["#type", "VanillaWeaponProvider"],
+    ["holster", compileFinal {
+        params [["_unit", objNull, [objNull]]];
 
-["ace_refuel_tick", {
-    params ["_source", "_target", "_amount"];
-    [SRPC(economy,FuelTick), [_source, _target, _amount]] call CFUNC(serverEvent);
-}] call CFUNC(addEventHandler);
+        if (isNull _unit) exitWith { false };
 
-["ace_refuel_stopped", {
-    params ["_source", "_target"];
-    [SRPC(economy,FuelStop), [_source, _target]] call CFUNC(serverEvent);
-}] call CFUNC(addEventHandler);
+        _unit action ["SwitchWeapon", _unit, _unit, 100];
+        true
+    }]
+]];

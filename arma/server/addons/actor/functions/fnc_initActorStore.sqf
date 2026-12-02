@@ -34,7 +34,14 @@ GVAR(ActorModel) = compileFinal createHashMapObject [[
 
         if (isArray _loadoutConfig) exitWith { getArray _loadoutConfig };
 
-        [[],[],["hgun_P07_F","","","",["16Rnd_9x21_Mag",4,17],[],""],["U_BG_Guerrilla_6_1",[["FirstAidKit", 2],["ACE_EarPlugs",1]]],["V_Rangemaster_belt",[["16Rnd_9x21_Mag",4]]],[],"H_Cap_blk_ION","",["Binocular","","","",[],[],""],["ItemMap","ItemGPS","ItemRadio","ItemCompass","ItemWatch",""]]
+        // ACE earplugs only when ACE is loaded.
+
+        private _uniformItems = [["FirstAidKit", 2]];
+
+        if (isClass (configFile >> "CfgWeapons" >> "ACE_EarPlugs")) then { _uniformItems pushBack ["ACE_EarPlugs", 1]; };
+
+
+        [[],[],["hgun_P07_F","","","",["16Rnd_9x21_Mag",4,17],[],""],["U_BG_Guerrilla_6_1",_uniformItems],["V_Rangemaster_belt",[["16Rnd_9x21_Mag",4]]],[],"H_Cap_blk_ION","",["Binocular","","","",[],[],""],["ItemMap","ItemGPS","ItemRadio","ItemCompass","ItemWatch",""]]
     }],
     ["defaults", compileFinal {
         private _actor = createHashMap;

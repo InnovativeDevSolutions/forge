@@ -91,5 +91,5 @@ GVAR(resetMedicalSpectator) = {
     GETVAR(player,FORGE_isLoaded,false)
 }, {
     private _holster = GVAR(ActorRepository) call ["get", ["holster", true]];
-    if (_holster) then { [player] call AFUNC(weaponselect,putWeaponAway); };
+    if (_holster) then { GVAR(WeaponProvider) call ["holster", [player]]; };
 }] call CFUNC(waitUntilAndExecute);

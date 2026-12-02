@@ -8,6 +8,10 @@ private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
 
 #include "initSettings.inc.sqf"
 
+// IEDs get a vanilla "Defuse IED" hold action. forge_server_compat_ace sets
+// this to false so ACE's own defuse interaction is used instead.
+GVAR(vanillaDefuse) = true;
+
 call FUNC(TaskStateGateway);
 call FUNC(TaskLifecycleReporter);
 call FUNC(TaskCatalogStore);

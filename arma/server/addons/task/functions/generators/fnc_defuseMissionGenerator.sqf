@@ -294,7 +294,8 @@ GVAR(DefuseMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
         private _smallDevices = getArray (_defuseConfig >> "Devices" >> "small");
         private _largeDevices = getArray (_defuseConfig >> "Devices" >> "large");
         private _protectedClasses = getArray (_defuseConfig >> "Devices" >> "protected");
-        private _devicePool = _smallDevices + _largeDevices;
+        // The pools list ACE IEDs too; skip classes from mods that are not loaded.
+        private _devicePool = (_smallDevices + _largeDevices) select { isClass (configFile >> "CfgVehicles" >> _x) };
         if (_devicePool isEqualTo [] || _protectedClasses isEqualTo []) exitWith { [] };
 
         private _maxDevices = getNumber (_defuseConfig >> "maxDevices");

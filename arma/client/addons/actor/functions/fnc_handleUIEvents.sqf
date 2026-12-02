@@ -58,7 +58,7 @@ switch (_event) do {
         [_garageObject] spawn EFUNC(garage,openVG);
     };
     case "actor::open::org": { [] spawn EFUNC(org,openUI); };
-    case "actor::open::vlocker": { [FORGE_Locker_Box, player, false] spawn AFUNC(arsenal,openBox) };
+    case "actor::open::vlocker": { EGVAR(locker,ArsenalProvider) call ["open", [FORGE_Locker_Box, player]] };
     case "actor::open::phone": { [] spawn EFUNC(phone,openUI); };
     case "actor::open::iplayer": { hint "Player interaction is not yet implemented." };
     case "actor::open::store": { [] spawn EFUNC(store,openUI); };

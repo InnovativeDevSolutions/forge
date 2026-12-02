@@ -28,6 +28,7 @@ PREP_SUBDIR(generators,hvtMissionGenerator);
 
 PREP_SUBDIR(helpers,getEnemyFactionUnitPool);
 PREP_SUBDIR(helpers,getMissionSettingRange);
+PREP_SUBDIR(helpers,handleIedDefused);
 PREP_SUBDIR(helpers,handleTaskRewards);
 PREP_SUBDIR(helpers,parseTaskChainAttributes);
 PREP_SUBDIR(helpers,parseRewards);
