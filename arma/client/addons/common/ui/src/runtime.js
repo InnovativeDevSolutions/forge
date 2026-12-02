@@ -295,13 +295,25 @@
             ? document.createElementNS(SVG_NS, tag)
             : document.createElement(tag);
 
-        if (props && typeof props === "object") {
+        const hasProps = props && typeof props === "object";
+
+        if (hasProps) {
             Object.entries(props).forEach(([key, value]) => {
-                applyProp(node, key, value, isSvg);
+                if (key !== "value") {
+                    applyProp(node, key, value, isSvg);
+                }
             });
         }
 
         children.forEach((child) => appendChild(node, child));
+
+        // Set value after the children: a <select> has no options before
+        // then, so an earlier value would be dropped and the browser would
+        // show its first enabled option instead of the selected one.
+        if (hasProps && "value" in props) {
+            applyProp(node, "value", props.value, isSvg);
+        }
+
         return node;
     }
 
