@@ -6,9 +6,22 @@ class RscMapUI {
     fadeout = 0;
     duration = 1e+011;
     onLoad = "uiNamespace setVariable ['forge_client_cad_Display', _this select 0]; [_this select 0] call forge_client_cad_fnc_initUI;";
-    onUnLoad = "uiNamespace setVariable ['forge_client_cad_Display', nil]; uiNamespace setVariable ['forge_client_cad_MapCtrl', nil]; uiNamespace setVariable ['forge_client_cad_TopBarCtrl', nil]; uiNamespace setVariable ['forge_client_cad_BottomBarCtrl', nil]; uiNamespace setVariable ['forge_client_cad_SidePanelCtrl', nil]; uiNamespace setVariable ['forge_client_cad_DispatcherCtrl', nil]; if !(isNil 'forge_client_cad_CADRepository') then { forge_client_cad_CADRepository set ['isOpen', false]; };";
+    onUnLoad = "uiNamespace setVariable ['forge_client_cad_Display', nil]; uiNamespace setVariable ['forge_client_cad_MapCtrl', nil]; uiNamespace setVariable ['forge_client_cad_TopBarCtrl', nil]; uiNamespace setVariable ['forge_client_cad_BottomBarCtrl', nil]; uiNamespace setVariable ['forge_client_cad_SidePanelCtrl', nil]; uiNamespace setVariable ['forge_client_cad_DispatcherCtrl', nil]; uiNamespace setVariable ['forge_client_cad_FrameCtrl', nil]; if !(isNil 'forge_client_cad_CADRepository') then { forge_client_cad_CADRepository set ['isOpen', false]; };";
 
     class controlsBackground {
+        // Rugged tablet bezel (web page) drawn behind the screen. It extends
+        // 50px past the screen on every side: 10px outside room for the side
+        // buttons + 40px bezel. Keep in sync with --outer/--bezel in frame.css.
+        class FrameBrowser: RscText {
+            type = 106;
+            idc = 1007;
+            x = "safeZoneX + (safeZoneW * 0.1) - (50 * pixelW)";
+            y = "safeZoneY + (safeZoneH * 0.1) - (50 * pixelH)";
+            w = "(safeZoneW * 0.8) + (100 * pixelW)";
+            h = "(safeZoneH * 0.8) + (100 * pixelH)";
+            colorBackground[] = {0, 0, 0, 0};
+        };
+
         class SurfaceBackground: RscText {
             idc = -1;
             x = "safeZoneX + (safeZoneW * 0.1)";

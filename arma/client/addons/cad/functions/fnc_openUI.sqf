@@ -29,6 +29,8 @@ private _topBarCtrl = _display displayCtrl 1002;
 private _bottomBarCtrl = _display displayCtrl 1003;
 private _sidePanelCtrl = _display displayCtrl 1005;
 private _dispatcherCtrl = _display displayCtrl 1006;
+private _frameCtrl = _display displayCtrl 1007;
+uiNamespace setVariable [QGVAR(FrameCtrl), _frameCtrl];
 
 {
     _x ctrlAddEventHandler ["JSDialog", {
@@ -41,6 +43,7 @@ _topBarCtrl ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\topbar.html)];
 _bottomBarCtrl ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\bottombar.html)];
 _sidePanelCtrl ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\sidepanel.html)];
 _dispatcherCtrl ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\dispatcher.html)];
+_frameCtrl ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\frame.html)];
 
 if !(isNil QGVAR(CADRepository)) then {
     GVAR(CADRepository) call ["setOpen", [true]];

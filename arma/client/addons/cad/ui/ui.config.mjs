@@ -58,6 +58,11 @@ export default {
             sources: ["src/styles/dispatcher.css"],
         },
         {
+            name: "CAD device frame styles",
+            output: "cad-frame.css",
+            sources: ["src/styles/frame.css"],
+        },
+        {
             name: "CAD bottombar styles",
             output: "cad-bottombar.css",
             sources: ["src/styles/bottombar.css"],
@@ -78,6 +83,11 @@ export default {
             name: "CAD dispatcher page",
             output: "dispatcher.html",
             source: "src/dispatcher.html",
+        },
+        {
+            name: "CAD device frame page",
+            output: "frame.html",
+            source: "src/frame.html",
         },
         {
             name: "CAD bottombar page",
