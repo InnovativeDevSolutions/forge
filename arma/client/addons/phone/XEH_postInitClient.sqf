@@ -1,5 +1,8 @@
 #include "script_component.hpp"
 
+// Not in the main menu background scene: no server to load from there.
+if !(IN_MISSION) exitWith {};
+
 [{
     GETVAR(player,FORGE_isLoaded,false)
 }, {
