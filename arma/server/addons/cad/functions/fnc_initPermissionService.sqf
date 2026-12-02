@@ -28,17 +28,24 @@ GVAR(PermissionServiceBaseClass) = compileFinal createHashMapFromArray [
         if (_uid isEqualTo "") exitWith { false };
 
         private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_uid]];
+
+        // Default-org CEO and dispatcher slots ("ceo" / "dispatch" in mission.sqm).
+        // Checked before loading the org record: the default org may have no
+        // stored record, which used to refuse these slots before they were seen.
+        private _isDispatchSlot = false;
+        if (_orgID isEqualTo "default") then {
+            private _player = [_uid] call EFUNC(common,getPlayer);
+            if (_player isNotEqualTo objNull) then {
+                _isDispatchSlot = (toLowerANSI (vehicleVarName _player)) in ["ceo", "dispatch"];
+            };
+        };
+        if (_isDispatchSlot) exitWith { true };
+
+        // The owner (CEO) of the player's own organisation.
         private _org = EGVAR(org,OrgStore) call ["loadById", [_orgID]];
         if (_org isEqualTo createHashMap) exitWith { false };
 
-        private _owner = _org getOrDefault ["owner", ""];
-        if (_owner isEqualTo _uid) exitWith { true };
-
-        private _player = [_uid] call EFUNC(common,getPlayer);
-        if (_player isEqualTo objNull) exitWith { false };
-
-        private _playerVar = toLowerANSI (vehicleVarName _player);
-        (_orgID isEqualTo "default") && { _playerVar in ["ceo", "dispatch"] }
+        (_org getOrDefault ["owner", ""]) isEqualTo _uid
     }],
     ["isDispatcherOnline", compileFinal {
         // True when any connected player can dispatch. While none is, group
