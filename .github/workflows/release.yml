@@ -1,0 +1,147 @@
+name: Release
+
+# Builds the shared, client and server mods (with the server extension DLL)
+# and publishes them as a GitHub release.
+#
+# Start a release by pushing a version tag:
+#   git tag v1.2.0
+#   git push origin v1.2.0
+# or run this workflow by hand (Actions > Release > Run workflow) and enter
+# the version; the tag is then created on the selected commit.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.2.0 (tagged as v1.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $raw = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_VERSION } else { $env:GITHUB_REF_NAME }
+          $version = $raw.Trim() -replace '^v', ''
+          if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+            throw "Version '$raw' is not MAJOR.MINOR.PATCH (for example 1.2.0 or v1.2.0)."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+
+      - name: Stop if the release already exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view '${{ steps.version.outputs.tag }}' --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Release ${{ steps.version.outputs.tag }} already exists." }
+          exit 0
+
+      # hemtt reads the mod version from script_version.hpp; it ends up in
+      # mod.cpp, the bikey and bisign names.
+      - name: Stamp version into the mods
+        run: |
+          $major, $minor, $patch = '${{ steps.version.outputs.version }}'.Split('.')
+          foreach ($project in 'mod', 'client', 'server') {
+            $file = "arma/$project/addons/main/script_version.hpp"
+            $text = (Get-Content $file -Raw) `
+              -replace '(?m)^#define MAJOR \d+', "#define MAJOR $major" `
+              -replace '(?m)^#define MINOR \d+', "#define MINOR $minor" `
+              -replace '(?m)^#define PATCH \d+', "#define PATCH $patch" `
+              -replace '(?m)^#define BUILD \d+', '#define BUILD 0'
+            Set-Content -Path $file -Value $text -NoNewline
+            Write-Host "$file -> $major.$minor.$patch"
+          }
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build web UIs
+        run: |
+          npm ci
+          npm run build:webui
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build server extension
+        run: cargo build --release --locked -p forge-server
+
+      # Pinned to the version used for local builds; bump it deliberately.
+      - name: Set up HEMTT
+        uses: arma-actions/hemtt@v1
+        with:
+          version: v1.24.0
+
+      - name: Build mods
+        run: |
+          foreach ($project in 'mod', 'client', 'server') {
+            Push-Location "arma/$project"
+            hemtt release --no-archive
+            if ($LASTEXITCODE -ne 0) { throw "hemtt release failed for $project" }
+            Pop-Location
+          }
+
+      # Each zip holds one @mod folder, ready to drop into the Arma directory.
+      # The extension DLL sits in the root of @forge_server, next to
+      # config.example.toml.
+      - name: Package release
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $dist = New-Item -ItemType Directory -Force dist
+          $stage = New-Item -ItemType Directory -Force stage
+          $mods = @{ mod = '@forge_mod'; client = '@forge_client'; server = '@forge_server' }
+          foreach ($project in $mods.Keys) {
+            $folder = Join-Path $stage $mods[$project]
+            Copy-Item -Recurse "arma/$project/.hemttout/release" $folder
+            if ($project -eq 'server') {
+              Copy-Item target/release/forge_server_x64.dll $folder
+            }
+            Compress-Archive -Path $folder -DestinationPath (Join-Path $dist "$($mods[$project])-$version.zip")
+          }
+          Copy-Item target/release/forge_server_x64.dll $dist
+          Get-ChildItem $dist | Format-Table Name, Length
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-${{ steps.version.outputs.version }}
+          path: dist/*
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          gh release create $tag (Get-ChildItem dist).FullName `
+            --repo $env:GITHUB_REPOSITORY `
+            --target $env:GITHUB_SHA `
+            --title "Forge $tag" `
+            --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "Creating release $tag failed" }
