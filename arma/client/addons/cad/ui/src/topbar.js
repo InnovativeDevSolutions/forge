@@ -3,6 +3,60 @@ window.cadTopbar = {
     dispatchView: "board",
     currentGroup: null,
     session: {},
+    // Role/status picked in the dropdowns but not applied yet, e.g. { status: "danger" }.
+    pending: {},
+    pendingGroupId: null,
+    selectFor(field) {
+        return document.getElementById(
+            field === "role" ? "operatorRoleSelect" : "operatorStatusSelect",
+        );
+    },
+    savedValue(field) {
+        const fallback = field === "role" ? "infantry" : "available";
+        return (this.currentGroup && this.currentGroup[field]) || fallback;
+    },
+    refreshApply() {
+        const button = document.getElementById("operatorApplyBtn");
+        const changed = Object.keys(this.pending);
+        button.disabled = changed.length === 0;
+        button.classList.toggle("is-dirty", changed.length > 0);
+        button.title =
+            changed.length === 0
+                ? "No changes to apply"
+                : `Apply ${changed.join(" and ")} change`;
+
+        ["role", "status"].forEach((field) => {
+            this.selectFor(field).classList.toggle(
+                "is-pending",
+                field in this.pending,
+            );
+        });
+    },
+    applyPending() {
+        if (!this.currentGroup || Object.keys(this.pending).length === 0) {
+            return;
+        }
+
+        const groupID = this.currentGroup.groupId || "";
+        if ("role" in this.pending) {
+            window.mapUI.sendEvent("cad::groups::role", {
+                groupID,
+                role: this.pending.role,
+            });
+            this.currentGroup.role = this.pending.role;
+        }
+        if ("status" in this.pending) {
+            window.mapUI.sendEvent("cad::groups::status", {
+                groupID,
+                status: this.pending.status,
+            });
+            this.currentGroup.status = this.pending.status;
+        }
+
+        // Treat as saved; if the server rejects it, the next state resets it.
+        this.pending = {};
+        this.refreshApply();
+    },
     init() {
         document.getElementById("btnClose").addEventListener("click", () => {
             window.mapUI.sendEvent("map::close", null);
@@ -38,32 +92,23 @@ window.cadTopbar = {
                 });
             });
 
-        document
-            .getElementById("operatorRoleBtn")
-            .addEventListener("click", () => {
-                if (!this.currentGroup) {
-                    return;
+        // Role and status share one Apply button. Picking a value only marks
+        // it pending; Apply sends just the fields that differ from the group.
+        ["role", "status"].forEach((field) => {
+            this.selectFor(field).addEventListener("change", (event) => {
+                const saved = this.savedValue(field);
+                if (event.target.value === saved) {
+                    delete this.pending[field];
+                } else {
+                    this.pending[field] = event.target.value;
                 }
-
-                window.mapUI.sendEvent("cad::groups::role", {
-                    groupID: this.currentGroup.groupId || "",
-                    role: document.getElementById("operatorRoleSelect").value,
-                });
+                this.refreshApply();
             });
+        });
 
         document
-            .getElementById("operatorStatusBtn")
-            .addEventListener("click", () => {
-                if (!this.currentGroup) {
-                    return;
-                }
-
-                window.mapUI.sendEvent("cad::groups::status", {
-                    groupID: this.currentGroup.groupId || "",
-                    status: document.getElementById("operatorStatusSelect")
-                        .value,
-                });
-            });
+            .getElementById("operatorApplyBtn")
+            .addEventListener("click", () => this.applyPending());
 
         window.mapUI.sendEvent("cad::topbar::ready", {});
     },
@@ -150,12 +195,27 @@ window.cadTopbar = {
             ? this.formatLocation(this.currentGroup)
             : "Unavailable";
 
-        if (this.currentGroup) {
-            document.getElementById("operatorRoleSelect").value =
-                this.currentGroup.role || "infantry";
-            document.getElementById("operatorStatusSelect").value =
-                this.currentGroup.status || "available";
+        // Keep a choice the player hasn't applied yet instead of overwriting it
+        // with the incoming state, unless they've switched to another group.
+        const groupId = this.currentGroup ? this.currentGroup.groupId : null;
+        if (groupId !== this.pendingGroupId) {
+            this.pending = {};
+            this.pendingGroupId = groupId;
         }
+
+        if (this.currentGroup) {
+            ["role", "status"].forEach((field) => {
+                if (this.pending[field] === this.savedValue(field)) {
+                    delete this.pending[field];
+                }
+                this.selectFor(field).value =
+                    field in this.pending
+                        ? this.pending[field]
+                        : this.savedValue(field);
+            });
+        }
+
+        this.refreshApply();
     },
 };
 

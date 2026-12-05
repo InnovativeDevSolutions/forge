@@ -3,7 +3,6 @@
     const { portalData } = OrgPortal.data;
     const store = OrgPortal.store;
     const getters = OrgPortal.getters;
-    const registryStore = window.RegistryApp.store;
 
     class OrgPortalActions {
         constructor() {
@@ -33,22 +32,9 @@
             return el ? el.value : "";
         }
 
-        closePortal() {
-            const bridge = window.RegistryApp
-                ? window.RegistryApp.bridge
-                : null;
-
-            if (bridge && typeof bridge.close === "function") {
-                bridge.close({});
-                return;
-            }
-
-            if (registryStore) {
-                registryStore.setView("home");
-            }
-        }
-
-        openModal(type) {
+        // uid preselects the member in member dialogs (transfer, credit,
+        // remove).
+        openModal(type, uid) {
             if (
                 (type === "payroll" ||
                     type === "transfer" ||
@@ -62,7 +48,10 @@
                 return;
             }
 
-            if (type === "invite" && !getters.canManageMembers()) {
+            if (
+                (type === "invite" || type === "remove") &&
+                !getters.canManageMembers()
+            ) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can invite players.",
@@ -78,21 +67,14 @@
                 return;
             }
 
-            store.setModal({ type });
+            store.setModal({ type, uid: uid || "" });
         }
 
         closeModal() {
             store.setModal(null);
         }
 
-        toggleInviteMenu() {
-            store.setInviteMenuOpen(!store.getInviteMenuOpen());
-        }
-
-        closeInviteMenu() {
-            store.setInviteMenuOpen(false);
-        }
-
+        // Roster only: there is no server event for removing a member yet.
         removeMember(member) {
             if (!getters.canManageMembers()) {
                 return false;
@@ -398,7 +380,6 @@
                 return false;
             }
 
-            this.closeInviteMenu();
             return bridge.requestAcceptInvite({ orgId });
         }
 
@@ -415,7 +396,6 @@
                 return false;
             }
 
-            this.closeInviteMenu();
             return bridge.requestDeclineInvite({ orgId });
         }
     }

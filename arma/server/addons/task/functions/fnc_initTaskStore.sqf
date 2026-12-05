@@ -158,6 +158,12 @@ GVAR(TaskStore) = createHashMapObject [[
 
         if (_taskID isEqualTo "") exitWith { false };
 
+        // Log finished tasks before their participants and ownership are dropped.
+        private _finalStatus = toLowerANSI (GVAR(TaskCatalogStore) call ["getTaskStatus", [_taskID]]);
+        if (_finalStatus in ["succeeded", "failed"]) then {
+            GVAR(TaskLifecycleReporter) call ["logTaskCompletion", [_taskID, _finalStatus]];
+        };
+
         _self call ["emitTaskLifecycleEvent", ["task.cleared", _taskID, "cleared", createHashMap]];
 
         GVAR(TaskLifecycleReporter) call ["clearTaskLifecycle", [_taskID]];

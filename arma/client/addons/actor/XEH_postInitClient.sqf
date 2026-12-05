@@ -1,5 +1,8 @@
 #include "script_component.hpp"
 
+// Not in the main menu background scene: no server to load from there.
+if !(IN_MISSION) exitWith {};
+
 removeAllWeapons player;
 removeAllAssignedItems player;
 removeUniform player;
@@ -88,5 +91,5 @@ GVAR(resetMedicalSpectator) = {
     GETVAR(player,FORGE_isLoaded,false)
 }, {
     private _holster = GVAR(ActorRepository) call ["get", ["holster", true]];
-    if (_holster) then { [player] call AFUNC(weaponselect,putWeaponAway); };
+    if (_holster) then { GVAR(WeaponProvider) call ["holster", [player]]; };
 }] call CFUNC(waitUntilAndExecute);

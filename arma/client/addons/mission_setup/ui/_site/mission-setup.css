@@ -1,17 +1,24 @@
+/*
+ * FORGE framework look: navy title/action bars (same gradient as the shared
+ * WindowTitleBar) around light "paper" content with white cards.
+ */
 :root {
-    --bg-app: rgba(9, 12, 18, 0.88);
-    --surface: rgba(20, 24, 33, 0.9);
-    --border: rgba(255, 255, 255, 0.1);
-    --border-strong: rgba(255, 255, 255, 0.2);
-    --text-main: rgba(245, 248, 255, 0.92);
-    --text-muted: rgba(245, 248, 255, 0.62);
-    --text-subtle: rgba(245, 248, 255, 0.42);
-    --accent: rgba(104, 196, 255, 0.95);
-    --accent-soft: rgba(104, 196, 255, 0.13);
-    --accent-wash: rgba(41, 69, 93, 0.18);
-    --danger: rgba(255, 138, 128, 0.95);
-    --danger-bg: rgba(92, 18, 18, 0.78);
-    --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    --navy: linear-gradient(180deg, #12325b 0%, #0d2643 100%);
+    --navy-border: #214978;
+    --paper: #e4e3df;
+    --paper-2: #ece8e2;
+    --card: #ffffff;
+    --stroke: rgba(74, 91, 110, 0.2);
+    --stroke-strong: rgba(20, 46, 79, 0.28);
+    --text-main: #1f2d3d;
+    --text-muted: #6a7787;
+    --accent: #12365d;
+    --accent-mid: #275a8c;
+    --on-navy: #f4f8fd;
+    --on-navy-muted: rgba(214, 227, 241, 0.72);
+    --danger: #a33a3a;
+    --danger-bg: #f8e2e0;
+    --font: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
 }
 
 * {
@@ -26,15 +33,18 @@ body,
     margin: 0;
 }
 
+/* The window is painted on .shell: a body background in a transparent web
+   control lands on the page canvas, which the game does not draw. */
+html,
+body {
+    background: transparent;
+}
+
 body {
     overflow: hidden;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-family: var(--font);
+    font-size: 14px;
     color: var(--text-main);
-    background:
-        radial-gradient(circle at top left, var(--accent-wash), transparent 30%),
-        linear-gradient(180deg, rgba(9, 14, 20, 0.96), rgba(15, 22, 31, 0.98)),
-        var(--bg-app);
-    backdrop-filter: blur(16px);
 }
 
 button,
@@ -51,101 +61,132 @@ button {
     height: 100%;
     display: grid;
     grid-template-rows: auto 1fr auto;
+    overflow: hidden;
+    border: 1px solid var(--navy-border);
+    border-radius: 14px;
+    background: var(--paper);
 }
 
+/* ---- title bar ---- */
+
 .titlebar {
-    min-height: 2.5rem;
-    padding: 0 1.1rem;
+    min-height: 3.5rem;
+    padding: 0.65rem 0.8rem 0.7rem 1.1rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-    background: linear-gradient(90deg, rgba(16, 22, 31, 0.96), rgba(19, 26, 36, 0.94) 55%, rgba(15, 20, 28, 0.96));
+    background: var(--navy);
+    border-bottom: 1px solid var(--navy-border);
+    box-shadow: 0 8px 18px rgba(18, 50, 91, 0.18);
+    color: var(--on-navy);
 }
 
 .brand {
     display: flex;
-    align-items: baseline;
-    gap: 0.8rem;
+    flex-direction: column;
+    gap: 0.15rem;
 }
 
 .kicker {
-    color: var(--accent);
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
+    color: var(--accent-mid);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
+}
+
+.titlebar .kicker {
+    color: var(--on-navy-muted);
+    font-size: 0.64rem;
+    letter-spacing: 0.18em;
 }
 
 .title {
     font-size: 1rem;
     font-weight: 700;
-}
-
-option {
-    background: rgb(20, 24, 33);
-    color: rgb(245, 248, 255);
+    letter-spacing: -0.02em;
 }
 
 .close {
     width: 2rem;
     height: 2rem;
-    border: 1px solid var(--border);
-    background: rgba(255, 96, 96, 0.1);
-    color: rgba(255, 220, 220, 0.95);
-    font-size: 1.15rem;
+    border: 1px solid rgba(197, 220, 243, 0.16);
+    border-radius: 0.38rem;
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(237, 244, 251, 0.95);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-transform: uppercase;
 }
+
+.close:hover {
+    background: rgba(185, 67, 67, 0.9);
+    border-color: rgba(255, 222, 222, 0.45);
+}
+
+/* ---- content ---- */
 
 .content {
     min-height: 0;
-    padding: 0.75rem 1rem;
-    overflow: hidden;
+    padding: 1rem 1.1rem;
+    overflow: auto;
     display: flex;
     align-items: center;
 }
 
 .grid {
     width: min(94rem, 100%);
-    max-width: 94rem;
     margin: 0 auto;
     display: grid;
     grid-template-columns: minmax(28rem, 1.35fr) minmax(18rem, 0.8fr) minmax(20rem, 0.85fr);
-    gap: 0.75rem;
+    gap: 0.9rem;
+    align-items: stretch;
 }
 
 .panel {
     min-width: 0;
-    border: 1px solid var(--border);
-    background: linear-gradient(180deg, rgba(23, 31, 40, 0.86), var(--surface) 9rem);
-    box-shadow: var(--shadow);
+    overflow: hidden;
+    border: 1px solid var(--stroke);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 10px 26px rgba(18, 36, 57, 0.08);
 }
 
+/* Navy card headers, like the CAD modules. */
 .panel-head {
-    padding: 0.65rem 0.85rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 0.95rem;
+    background: var(--navy);
+    border-bottom: 1px solid var(--navy-border);
+}
+
+.panel-head .kicker {
+    color: var(--on-navy-muted);
 }
 
 .panel-head h1,
 .panel-head h2 {
     margin: 0.2rem 0 0;
-    font-size: 1.02rem;
+    color: var(--on-navy);
+    font-size: 1rem;
+    font-weight: 650;
     letter-spacing: 0;
 }
 
 .form {
-    padding: 0.7rem 0.85rem 0.85rem;
+    padding: 0.85rem 0.95rem 1rem;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
+    gap: 0.6rem 0.7rem;
 }
 
 .form.compact {
-    gap: 0.55rem;
+    gap: 0.6rem 0.7rem;
 }
 
 .field {
     display: grid;
-    gap: 0.28rem;
+    gap: 0.3rem;
+    align-content: start;
 }
 
 .wide {
@@ -155,43 +196,74 @@ option {
 .timer-row {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 0.95fr);
-    gap: 0.5rem;
+    gap: 0.7rem;
 }
 
 label {
-    color: var(--text-subtle);
-    font-size: 0.62rem;
-    font-weight: 800;
+    color: var(--text-muted);
+    font-size: 0.64rem;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
-.toggle {
-    min-height: 2.65rem;
-    padding: 0 0.85rem;
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    border: 1px solid var(--border);
-    background: rgba(24, 31, 40, 0.9);
+input,
+select {
+    width: 100%;
+    min-height: 2.1rem;
+    padding: 0 0.65rem;
+    border: 1px solid var(--stroke-strong);
+    border-radius: 8px;
+    background: #fbfaf8;
     color: var(--text-main);
+    font-size: 0.86rem;
+}
+
+input:hover,
+select:hover {
+    border-color: rgba(18, 54, 93, 0.42);
+}
+
+option {
+    background: #ffffff;
+    color: var(--text-main);
+}
+
+input:disabled {
+    opacity: 0.5;
+    background: var(--paper-2);
+}
+
+input:focus,
+select:focus,
+button:focus-visible {
+    outline: 2px solid rgba(39, 90, 140, 0.35);
+    outline-offset: 1px;
+    border-color: var(--accent-mid);
+}
+
+/* ---- switches ---- */
+
+.toggle,
+.provider-toggle {
+    min-height: 2.1rem;
+    padding: 0 0.65rem;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.7rem;
+    border: 1px solid var(--stroke-strong);
+    border-radius: 8px;
+    background: #fbfaf8;
+    color: var(--text-main);
+    cursor: pointer;
+    text-transform: none;
+    letter-spacing: 0;
 }
 
 .toggle input {
     width: 1rem;
     min-height: 1rem;
-}
-
-.provider-toggle {
-    min-height: 2rem;
-    padding: 0 0.65rem;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 0.75rem;
-    border: 1px solid var(--border);
-    background: rgba(24, 31, 40, 0.9);
-    color: var(--text-main);
 }
 
 .provider-toggle input {
@@ -201,43 +273,48 @@ label {
 }
 
 .switch {
-    width: 2.6rem;
-    height: 1.35rem;
+    width: 2.4rem;
+    height: 1.3rem;
     position: relative;
-    border: 1px solid var(--border-strong);
-    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--stroke-strong);
+    border-radius: 999px;
+    background: var(--paper-2);
+    transition:
+        background 120ms ease,
+        border-color 120ms ease;
 }
 
 .switch::after {
     content: "";
-    width: 0.9rem;
-    height: 0.9rem;
+    width: 0.95rem;
+    height: 0.95rem;
     position: absolute;
-    top: 0.16rem;
-    left: 0.18rem;
-    background: rgba(245, 248, 255, 0.86);
-    transition: transform 120ms ease, background 120ms ease;
+    top: 0.12rem;
+    left: 0.14rem;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(18, 36, 57, 0.3);
+    transition: transform 120ms ease;
 }
 
 .provider-toggle input:checked + .switch {
-    background: rgba(24, 86, 126, 0.95);
-    border-color: rgba(104, 196, 255, 0.34);
+    background: var(--accent-mid);
+    border-color: var(--accent);
 }
 
 .provider-toggle input:checked + .switch::after {
-    transform: translateX(1.2rem);
-    background: #ffffff;
+    transform: translateX(1.08rem);
 }
 
 .provider-toggle:focus-within {
-    outline: 2px solid rgba(104, 196, 255, 0.34);
-    outline-offset: 2px;
+    outline: 2px solid rgba(39, 90, 140, 0.35);
+    outline-offset: 1px;
 }
 
 .provider-copy {
     min-width: 0;
     display: grid;
-    gap: 0.1rem;
+    gap: 0.05rem;
 }
 
 .provider-copy strong,
@@ -248,48 +325,39 @@ label {
 }
 
 .provider-copy strong {
-    font-size: 0.86rem;
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
 
 .provider-copy small {
     color: var(--text-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
 
-input,
-select {
-    width: 100%;
-    min-height: 2rem;
-    padding: 0 0.65rem;
-    border: 1px solid var(--border);
-    background: rgba(24, 31, 40, 0.9);
-    color: var(--text-main);
-}
-
-input:disabled {
-    opacity: 0.45;
-}
-
-input:focus,
-select:focus,
-button:focus-visible {
-    outline: 2px solid rgba(104, 196, 255, 0.34);
-    outline-offset: 2px;
-}
+/* ---- summary ---- */
 
 .summary {
-    padding: 0.7rem 0.85rem 0.85rem;
+    padding: 0.5rem 0.95rem 0.85rem;
     display: grid;
-    gap: 0.42rem;
 }
 
 .summary-row {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    padding-bottom: 0.42rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.48rem 0;
+    border-bottom: 1px solid var(--stroke);
+    font-size: 0.86rem;
+}
+
+.summary-row:last-child {
+    border-bottom: 0;
 }
 
 .summary-row span {
@@ -297,53 +365,56 @@ button:focus-visible {
 }
 
 .summary-row strong {
+    color: var(--accent);
+    font-weight: 650;
     text-align: right;
 }
 
 .notice {
     margin-top: 1rem;
-    padding: 0.85rem 1rem;
-    color: var(--danger);
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(163, 58, 58, 0.35);
+    border-radius: 10px;
     background: var(--danger-bg);
-    border: 1px solid rgba(255, 107, 107, 0.38);
+    color: var(--danger);
+    font-weight: 600;
 }
 
+/* ---- action bar ---- */
+
 .actions {
-    padding: 0.6rem 1rem;
+    padding: 0.65rem 1rem;
     display: flex;
     justify-content: flex-end;
-    gap: 0.75rem;
-    border-top: 1px solid var(--border);
-    background: linear-gradient(90deg, rgba(11, 17, 24, 0.82), rgba(23, 31, 40, 0.86));
+    gap: 0.6rem;
+    background: var(--navy);
+    border-top: 1px solid var(--navy-border);
 }
 
 .btn {
     min-height: 2rem;
-    padding: 0.55rem 0.9rem;
-    border: 1px solid var(--border-strong);
-    background: rgba(24, 31, 40, 0.9);
-    color: var(--text-main);
-    font-size: 0.82rem;
-    font-weight: 800;
+    padding: 0 1rem;
+    border: 1px solid rgba(197, 220, 243, 0.2);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(237, 244, 251, 0.95);
+    font-size: 0.74rem;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
+.btn.secondary:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+/* Primary: light button on the navy bar, as in the CAD modals. */
 .btn.primary {
-    background: rgba(24, 86, 126, 0.95);
-    color: #ffffff;
-    border-color: rgba(104, 196, 255, 0.34);
+    border-color: #f5f3ef;
+    background: #f5f3ef;
+    color: var(--accent);
 }
 
 .btn.primary:hover {
-    background: rgba(32, 108, 156, 0.98);
-}
-
-.btn.secondary {
-    background: rgba(255, 255, 255, 0.03);
-}
-
-.btn.secondary:hover {
-    background: var(--accent-soft);
-    border-color: rgba(104, 196, 255, 0.28);
+    background: #ffffff;
 }

@@ -1,31 +1,58 @@
+/*
+ * The bars use the framework's navy chrome (same as the shared
+ * WindowTitleBar); common.css is the light paper theme for the content.
+ */
+:root {
+    --text: rgba(235, 243, 255, 0.96);
+    --muted: rgba(166, 189, 221, 0.85);
+    --muted2: rgba(166, 189, 221, 0.6);
+    --accent: rgba(214, 227, 241, 0.98);
+}
+
+html,
+body {
+    background: transparent;
+}
+
+/*
+ * The bar is painted on body::before, not on body itself: a body background
+ * is handed to the page canvas, which a transparent web control does not
+ * paint, so the footer came out see-through. Same approach as topbar.css.
+ */
 body {
     position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    min-height: 36px;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 20px;
-    background: linear-gradient(
-        90deg,
-        rgba(14, 19, 27, 0.96),
-        rgba(18, 23, 32, 0.93) 55%,
-        rgba(13, 18, 25, 0.96)
-    );
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 -12px 26px rgba(0, 0, 0, 0.24);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     overflow: hidden;
+}
+
+body::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgb(18, 50, 91) 0%,
+        rgb(13, 38, 67) 100%
+    );
+    border-top: 1px solid rgb(33, 73, 120);
+    z-index: 0;
+    pointer-events: none;
+}
+
+body > * {
+    position: relative;
+    z-index: 1;
 }
 
 .footer-brand,
 .footer-version {
     color: rgba(245, 248, 255, 0.8);
     font-size: 12px;
-    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.28);
+    text-shadow: 0 1px 10px rgba(0, 8, 20, 0.28);
 }
 
 .footer-brand {

@@ -4,7 +4,7 @@
  * File: fnc_handleUIEvents.sqf
  * Author: IDSolutions
  * Date: 2026-01-28
- * Last Update: 2026-04-06
+ * Last Update: 2026-12-01
  * Public: No
  *
  * Description:
@@ -32,10 +32,10 @@ diag_log format ["[FORGE:Client:Actor] Handling UI event: %1 with data: %2", _ev
 
 switch (_event) do {
     case "actor::get::actions": { GVAR(ActorRepository) call ["getNearbyActions", [_control]]; };
-    case "actor::close::menu": { closeDialog 1; };
+    case "actor::close::menu": {};
     case "actor::open::atm": { [true] spawn EFUNC(bank,openUI); };
     case "actor::open::bank": { [] spawn EFUNC(bank,openUI); };
-    case "actor::open::cad": { [] spawn EFUNC(cad,openUI); };
+    case "actor::open::tablet": { [] spawn EFUNC(tablet,openUI); };
     case "actor::open::device": { hint "Device interaction is not yet implemented."; };
     case "actor::open::missionSetup": {
         diag_log "[FORGE:Client:Actor] Requesting framework mission setup UI.";
@@ -57,8 +57,7 @@ switch (_event) do {
         };
         [_garageObject] spawn EFUNC(garage,openVG);
     };
-    case "actor::open::org": { [] spawn EFUNC(org,openUI); };
-    case "actor::open::vlocker": { [FORGE_Locker_Box, player, false] spawn AFUNC(arsenal,openBox) };
+    case "actor::open::vlocker": { EGVAR(locker,ArsenalProvider) call ["open", [FORGE_Locker_Box, player]] };
     case "actor::open::phone": { [] spawn EFUNC(phone,openUI); };
     case "actor::open::iplayer": { hint "Player interaction is not yet implemented." };
     case "actor::open::store": { [] spawn EFUNC(store,openUI); };
@@ -113,6 +112,9 @@ switch (_event) do {
     default { hint format ["Unhandled UI event: %1", _event]; };
 };
 
-if (_event isNotEqualTo "actor::get::actions") then { closeDialog 1; };
+// Close only our own menu; closeDialog would close whatever dialog is on top.
+if (_event isNotEqualTo "actor::get::actions") then {
+    (uiNamespace getVariable ["RscActorMenu", displayNull]) closeDisplay 1;
+};
 
 true;

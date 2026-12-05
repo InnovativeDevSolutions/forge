@@ -9,7 +9,8 @@ class CfgPatches {
         requiredVersion = REQUIRED_VERSION;
         requiredAddons[] = {
             "forge_client_common",
-            "forge_client_main"
+            "forge_client_main",
+            "forge_client_tablet"
         };
         units[] = {};
         weapons[] = {};
@@ -19,4 +20,4 @@ class CfgPatches {
 
 #include "CfgEventHandlers.hpp"
 #include "ui\RscCommon.hpp"
-#include "ui\RscOrg.hpp"
+#include "ui\TabletApp.hpp"

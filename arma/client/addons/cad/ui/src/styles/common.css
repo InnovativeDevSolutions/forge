@@ -1,20 +1,24 @@
+/*
+ * Framework paper theme for CAD content (same values as garage/store/bank).
+ * topbar.css and bottombar.css override these back to navy for the bars.
+ */
 :root {
-    --bg: rgba(9, 12, 18, 0.82);
-    --panel: rgba(20, 24, 33, 0.9);
-    --panel2: rgba(17, 21, 30, 0.82);
-    --stroke: rgba(255, 255, 255, 0.12);
-    --stroke2: rgba(255, 255, 255, 0.2);
-    --text: rgba(245, 248, 255, 0.92);
-    --muted: rgba(245, 248, 255, 0.62);
-    --muted2: rgba(245, 248, 255, 0.42);
-    --accent: rgba(104, 196, 255, 0.95);
-    --danger: rgba(255, 96, 96, 0.95);
-    --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    --bg: #e4e3df;
+    --panel: rgba(245, 243, 239, 0.97);
+    --panel2: #ece8e2;
+    --stroke: rgba(74, 91, 110, 0.2);
+    --stroke2: rgba(20, 46, 79, 0.18);
+    --text: #1f2d3d;
+    --muted: #6a7787;
+    --muted2: #8792a0;
+    --accent: #12365d;
+    --accent-mid: #275a8c;
+    --accent-soft: #dbe7f3;
+    --danger: #a33a3a;
+    --shadow: 0 16px 30px rgba(18, 36, 57, 0.12);
     --radius: 14px;
     --radius2: 10px;
-    --font:
-        ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial,
-        sans-serif;
+    --font: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
 }
 
 * {
@@ -32,8 +36,8 @@ body {
 }
 
 .btn {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(74, 91, 110, 0.2);
+    background: rgba(74, 91, 110, 0.06);
     padding: 8px 16px;
     border-radius: var(--radius2);
     font-size: 14px;
@@ -47,8 +51,8 @@ body {
 }
 
 .btn:hover {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(74, 91, 110, 0.14);
+    border-color: rgba(74, 91, 110, 0.32);
 }
 
 .btn:active {
@@ -58,7 +62,7 @@ body {
 .btn-close {
     background: rgba(255, 96, 96, 0.1);
     border-color: rgba(255, 96, 96, 0.25);
-    color: rgba(255, 220, 220, 0.95);
+    color: rgba(138, 61, 61, 1);
     font-weight: bold;
 }
 
@@ -72,7 +76,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(74, 91, 110, 0.2);
     border-radius: 999px;
-    border: 2px solid rgba(0, 0, 0, 0.1);
+    border: 2px solid rgba(18, 36, 57, 0.03);
 }

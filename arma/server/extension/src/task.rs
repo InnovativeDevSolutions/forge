@@ -5,12 +5,29 @@
 //!
 //! This state is intentionally transient and is reset during server task-store
 //! initialization so tasks start clean for each server or mission lifecycle.
+//!
+//! Task/CAD state is deliberately NOT bridged to forge-webapi. A live
+//! contract is mostly Arma world state (spawned units, waypoints,
+//! vehicles, objectives) that only exists on this server, so persisting
+//! the catalog record alone would leave dead `active` contracts after a
+//! restart. The API's CAD endpoints (`POST /cad/contracts` seed plus
+//! assign/accept/decline/complete) are there for a future cross-server
+//! contract board.
+//!
+//! What IS sent to the API is the history: `task:completion:log` posts one
+//! record per finished task (succeeded, failed or aborted) to
+//! `POST /tasks/completions` — outcome, participants, payout, org and
+//! server id. The write runs on the persistence worker so SQF never waits on
+//! the network.
 
 use arma_rs::Group;
 use forge_repositories::InMemoryTaskRepository;
 use forge_services::TaskStateService;
 use serde::Serialize;
+use serde_json::Value as JsonValue;
 use std::sync::LazyLock;
+
+use crate::api::{ApiClient, require_success};
 
 static TASK_SERVICE: LazyLock<TaskStateService<InMemoryTaskRepository>> =
     LazyLock::new(|| TaskStateService::new(InMemoryTaskRepository::new()));
@@ -54,7 +71,47 @@ pub fn group() -> Group {
                 .command("increment", increment_defuse_count)
                 .command("get", get_defuse_count),
         )
+        .group("completion", Group::new().command("log", log_completion))
         .command("clear", clear_task)
+}
+
+/// API path for the task completion log.
+const COMPLETION_PATH: &str = "/tasks/completions";
+
+/// `task:completion:log` — queue one completion record for the API.
+///
+/// Takes the record as a JSON object (built by `TaskInstanceBaseClass`
+/// cleanup). Only the shape is checked here; the API validates the fields.
+/// Returns `true` once queued; the write itself happens in the background and
+/// failures are logged by the persistence worker.
+pub(crate) fn log_completion(payload: String) -> String {
+    serialize_ok(queue_completion(&payload))
+}
+
+fn queue_completion(payload: &str) -> Result<(), String> {
+    let record = parse_completion(payload)?;
+    crate::enqueue_persistence_task("task", move || {
+        let client = ApiClient::configured()?;
+        let (status, body) = client.post(COMPLETION_PATH, Some(record))?;
+        require_success("POST", COMPLETION_PATH, status, body).map(|_| ())
+    });
+    Ok(())
+}
+
+fn parse_completion(payload: &str) -> Result<JsonValue, String> {
+    let record: JsonValue = serde_json::from_str(payload)
+        .map_err(|error| format!("Invalid task completion JSON: {error}"))?;
+    let object = record
+        .as_object()
+        .ok_or_else(|| "Task completion must be a JSON object".to_string())?;
+    let task_id = object
+        .get("taskId")
+        .and_then(JsonValue::as_str)
+        .unwrap_or_default();
+    if task_id.trim().is_empty() {
+        return Err("Task completion needs a taskId".to_string());
+    }
+    Ok(record)
 }
 
 pub(crate) fn list_active_catalog() -> String {
@@ -141,5 +198,23 @@ fn serialize_ok(result: Result<(), String>) -> String {
     match result {
         Ok(()) => "true".to_string(),
         Err(error) => format!("Error: {error}"),
+    }
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::parse_completion;
+
+    #[test]
+    fn accepts_a_completion_object() {
+        let record = parse_completion(r#"{"taskId":"attack_1","outcome":"failed"}"#).unwrap();
+        assert_eq!(record["outcome"], "failed");
+    }
+
+    #[test]
+    fn rejects_bad_payloads() {
+        assert!(parse_completion("not json").is_err());
+        assert!(parse_completion("[1,2]").is_err());
+        assert!(parse_completion(r#"{"taskId":"  "}"#).is_err());
     }
 }

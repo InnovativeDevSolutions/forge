@@ -195,23 +195,26 @@
                 const currentSource = String(
                     this.getSelectedPaymentSource() || "",
                 ).trim();
-                const sourceIds = paymentSources.map((source) =>
-                    String(source?.id || "").trim(),
-                );
+                const enabledIds = paymentSources
+                    .filter((source) => source?.enabled !== false)
+                    .map((source) => String(source?.id || "").trim())
+                    .filter(Boolean);
 
-                if (
-                    currentSource &&
-                    sourceIds.includes(currentSource) &&
-                    paymentSources.some(
-                        (source) =>
-                            String(source?.id || "").trim() === currentSource &&
-                            source?.enabled !== false,
-                    )
-                ) {
+                if (currentSource && enabledIds.includes(currentSource)) {
                     return;
                 }
 
-                this.setSelectedPaymentSource("");
+                // Preselect the server's default source, or the first one the
+                // player can use, so the dropdown starts on a working choice.
+                const defaultSource = String(
+                    storeConfig?.defaultPaymentSource || "",
+                ).trim();
+
+                this.setSelectedPaymentSource(
+                    enabledIds.includes(defaultSource)
+                        ? defaultSource
+                        : enabledIds[0] || "",
+                );
             }
 
             navigateToBreadcrumb(target) {

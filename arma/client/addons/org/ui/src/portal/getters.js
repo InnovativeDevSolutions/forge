@@ -3,10 +3,6 @@
     const { portalData, session } = OrgPortal.data;
 
     class OrgPortalGetters {
-        formatCurrency(value) {
-            return "$" + Number(value || 0).toLocaleString();
-        }
-
         formatVehicleType(type) {
             if (!type) {
                 return "";

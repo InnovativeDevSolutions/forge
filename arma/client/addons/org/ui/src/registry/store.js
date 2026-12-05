@@ -2,8 +2,13 @@
     const RegistryApp = (window.RegistryApp = window.RegistryApp || {});
     const { createSignal } = RegistryApp.runtime;
 
+    // The server sends nothing when it can't build the portal (for example
+    // when the database is unreachable), so stop waiting after this long.
+    const LOGIN_TIMEOUT_MS = 15000;
+
     class RegistryStore {
         constructor() {
+            this.loginTimer = null;
             [this.getView, this.setView] = createSignal("home");
             [this.getIsAuthenticating, this.setIsAuthenticating] =
                 createSignal(false);
@@ -15,6 +20,23 @@
         startLogin() {
             this.setLoginError("");
             this.setIsAuthenticating(true);
+
+            this.clearLoginTimer();
+            this.loginTimer = setTimeout(() => {
+                this.loginTimer = null;
+                if (this.getIsAuthenticating()) {
+                    this.failLogin(
+                        "The organization service didn't respond. Try again in a moment.",
+                    );
+                }
+            }, LOGIN_TIMEOUT_MS);
+        }
+
+        clearLoginTimer() {
+            if (this.loginTimer) {
+                clearTimeout(this.loginTimer);
+                this.loginTimer = null;
+            }
         }
 
         startCreate() {
@@ -23,6 +45,7 @@
         }
 
         failLogin(message) {
+            this.clearLoginTimer();
             this.setIsAuthenticating(false);
             this.setLoginError(message || "Authentication failed.");
         }
@@ -68,6 +91,7 @@
                 return;
             }
 
+            this.clearLoginTimer();
             this.setLoginError("");
             this.setIsAuthenticating(false);
             this.setView("portal");

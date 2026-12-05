@@ -1,8 +1,7 @@
 //! Entry point and runtime bootstrap for the Forge Arma server extension.
 //!
-//! Initializes a global async runtime, SurrealDB persistence, and registers
-//! all command groups. Provides status/version commands and maintains a shared
-//! Arma `Context` for engine interop.
+//! Initializes a global async runtime and registers all command groups.
+//! All persistence goes through the forge-webapi (`api`).
 //!
 #![allow(future_incompatible)] // Future-incompatible lint is triggered by arma_rs
 
@@ -14,6 +13,7 @@ use tokio::runtime::{Builder, Runtime};
 use tokio::sync::RwLock as TokioRwLock;
 
 pub mod actor;
+pub mod api;
 pub mod bank;
 pub mod config;
 pub mod dispatch;
@@ -24,10 +24,8 @@ pub mod locker;
 mod log;
 pub mod org;
 pub mod phone;
-pub mod schema;
 pub mod storage;
 pub mod store;
-pub mod surreal;
 pub mod task;
 pub mod terrain;
 pub mod transport;
@@ -118,11 +116,11 @@ fn wait_for_pending(timeout: Duration) -> String {
 }
 
 #[arma]
-/// Initializes the extension, registers commands/groups, and asynchronously
-/// connects SurrealDB on the global runtime.
+/// Initializes the extension: loads the config (so a bad config.toml is
+/// logged at startup) and registers commands/groups.
 fn init() -> Extension {
-    let config = config::load();
-    let ext = Extension::build()
+    config::load();
+    Extension::build()
         .command("version", get_version)
         .command("status", get_status)
         .group(
@@ -131,7 +129,7 @@ fn init() -> Extension {
                 .command("pending", pending_persistence)
                 .command("flush", flush_persistence),
         )
-        .group("surreal", surreal::group())
+        .group("api", api::group())
         .group("actor", actor::group())
         .group("bank", bank::group())
         .group("dispatch", dispatch::group())
@@ -150,22 +148,15 @@ fn init() -> Extension {
                 .group("garage", v_garage::group())
                 .group("locker", v_locker::group()),
         )
-        .finish();
-
-    let surreal_config = config.surreal.clone();
-    surreal::prepare();
-    RUNTIME.spawn(async move {
-        surreal::initialize(surreal_config).await;
-    });
-
-    ext
+        .finish()
 }
 
-/// Returns current persistence connection state as a string: `initializing`,
-/// `connected`, or `failed`. Intended for SQF polling before issuing
-/// operations that require persistence.
+/// Returns the forge-webapi status: `connected (database: …)` or
+/// `unavailable: <reason>`. The API is the only persistence backend,
+/// so this is the persistence status. Intended for SQF polling before
+/// issuing operations that require persistence.
 fn get_status() -> String {
-    surreal::status()
+    crate::api::status()
 }
 
 /// Returns the extension version string for diagnostics and tooling.

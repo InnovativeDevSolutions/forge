@@ -1,0 +1,86 @@
+# Forge Client Tablet
+
+## Overview
+The tablet is the device the CAD and the org portal run on. It opens to a home
+screen with one tile per app. In the bottom bezel, F1 goes back to the home
+screen and the power key closes the tablet (F2 and F3 have no function yet).
+Apps stay loaded while the tablet is open, so switching between them keeps
+their state.
+
+## Dependencies
+- `forge_client_main`
+- CBA_A3
+
+## Opening it
+```sqf
+[] call forge_client_tablet_fnc_openUI;        // home screen
+["cad"] call forge_client_tablet_fnc_openUI;   // straight into an app
+["forge_client_tablet_open", ["org"]] call CBA_fnc_localEvent;
+```
+`forge_client_cad_fnc_openUI` and `forge_client_org_fnc_openUI` open the
+tablet on their app. If the tablet is already open, these switch app.
+
+## Adding an app
+An app is a client addon that lists `forge_client_tablet` in
+`requiredAddons` and does three things in its config.
+
+1. Registers itself:
+   ```cpp
+   class CfgForgeTablet {
+       class Apps {
+           class myapp {
+               title = "My App";              // home screen tile
+               description = "What it is for";
+               icon = "default";              // see ICONS in ui/src/home.js
+               order = 30;                    // tile order
+               controls[] = {1301};           // idcs it adds to RscTablet
+               handler = QFUNC(tabletApp);
+               // condition = "...";          // optional: list only when true
+           };
+       };
+   };
+   ```
+2. Adds its controls to the tablet display, inside the screen box
+   (`safeZoneX + safeZoneW * 0.1`, `safeZoneY + safeZoneH * 0.1`,
+   `safeZoneW * 0.8` by `safeZoneH * 0.8`):
+   ```cpp
+   class RscTablet {
+       class controls {
+           class MyAppBrowser: RscText { type = 106; idc = 1301; ... };
+       };
+   };
+   ```
+   Use idcs that no other app uses. The tablet's own are 1007, 1100 and 1101;
+   the CAD uses 1001–1006 and the org app 1201.
+3. Provides the handler, called as `[action, display]`:
+   - `"load"`: first launch while the tablet is open. Load pages and add
+     `JSDialog` handlers here.
+   - `"show"`: the app is now in front. The tablet has just shown all of
+     its `controls[]`; hide any the app does not need right now.
+   - `"hide"`: another app or the home screen is in front. The tablet hides
+     the controls after this.
+   - `"unload"`: the tablet closed. Reset anything tied to the old controls.
+
+An app's close button should go home rather than close the dialog:
+`forge_client_tablet_Tablet call ["showHome", []]`.
+
+## Main components
+- `fnc_initTablet.sqf`: the tablet controller (`forge_client_tablet_Tablet`):
+  opening, app switching, and the state pushed to the home screen and keys.
+- `fnc_handleUIEvents.sqf`: `tablet::*` events from the home screen and keys.
+- `fnc_openUI.sqf`: opens the tablet.
+- `ui/RscTablet.hpp`: the display: frame, home screen and bezel keys.
+- `ui/src`: `frame.html` (device frame), `home.html` (launcher),
+  `nav.html` (bezel keys).
+
+## UI events
+| Event | Data | Effect |
+| --- | --- | --- |
+| `tablet::ready` | | Page loaded; resend the state |
+| `tablet::launch` | `{ app }` | Open an app |
+| `tablet::home` | | Show the home screen |
+| `tablet::close` | | Close the tablet |
+
+The tablet sends `{ apps, activeApp, player, time, date }` to the home screen
+and keys with `window.ForgeTablet.receive(...)`, on every change and every
+15 seconds for the clock.

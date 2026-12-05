@@ -30,7 +30,10 @@ private _data = _alert get "data";
 diag_log format ["[FORGE:Client:Org] Handling UI event: %1 with data: %2", _event, _data];
 
 switch (_event) do {
-    case "org::close": { closeDialog 1; };
+    // The org close button goes back to the tablet home screen.
+    case "org::close": {
+        EGVAR(tablet,Tablet) call ["showHome", []];
+    };
     case "org::login::request": {
         GVAR(OrgUIBridge) call ["handleLoginRequest", [_control]];
     };

@@ -113,30 +113,14 @@ if (isNil QGVAR(MissionSetupService)) then { call FUNC(initMissionSetupService);
     GVAR(MissionSetupService) call ["apply", [_overrides]];
 }] call CFUNC(addEventHandler);
 
-["ace_explosives_defuse", {
-    private _taskID = "";
-    private _explosive = objNull;
-    {
-        if (_x isEqualType objNull && { !isNull _x }) then {
-            if (isNull _explosive) then { _explosive = _x; };
-            _taskID = _x getVariable ["assignedTask", ""];
-            if (_taskID isNotEqualTo "") exitWith {};
-        };
-    } forEach _this;
+// Vanilla defuse: the hold action on each IED (IEDEntityController) reports
+// here. With ACE, forge_server_compat_ace counts ace_explosives_defuse instead.
+[QGVAR(iedDefused), {
+    params [["_explosive", objNull, [objNull]]];
 
-    if (_taskID isEqualTo "" && { !isNull _explosive }) then {
-        _taskID = GVAR(TaskStore) call ["findTaskEntityOwner", ["ieds", _explosive]];
-    };
+    if (isNull _explosive || { !alive _explosive }) exitWith {};
 
-    if (_taskID isEqualTo "") exitWith {
-        ["WARNING", format [
-            "ACE Defuse Event Ignored: No assignedTask found. Explosive=%1, Type=%2, NetID=%3",
-            _explosive,
-            typeOf _explosive,
-            netId _explosive
-        ]] call EFUNC(common,log);
-    };
-
-    GVAR(TaskStore) call ["incrementDefuseCount", [_taskID]];
+    [_explosive] call FUNC(handleIedDefused);
+    deleteVehicle _explosive;
 }] call CFUNC(addEventHandler);
 [] call FUNC(missionManager);

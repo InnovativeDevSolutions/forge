@@ -65,6 +65,7 @@ if (_orgID isEqualTo "") exitWith {
         ["rewardContext", _rewardContext],
         ["failureMessages", ["missing organization reward context"]]
     ]] call _emitRewardEvent;
+    GVAR(TaskLifecycleReporter) call ["recordRewardResult", [_taskID, false, ["missing organization reward context"]]];
     false
 };
 
@@ -296,5 +297,8 @@ if (_success) then {
         ["message", _warningMessage]
     ]] call _emitRewardEvent;
 };
+
+// Kept for the task completion log (written when the task is cleared).
+GVAR(TaskLifecycleReporter) call ["recordRewardResult", [_taskID, _success, _failureMessages]];
 
 _success

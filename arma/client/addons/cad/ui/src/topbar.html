@@ -20,7 +20,12 @@
                     <strong id="operatorLocation">Unavailable</strong>
                 </div>
                 <div id="operatorControls" class="operator-controls is-hidden">
-                    <select id="operatorRoleSelect" class="operator-select">
+                    <select
+                        id="operatorRoleSelect"
+                        class="operator-select"
+                        title="Group role"
+                        aria-label="Group role"
+                    >
                         <option value="infantry">infantry</option>
                         <option value="recon">recon</option>
                         <option value="armor">armor</option>
@@ -28,14 +33,12 @@
                         <option value="logistics">logistics</option>
                         <option value="support">support</option>
                     </select>
-                    <button
-                        id="operatorRoleBtn"
-                        class="btn btn-operator"
-                        type="button"
+                    <select
+                        id="operatorStatusSelect"
+                        class="operator-select"
+                        title="Group status"
+                        aria-label="Group status"
                     >
-                        Update Role
-                    </button>
-                    <select id="operatorStatusSelect" class="operator-select">
                         <option value="available">available</option>
                         <option value="en_route">en route</option>
                         <option value="on_task">on task</option>
@@ -43,12 +46,15 @@
                         <option value="danger">danger</option>
                         <option value="unavailable">unavailable</option>
                     </select>
+                    <!-- Sends only the role/status that differ from the group's current values. -->
                     <button
-                        id="operatorStatusBtn"
-                        class="btn btn-operator"
+                        id="operatorApplyBtn"
+                        class="btn btn-operator btn-apply"
                         type="button"
+                        title="No changes to apply"
+                        disabled
                     >
-                        Update Status
+                        Apply
                     </button>
                 </div>
             </div>

@@ -109,6 +109,10 @@
 #define DBUG_TEX_YEL "#(rgb,8,8,3)color(1,1,0,1)"
 
 // Statements and conditions
+// True in a real FORGE session (multiplayer, or an Eden preview). False in the
+// main menu's background scene, which runs a singleplayer mission with its
+// own player unit, so `player` / isNull checks alone can't tell them apart.
+#define IN_MISSION (isMultiplayer || {is3DENPreview})
 #define CLAMP(var1,lower,upper) (lower max (var1 min upper))
 
 // Weapon types

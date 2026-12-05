@@ -239,6 +239,16 @@ GVAR(TaskInstanceBaseClass) = createHashMapFromArray [
         true
     }],
     ["cleanup", compileFinal {
+        // Succeeded/failed tasks are logged when the task store clears them;
+        // aborted ones never reach that point, so log them here.
+        if (
+            (_self getOrDefault ["status", ""]) isEqualTo "aborted"
+            && { _self getOrDefault ["useTaskStore", false] }
+            && { !(isNil QGVAR(TaskLifecycleReporter)) }
+        ) then {
+            GVAR(TaskLifecycleReporter) call ["logTaskCompletion", [_self getOrDefault ["taskID", ""], "aborted"]];
+        };
+
         _self call ["unregisterInstance", []]
     }],
     ["tick", compileFinal {

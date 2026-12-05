@@ -1,5 +1,8 @@
 #include "script_component.hpp"
 
+// Not in the main menu background scene: no server to load from there.
+if !(IN_MISSION) exitWith {};
+
 if (isNil QGVAR(MissionSetupRepository)) then { call FUNC(initRepository); };
 
 [CRPC(mission_setup,openMissionSetup), {

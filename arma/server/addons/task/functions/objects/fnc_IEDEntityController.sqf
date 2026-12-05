@@ -46,6 +46,37 @@ GVAR(IEDEntityController) merge [createHashMapFromArray [
         _entity say3D "FORGE_timerEnd";
         true
     }],
+    ["addDefuseAction", compileFinal {
+        if !(missionNamespace getVariable [QGVAR(vanillaDefuse), true]) exitWith { false };
+
+        private _entity = _self getOrDefault ["entity", objNull];
+        if (isNull _entity) exitWith { false };
+
+        // Needs a toolkit, like the ACE defusal kit. Completion tells the
+        // server, which counts the defuse and removes the device. The JIP id
+        // is the device, so the action is dropped when it is deleted.
+        [
+            _entity,
+            "Defuse IED",
+            "\a3\ui_f\data\IGUI\Cfg\holdactions\holdAction_unbind_ca.paa",
+            "\a3\ui_f\data\IGUI\Cfg\holdactions\holdAction_unbind_ca.paa",
+            "alive _target && { _this distance _target < 3 } && { 'ToolKit' in items _this }",
+            "alive _target && { _caller distance _target < 3 }",
+            {},
+            {},
+            {
+                params ["_target"];
+                [QGVAR(iedDefused), [_target]] call CFUNC(serverEvent);
+            },
+            {},
+            [],
+            8,
+            100,
+            true,
+            false
+        ] remoteExec [QUOTE(BFUNC(holdActionAdd)), 0, _entity];
+        true
+    }],
     ["detonate", compileFinal {
         private _entity = _self getOrDefault ["entity", objNull];
         if (isNull _entity || { !alive _entity }) exitWith { false };
@@ -78,6 +109,7 @@ GVAR(IEDEntityController) merge [createHashMapFromArray [
             false
         };
         _self call ["markActive", []];
+        _self call ["addDefuseAction", []];
 
         while { (_self call ["isAssignedTaskOpen", []]) && { (_self call ["isEntityUsable", []]) && { _countdown > 0 } } } do {
             _self call ["playCountdownSound", [_countdown]];

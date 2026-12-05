@@ -1,9 +1,56 @@
+/*
+ * The bars use the framework's navy chrome (same as the shared
+ * WindowTitleBar); common.css is the light paper theme for the content.
+ */
+:root {
+    --text: rgba(235, 243, 255, 0.96);
+    --muted: rgba(166, 189, 221, 0.85);
+    --muted2: rgba(166, 189, 221, 0.6);
+    --accent: rgba(214, 227, 241, 0.98);
+
+    /*
+     * Visible bar height. The TopBarBrowser control is 0.24076 units tall
+     * (extra room so dropdowns can open over the map) while the dialog only
+     * reserves 0.10372 units for the bar (see RscMapUI.hpp). 0.10372 / 0.24076
+     * = 43.08% of the control, at any resolution or UI scale. A fixed 60px
+     * overran that space and slid under the side panel.
+     */
+    --bar-height: calc(100vh * 0.4308);
+}
+
+html,
+body {
+    background: transparent;
+}
+
+.btn {
+    border-color: rgba(197, 220, 243, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+}
+
+.btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(197, 220, 243, 0.28);
+}
+
+.btn-close {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(197, 220, 243, 0.16);
+    color: rgba(237, 244, 251, 0.95);
+}
+
+.btn-close:hover {
+    background: rgba(185, 67, 67, 0.9);
+    border-color: rgba(255, 222, 222, 0.45);
+}
+
 body {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 60px;
+    height: var(--bar-height);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     align-items: center;
@@ -25,15 +72,15 @@ body::before {
     content: "";
     position: absolute;
     inset: 0 0 auto 0;
-    height: 60px;
+    height: var(--bar-height);
+    box-sizing: border-box;
     background: linear-gradient(
-        90deg,
-        rgba(16, 22, 31, 0.96),
-        rgba(19, 26, 36, 0.94) 55%,
-        rgba(15, 20, 28, 0.96)
+        180deg,
+        rgb(18, 50, 91) 0%,
+        rgb(13, 38, 67) 100%
     );
-    border-bottom: none;
-    box-shadow: none;
+    border-bottom: 1px solid rgb(33, 73, 120);
+    box-shadow: 0 8px 18px rgba(18, 50, 91, 0.18);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     z-index: 0;
@@ -51,7 +98,7 @@ body > * {
     font-weight: 650;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 1px 12px rgba(0, 8, 20, 0.35);
 }
 
 .header-main {
@@ -70,7 +117,7 @@ body > * {
 }
 
 .title-kicker {
-    color: rgba(218, 227, 236, 0.56);
+    color: rgba(214, 227, 241, 0.72);
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.12em;
@@ -126,8 +173,8 @@ body > * {
     min-width: 92px;
     max-width: 112px;
     padding: 5px 8px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(14, 20, 28, 0.96);
+    border: 1px solid rgba(121, 166, 212, 0.22);
+    background: rgba(9, 32, 56, 0.96);
     color: var(--text);
     font-size: 11px;
 }
@@ -193,10 +240,10 @@ body > * {
     position: relative;
     width: 54px;
     height: 28px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(121, 166, 212, 0.22);
     border-radius: 999px;
-    background: rgba(22, 29, 39, 0.92);
-    box-shadow: inset 0 1px 10px rgba(0, 0, 0, 0.22);
+    background: rgba(14, 42, 72, 0.92);
+    box-shadow: inset 0 1px 10px rgba(0, 8, 20, 0.22);
     transition:
         border-color 0.16s ease,
         background 0.16s ease;
@@ -215,23 +262,23 @@ body > * {
         rgba(237, 244, 251, 0.98),
         rgba(189, 205, 221, 0.92)
     );
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.26);
+    box-shadow: 0 4px 12px rgba(0, 8, 20, 0.26);
     transition:
         transform 0.16s ease,
         background 0.16s ease;
 }
 
 .mode-switch input:checked + .mode-slider {
-    border-color: rgba(91, 187, 255, 0.42);
-    background: rgba(14, 37, 56, 0.95);
+    border-color: rgba(169, 200, 236, 0.42);
+    background: rgba(39, 90, 140, 0.95);
 }
 
 .mode-switch input:checked + .mode-slider::after {
     transform: translateX(26px);
     background: linear-gradient(
         180deg,
-        rgba(131, 212, 255, 0.98),
-        rgba(72, 170, 231, 0.94)
+        rgba(214, 227, 241, 0.98),
+        rgba(169, 200, 236, 0.94)
     );
 }
 
@@ -267,8 +314,8 @@ body > * {
 }
 
 .btn-dispatch-view.is-active {
-    border-color: rgba(91, 187, 255, 0.42);
-    background: rgba(15, 40, 58, 0.96);
+    border-color: rgba(169, 200, 236, 0.42);
+    background: rgba(39, 90, 140, 0.96);
     color: var(--accent);
 }
 
@@ -293,4 +340,110 @@ body button,
 body select,
 body label {
     pointer-events: auto;
+}
+
+/* ------------------------------------------------------------------------
+ * Compact controls. .btn from common.css (8px 16px padding) is sized for
+ * full buttons, which made the operator buttons bulky and wrap onto two
+ * lines. Everything in the bar now shares one 26px control height.
+ * --------------------------------------------------------------------- */
+
+.operator-controls {
+    gap: 5px;
+}
+
+.operator-select,
+.btn-operator,
+.btn-dispatch-view {
+    height: 26px;
+    border-radius: 7px;
+    white-space: nowrap;
+}
+
+.operator-select {
+    min-width: 84px;
+    max-width: 104px;
+    padding: 0 6px;
+    font-size: 10.5px;
+}
+
+.btn-operator,
+.btn-dispatch-view {
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+.btn-icon,
+.btn-refresh {
+    width: 28px;
+    min-width: 28px;
+    height: 26px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+/* The ↻ glyph draws small for its font size; it needs more than the X. */
+.btn-refresh {
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1;
+    padding-bottom: 1px;
+}
+
+.operator-info {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------------
+ * Apply button for group role/status. Greyed out until a dropdown differs
+ * from the group's current value; then it turns light with an amber dot,
+ * and the changed dropdown gets an amber outline.
+ * --------------------------------------------------------------------- */
+
+.btn-apply {
+    position: relative;
+    min-width: 58px;
+}
+
+.btn-apply:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.btn-apply:disabled:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(197, 220, 243, 0.16);
+}
+
+.btn-apply.is-dirty {
+    padding-left: 18px;
+    border-color: #f5f3ef;
+    background: #f5f3ef;
+    color: #12365d;
+}
+
+.btn-apply.is-dirty:hover {
+    background: #ffffff;
+}
+
+/* "unsaved" dot */
+.btn-apply.is-dirty::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: #e8b443;
+}
+
+.operator-select.is-pending {
+    border-color: #e8b443;
+    box-shadow: 0 0 0 1px rgba(232, 180, 67, 0.35);
 }

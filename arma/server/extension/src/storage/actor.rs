@@ -1,124 +1,102 @@
-use super::common::*;
 use super::*;
+use crate::api::{
+    ApiClient, actor_from_api_record, actor_to_api_body, encode_segment, require_success,
+};
 
-pub enum ActorStorageRepository {
-    Surreal(SurrealActorRepository),
+/// Actor persistence through forge-webapi (`POST/GET/PUT/DELETE
+/// /players/{uid}/actor`).
+///
+/// The API stores actors in its `player_actor` table. `create` sends the
+/// full actor body; a 409 (already exists) falls through to a full
+/// replace.
+pub struct ApiActorRepository {
+    client: ApiClient,
 }
 
-impl ActorStorageRepository {
+impl ApiActorRepository {
+    pub fn new() -> Result<Self, String> {
+        Ok(Self {
+            client: ApiClient::configured()?,
+        })
+    }
+
+    /// The API is the only persistence backend: build the client, and
+    /// if that fails log loudly and return a repository whose every
+    /// operation fails with the construction error.
     pub fn configured() -> Self {
-        Self::Surreal(SurrealActorRepository)
-    }
-}
-
-impl ActorRepository for ActorStorageRepository {
-    fn create(&self, actor: &Actor) -> Result<(), String> {
-        match self {
-            Self::Surreal(repository) => repository.create(actor),
+        match Self::new() {
+            Ok(repository) => repository,
+            Err(error) => {
+                crate::log::log(
+                    "actor",
+                    "ERROR",
+                    &format!(
+                        "forge-webapi client unavailable, actor persistence disabled: {error}"
+                    ),
+                );
+                Self::unavailable(error)
+            }
         }
     }
 
-    fn get_by_id(&self, id: &str) -> Result<Option<Actor>, String> {
-        match self {
-            Self::Surreal(repository) => repository.get_by_id(id),
-        }
-    }
-
-    fn update(&self, actor: &Actor) -> Result<(), String> {
-        match self {
-            Self::Surreal(repository) => repository.update(actor),
-        }
-    }
-
-    fn delete(&self, id: &str) -> Result<(), String> {
-        match self {
-            Self::Surreal(repository) => repository.delete(id),
-        }
-    }
-
-    fn exists(&self, id: &str) -> Result<bool, String> {
-        match self {
-            Self::Surreal(repository) => repository.exists(id),
-        }
-    }
-}
-
-pub struct SurrealActorRepository;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ActorRecord {
-    uid: String,
-    name: Option<String>,
-    loadout: serde_json::Value,
-    position: Option<Vec<f64>>,
-    direction: f64,
-    stance: Option<String>,
-    email: String,
-    phone_number: String,
-    state: String,
-    holster: bool,
-    rank: Option<String>,
-    organization: String,
-}
-
-impl ActorRecord {
-    fn into_actor(self) -> Actor {
-        Actor {
-            uid: self.uid,
-            name: self.name,
-            loadout: self.loadout,
-            position: self.position,
-            direction: self.direction,
-            stance: self.stance,
-            email: self.email,
-            phone_number: self.phone_number,
-            state: self.state,
-            holster: self.holster,
-            rank: self.rank,
-            organization: self.organization,
-        }
-    }
-}
-
-impl From<&Actor> for ActorRecord {
-    fn from(actor: &Actor) -> Self {
+    /// A repository that fails every operation with `error`: used when
+    /// the API client could not be built.
+    pub fn unavailable(error: String) -> Self {
         Self {
-            uid: actor.uid.clone(),
-            name: actor.name.clone(),
-            loadout: actor.loadout.clone(),
-            position: actor.position.clone(),
-            direction: actor.direction,
-            stance: actor.stance.clone(),
-            email: actor.email.clone(),
-            phone_number: actor.phone_number.clone(),
-            state: actor.state.clone(),
-            holster: actor.holster,
-            rank: actor.rank.clone(),
-            organization: actor.organization.clone(),
+            client: ApiClient::unavailable(error),
         }
+    }
+
+    fn path(uid: &str) -> String {
+        format!("/players/{}/actor", encode_segment(uid))
+    }
+
+    fn put_full(&self, actor: &Actor) -> Result<(), String> {
+        let path = Self::path(&actor.uid);
+        let body = actor_to_api_body(actor)?;
+        let (status, response) = self.client.put(&path, Some(body))?;
+        require_success("PUT", &path, status, response)?;
+        Ok(())
     }
 }
 
-impl ActorRepository for SurrealActorRepository {
+impl ActorRepository for ApiActorRepository {
     fn create(&self, actor: &Actor) -> Result<(), String> {
-        self.update(actor)
+        let path = Self::path(&actor.uid);
+        let body = actor_to_api_body(actor)?;
+        let (status, response) = self.client.post(&path, Some(body))?;
+        if status == reqwest::StatusCode::CONFLICT {
+            return self.put_full(actor);
+        }
+        require_success("POST", &path, status, response)?;
+        Ok(())
     }
 
     fn get_by_id(&self, id: &str) -> Result<Option<Actor>, String> {
-        surreal_select::<ActorRecord>("actor", id, "actor")
-            .map(|record| record.map(ActorRecord::into_actor))
+        let path = Self::path(id);
+        let (status, body) = self.client.get(&path)?;
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let body = require_success("GET", &path, status, body)?;
+        Ok(Some(actor_from_api_record(body)?))
     }
 
     fn update(&self, actor: &Actor) -> Result<(), String> {
-        let record = ActorRecord::from(actor);
-        surreal_upsert("actor", actor.uid.as_str(), "actor", &record)
+        self.put_full(actor)
     }
 
     fn delete(&self, id: &str) -> Result<(), String> {
-        surreal_delete::<ActorRecord>("actor", id, "actor")
+        let path = Self::path(id);
+        let (status, body) = self.client.delete(&path)?;
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        require_success("DELETE", &path, status, body)?;
+        Ok(())
     }
 
     fn exists(&self, id: &str) -> Result<bool, String> {
-        self.get_by_id(id).map(|actor| actor.is_some())
+        Ok(self.get_by_id(id)?.is_some())
     }
 }

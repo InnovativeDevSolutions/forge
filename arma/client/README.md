@@ -10,8 +10,8 @@ state and persistence.
 
 ## Requirements
 - CBA A3
-- ACE3 (required: `forge_client_main` lists `ace_main`; see `TODO.md` for the
-  planned `compat_ace` split)
+- Optional: ACE3, supported by `compat_ace` (without ACE the virtual locker
+  uses the vanilla arsenal and fuel is not billed)
 - Forge Server running the matching server-side addons
 - Optional: AIO - Arma Inventory Overhaul, supported by `compat_aio`
 
@@ -22,13 +22,17 @@ state and persistence.
 - `bank`: banking UI and account request bridge
 - `cad`: map/CAD UI for contracts, groups, and (with the server dispatch addon)
   dispatch orders and support requests
+- `compat_ace`: loads only with ACE; ACE arsenal, weapon select and refuel
+  billing
 - `compat_aio`: loads only with AIO; keeps lockers working with its inventory
 - `garage`: vehicle storage and virtual garage UI
 - `locker`: locker and virtual arsenal repositories
 - `notifications`: notification HUD and sounds
-- `org`: organization portal UI
+- `org`: organization portal, an app on the tablet
 - `phone`: phone, contacts, messages, and email UI
 - `store`: storefront catalog and checkout UI
+- `tablet`: the tablet device: home screen, F1 home key and app switching
+  for the CAD and org apps
 
 ## UI Pattern
 Most feature UIs use an Arma display with a `CT_WEBBROWSER` control. JavaScript

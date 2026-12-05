@@ -1,0 +1,121 @@
+/*
+ * Bezel keys. Same rubber look as the frame (frame.css); the control sits on
+ * the bottom bezel, so the page background stays transparent.
+ */
+:root {
+    --rubber: #121315;
+    --rubber-hi: #26282b;
+    --print: rgba(208, 213, 220, 0.6);
+    --lit: #7fb3ec;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    user-select: none;
+    font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+}
+
+.keys {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.key {
+    position: relative;
+    min-width: 48px;
+    height: 22px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--print);
+    background: linear-gradient(180deg, var(--rubber-hi), var(--rubber));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 0 0 1px rgba(0, 0, 0, 0.55),
+        0 2px 3px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+.key:hover {
+    color: #eef3f9;
+}
+
+.key:active {
+    transform: translateY(1px);
+    box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.6),
+        0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
+/* F2 and F3 have no function yet: no hover or press feedback. */
+.key-spare {
+    cursor: default;
+}
+
+.key-spare:hover {
+    color: var(--print);
+}
+
+.key-spare:active {
+    transform: none;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 0 0 1px rgba(0, 0, 0, 0.55),
+        0 2px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* Lit key: F1 while the home screen is showing. */
+.key.is-active {
+    color: #eef3f9;
+}
+
+.key.is-active::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--lit);
+    box-shadow: 0 0 5px rgba(127, 179, 236, 0.85);
+}
+
+.key-power {
+    min-width: 30px;
+    margin-left: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Power symbol (SVG in nav.html): ring with a line through the gap. */
+.key-power svg {
+    width: 11px;
+    height: 11px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+
+.key-power:hover {
+    color: #f09595;
+}

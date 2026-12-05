@@ -7,7 +7,7 @@
  * Public: No
  *
  * Description:
- * Opens the org UI.
+ * Opens the tablet on the org app.
  *
  * Arguments:
  * None
@@ -19,16 +19,4 @@
  * call forge_client_org_fnc_openUI;
  */
 
-private _display = createDialog ["RscOrg", true];
-private _ctrl = _display displayCtrl 1003;
-
-_ctrl ctrlAddEventHandler ["JSDialog", {
-    params ["_control", "_isConfirmDialog", "_message"];
-
-    [_control, _isConfirmDialog, _message] call FUNC(handleUIEvents);
-}];
-
-_ctrl ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\index.html)];
-// _ctrl ctrlWebBrowserAction ["OpenDevConsole"];
-
-true;
+["org"] call EFUNC(tablet,openUI)

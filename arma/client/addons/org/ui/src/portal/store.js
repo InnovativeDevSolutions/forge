@@ -73,8 +73,7 @@
                 text: "",
             });
             [this.getModal, this.setModal] = createSignal(null);
-            [this.getInviteMenuOpen, this.setInviteMenuOpen] =
-                createSignal(false);
+            [this.getTab, this.setTab] = createSignal("overview");
             [this.getOrgDisbanded, this.setOrgDisbanded] = createSignal(false);
         }
 

@@ -18,8 +18,8 @@ actor fields, and routes menu actions to other Forge UIs.
 - `fnc_handleUIEvents.sqf` handles browser menu actions.
 
 ## Event Surface
-The actor menu can open bank, ATM mode, CAD, garage, virtual garage, org, phone,
-store, and ACE arsenal interactions. Client post-init also wires player killed
+The actor menu can open the tablet (CAD, org and other apps), bank, ATM mode,
+garage, virtual garage, phone, store, and ACE arsenal interactions. Client post-init also wires player killed
 and respawn handlers into the server economy flow.
 
 ## Runtime Notes
