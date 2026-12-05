@@ -7,19 +7,26 @@ and status. When the server runs `forge_server_dispatch`, the same UI also
 shows dispatch orders, support requests, the activity feed and generated task
 requests.
 
+The CAD is the first app on the tablet (`forge_client_tablet`). Its controls
+live in the tablet display and are shown when the app is opened.
+
 ## Dependencies
 - `forge_client_main`
+- `forge_client_tablet`
 - server CAD events from `forge_server_cad`
 - optional dispatch events from `forge_server_dispatch`
 
 ## Main Components
 - `fnc_initRepository.sqf` caches hydrated CAD view state.
-- `fnc_initUI.sqf` wires the native map, top bar, bottom bar, side panel, and
-  dispatcher browser controls.
+- `fnc_tabletApp.sqf` is the tablet app handler: it wires and loads the native
+  map, top bar, bottom bar, side panel and dispatcher controls on first
+  launch, and shows or hides them.
+- `ui/TabletApp.hpp` registers the app and adds its controls to `RscTablet`.
 - `fnc_initUIBridge.sqf` sends browser actions to server CAD and dispatch RPCs
   and pushes state back to the UI.
 - `fnc_handleUIEvents.sqf` handles `cad::*` browser events.
-- `fnc_openUI.sqf` opens the CAD display.
+- `fnc_openUI.sqf` opens the tablet on the CAD app. The close button in the
+  top bar goes back to the tablet home screen.
 
 ## Supported Actions
 - hydrate CAD state

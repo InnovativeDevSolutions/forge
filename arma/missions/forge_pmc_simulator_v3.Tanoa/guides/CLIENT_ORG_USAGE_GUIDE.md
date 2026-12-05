@@ -14,8 +14,9 @@ and submits the registration request.
 call forge_client_org_fnc_openUI;
 ```
 
-The UI opens `RscOrg`, loads `ui/_site/index.html`, and routes browser alerts
-through `forge_client_org_fnc_handleUIEvents`.
+This opens the tablet (`forge_client_tablet`) on the org app. The first time
+the app opens it loads `ui/_site/index.html` into the tablet screen and routes
+browser alerts through `forge_client_org_fnc_handleUIEvents`.
 
 ## Repository and Bridge
 
@@ -47,7 +48,7 @@ through `forge_client_org_fnc_handleUIEvents`.
 | `org::invite::request` | Request member invite. |
 | `org::invite::accept` | Accept invite by org ID. |
 | `org::invite::decline` | Decline invite by org ID. |
-| `org::close` | Close the display. |
+| `org::close` | Return to the tablet home screen. |
 
 ## Browser Response Events
 

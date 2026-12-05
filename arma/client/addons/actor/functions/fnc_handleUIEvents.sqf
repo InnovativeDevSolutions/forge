@@ -35,7 +35,7 @@ switch (_event) do {
     case "actor::close::menu": {};
     case "actor::open::atm": { [true] spawn EFUNC(bank,openUI); };
     case "actor::open::bank": { [] spawn EFUNC(bank,openUI); };
-    case "actor::open::cad": { [] spawn EFUNC(cad,openUI); };
+    case "actor::open::tablet": { [] spawn EFUNC(tablet,openUI); };
     case "actor::open::device": { hint "Device interaction is not yet implemented."; };
     case "actor::open::missionSetup": {
         diag_log "[FORGE:Client:Actor] Requesting framework mission setup UI.";
@@ -57,7 +57,6 @@ switch (_event) do {
         };
         [_garageObject] spawn EFUNC(garage,openVG);
     };
-    case "actor::open::org": { [] spawn EFUNC(org,openUI); };
     case "actor::open::vlocker": { EGVAR(locker,ArsenalProvider) call ["open", [FORGE_Locker_Box, player]] };
     case "actor::open::phone": { [] spawn EFUNC(phone,openUI); };
     case "actor::open::iplayer": { hint "Player interaction is not yet implemented." };

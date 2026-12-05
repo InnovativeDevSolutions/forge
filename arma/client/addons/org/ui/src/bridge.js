@@ -165,6 +165,23 @@
         return false;
     }
 
+    // After leaving or losing access, show why and reload the portal: the
+    // player is back in the default org, which shows the no-org screen.
+    function returnToHub(message, type) {
+        const OrgPortal = window.OrgPortal;
+        if (OrgPortal && OrgPortal.store) {
+            OrgPortal.store.setOrgDisbanded(false);
+            OrgPortal.store.setTab("overview");
+        }
+
+        if (OrgPortal && OrgPortal.actions) {
+            OrgPortal.actions.showTreasuryNotice(type || "success", message);
+        }
+
+        store.setView("home");
+        requestLogin({});
+    }
+
     bridge.on("org::login::success", (payloadData) => {
         store.completeLogin(payloadData);
     });
@@ -345,10 +362,7 @@
             OrgPortal.store.setModal(null);
         }
 
-        store.failLogin(
-            payloadData.message || "You have left the organization.",
-        );
-        store.setView("home");
+        returnToHub(payloadData.message || "You have left the organization.");
     });
 
     bridge.on("org::leave::failure", (payloadData) => {
@@ -371,11 +385,11 @@
             OrgPortal.store.setModal(null);
         }
 
-        store.failLogin(
+        returnToHub(
             payloadData.message ||
                 "Organization access is no longer available.",
+            "error",
         );
-        store.setView("home");
     });
 
     RegistryApp.bridge = {
@@ -392,6 +406,7 @@
         requestInvitePlayer,
         requestAcceptInvite,
         requestDeclineInvite,
+        returnToHub,
         sendEvent,
     };
 })();

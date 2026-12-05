@@ -21,9 +21,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 // 24x24 stroke icons
 const ICONS = {
-    cad: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M7 12l3-3 3 2 4-4"/>',
+    tablet: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="8" width="10.5" height="8" rx=".5"/><path d="M19 11.2v1.6"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
-    org: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
     atm: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
     bank: '<path d="M3 9.5 12 4l9 5.5M4.5 20h15M6 10.5v7M10 10.5v7M14 10.5v7M18 10.5v7"/>',
     store: '<path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
@@ -38,17 +37,15 @@ const ICONS = {
 };
 
 const baseMenuItems = [
-    { id: "cad", title: "CAD", description: "Access CAD (Computer Aided Dispatch)", action: "actor::open::cad" },
+    // CAD, Organization and other apps open from the tablet's home screen.
+    { id: "tablet", title: "Tablet", description: "Open your tablet: CAD, organization and more", action: "actor::open::tablet" },
     { id: "phone", title: "Phone", description: "Access and manage your personal phone", action: "actor::open::phone" },
-    { id: "org", title: "Organization", description: "View and manage your organization data", action: "actor::open::org" },
 ];
 
 const actionDefinitions = {
     atm: { id: "atm", title: "ATM", description: "Access the ATM", action: "actor::open::atm" },
     bank: { id: "bank", title: "Bank", description: "Access your bank account and manage finances", action: "actor::open::bank" },
-    cad: { id: "cad", title: "CAD", description: "Access the CAD", action: "actor::open::cad" },
     phone: { id: "phone", title: "Phone", description: "Access and manage your personal phone", action: "actor::open::phone" },
-    org: { id: "org", title: "Organization", description: "View and manage your organization data", action: "actor::open::org" },
     missionSetup: { id: "missionSetup", title: "Mission Setup", description: "Open framework mission setup", action: "actor::open::missionSetup" },
     store: { id: "store", title: "Store", description: "Browse and purchase items from the store", action: "actor::open::store" },
     device: { id: "device", title: "Device", description: "Manage devices and settings", action: "actor::open::device" },
@@ -445,7 +442,30 @@ function onContextMenu(e) {
     goBack();
 }
 
+// In game the browser control has no keyboard focus, so SQF forwards menu
+// keys through window.menuKey. If a key also reaches the page directly, the
+// second copy within a short window is dropped so it doesn't pick twice
+// (e.g. "1" opening a sub-menu and then picking that sub-menu's first item).
+const KEY_DEDUPE_MS = 150;
+let lastKey = { key: "", time: 0 };
+
+function isDuplicateKey(key) {
+    const now = Date.now();
+    const duplicate = lastKey.key === key && now - lastKey.time < KEY_DEDUPE_MS;
+    lastKey = { key, time: now };
+    return duplicate;
+}
+
+window.menuKey = function menuKey(key) {
+    onKeyDown({ key: String(key), preventDefault() {} });
+};
+
 function onKeyDown(e) {
+    if (e.key !== "Tab" && e.key !== "Escape" && isDuplicateKey(e.key)) {
+        e.preventDefault();
+        return;
+    }
+
     const count = currentMenu().items.length;
 
     switch (e.key) {

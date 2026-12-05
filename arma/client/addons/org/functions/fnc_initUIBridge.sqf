@@ -41,13 +41,9 @@ GVAR(OrgUIBridgeBaseClass) = compileFinal ([
         _control
     }],
     ["getActiveBrowserControl", compileFinal {
-        private _display = uiNamespace getVariable ["RscOrg", displayNull];
-        if (isNull _display) exitWith {
-            _self call ["setActiveBrowserControl", [controlNull]];
-            controlNull
-        };
-
-        private _control = _display displayCtrl 1003;
+        // The org page lives in the tablet (fnc_tabletApp); the control is
+        // null once the tablet closes.
+        private _control = uiNamespace getVariable [QGVAR(TabletCtrl), controlNull];
         _self call ["setActiveBrowserControl", [_control]];
         _control
     }],

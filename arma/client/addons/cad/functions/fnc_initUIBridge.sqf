@@ -31,6 +31,45 @@ GVAR(CADUIBridgeBaseClass) = compileFinal ([
         _self set ["screen", createHashMapObject [EGVAR(common,WebUIScreenDeclaration), []]];
         _self set ["dispatcherReady", false];
         _self set ["topBarReady", false];
+        _self set ["visible", false];
+        true
+    }],
+    ["setVisible", compileFinal {
+        params [["_visible", false, [false]]];
+
+        _self set ["visible", _visible];
+        if (_visible) then { _self call ["applyVisibility", []]; };
+        true
+    }],
+    ["applyVisibility", compileFinal {
+        // The CAD is a tablet app: only show its controls while it is the
+        // open app, or a refresh would draw the map over another app.
+        if !(_self getOrDefault ["visible", false]) exitWith { false };
+
+        private _mode = if (isNil QGVAR(CADRepository)) then {
+            "operations"
+        } else {
+            GVAR(CADRepository) getOrDefault ["mode", "operations"]
+        };
+        private _dispatchView = if (isNil QGVAR(CADRepository)) then {
+            "board"
+        } else {
+            GVAR(CADRepository) getOrDefault ["dispatchView", "board"]
+        };
+
+        private _mapCtrl = _self call ["getMapControl", []];
+        private _topBarCtrl = _self call ["getTopBarControl", []];
+        private _bottomBarCtrl = _self call ["getBottomBarControl", []];
+        private _sidePanelCtrl = _self call ["getActiveBrowserControl", []];
+        private _dispatcherCtrl = _self call ["getDispatcherControl", []];
+
+        private _showMapLayout = (_mode isEqualTo "operations") || { _mode isEqualTo "dispatch" && { _dispatchView isEqualTo "map" } };
+
+        if !(isNull _mapCtrl) then { _mapCtrl ctrlShow _showMapLayout; };
+        if !(isNull _topBarCtrl) then { _topBarCtrl ctrlShow true; };
+        if !(isNull _bottomBarCtrl) then { _bottomBarCtrl ctrlShow true; };
+        if !(isNull _sidePanelCtrl) then { _sidePanelCtrl ctrlShow _showMapLayout; };
+        if !(isNull _dispatcherCtrl) then { _dispatcherCtrl ctrlShow (_mode isEqualTo "dispatch" && { _dispatchView isEqualTo "board" }); };
         true
     }],
     ["getActiveBrowserControl", compileFinal {
@@ -80,28 +119,7 @@ GVAR(CADUIBridgeBaseClass) = compileFinal ([
         _session getOrDefault ["isDispatcher", false]
     }],
     ["applyLayout", compileFinal {
-        private _mode = if (isNil QGVAR(CADRepository)) then {
-            "operations"
-        } else {
-            GVAR(CADRepository) getOrDefault ["mode", "operations"]
-        };
-        private _dispatchView = if (isNil QGVAR(CADRepository)) then {
-            "board"
-        } else {
-            GVAR(CADRepository) getOrDefault ["dispatchView", "board"]
-        };
-
-        private _mapCtrl = _self call ["getMapControl", []];
-        private _bottomBarCtrl = _self call ["getBottomBarControl", []];
-        private _sidePanelCtrl = _self call ["getActiveBrowserControl", []];
-        private _dispatcherCtrl = _self call ["getDispatcherControl", []];
-
-        private _showMapLayout = (_mode isEqualTo "operations") || { _mode isEqualTo "dispatch" && { _dispatchView isEqualTo "map" } };
-
-        if !(isNull _mapCtrl) then { _mapCtrl ctrlShow _showMapLayout; };
-        if !(isNull _bottomBarCtrl) then { _bottomBarCtrl ctrlShow true; };
-        if !(isNull _sidePanelCtrl) then { _sidePanelCtrl ctrlShow _showMapLayout; };
-        if !(isNull _dispatcherCtrl) then { _dispatcherCtrl ctrlShow (_mode isEqualTo "dispatch" && { _dispatchView isEqualTo "board" }); };
+        _self call ["applyVisibility", []];
 
         _self call ["refreshHydrate", []];
         _self call ["refreshTopBarState", []];

@@ -241,11 +241,10 @@ switch (_event) do {
 
         _bottomBar ctrlWebBrowserAction ["ExecJS", format ["updateStatus('Search not yet implemented: %1');", _query]];
     };
+    // The CAD close button goes back to the tablet home screen; the CAD
+    // stays loaded until the tablet itself is closed.
     case "map::close": {
-        if !(isNil QGVAR(CADUIBridge)) then {
-            GVAR(CADUIBridge) call ["handleClose", []];
-        };
-        closeDialog 1;
+        EGVAR(tablet,Tablet) call ["showHome", []];
     };
     default {
         diag_log format ["[FORGE:Client:CAD] WARNING: Unhandled UI event: %1", _event];

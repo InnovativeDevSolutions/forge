@@ -12,14 +12,16 @@ generated task requests.
 call forge_client_cad_fnc_openUI;
 ```
 
-The CAD UI opens `RscMapUI` and loads separate browser controls for:
+This opens the tablet (`RscTablet`, from `forge_client_tablet`) on the CAD
+app. The first time the app opens, it loads separate browser controls for:
 
 - top bar
 - bottom bar
 - side panel
 - dispatcher board
 
-The native Arma map remains part of the same display.
+The native Arma map remains part of the same display. The top bar close
+button returns to the tablet home screen; the power key closes the tablet.
 
 ## Repository and Bridge
 
