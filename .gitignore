@@ -3,8 +3,7 @@
 **/*.rs.bk
 *.pdb
 
-# Cargo
-Cargo.lock
+# Cargo (Cargo.lock is tracked so release builds are reproducible)
 debug/
 target/
 
