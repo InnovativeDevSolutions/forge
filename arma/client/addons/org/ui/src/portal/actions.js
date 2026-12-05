@@ -3,7 +3,6 @@
     const { portalData } = OrgPortal.data;
     const store = OrgPortal.store;
     const getters = OrgPortal.getters;
-    const registryStore = window.RegistryApp.store;
 
     class OrgPortalActions {
         constructor() {
@@ -31,21 +30,6 @@
         getInputValue(id) {
             const el = document.getElementById(id);
             return el ? el.value : "";
-        }
-
-        closePortal() {
-            const bridge = window.RegistryApp
-                ? window.RegistryApp.bridge
-                : null;
-
-            if (bridge && typeof bridge.close === "function") {
-                bridge.close({});
-                return;
-            }
-
-            if (registryStore) {
-                registryStore.setView("home");
-            }
         }
 
         // uid preselects the member in member dialogs (transfer, credit,

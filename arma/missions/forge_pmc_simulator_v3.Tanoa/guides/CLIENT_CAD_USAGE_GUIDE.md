@@ -82,7 +82,7 @@ focus uses the member position included in the hydrated group roster.
 | `map::zoomIn` | Zoom native map in. |
 | `map::zoomOut` | Zoom native map out. |
 | `map::search` | Placeholder status update. |
-| `map::close` | Dispose bridge state and close the display. |
+| `map::close` | Go back to the tablet home screen; CAD stays loaded until the tablet closes. |
 
 ## Response Events
 

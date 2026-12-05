@@ -28,7 +28,8 @@ player's organization.
   members) show only to the owner, leaders and the CEO. Leave is in Settings
   for regular members; Disband is in the owner's danger zone.
 - Players in the default organization get the no-org screen: register a new
-  organization, or accept or decline invitations.
+  organization, or accept or decline invitations. The default-org CEO sees the
+  portal instead, and registers from Overview (Needs attention) or Settings.
 - Removing a member only updates the roster on screen; there is no server
   event for it yet.
 

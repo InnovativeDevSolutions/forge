@@ -14,9 +14,24 @@ and submits the registration request.
 call forge_client_org_fnc_openUI;
 ```
 
-This opens the tablet (`forge_client_tablet`) on the org app. The first time
-the app opens it loads `ui/_site/index.html` into the tablet screen and routes
-browser alerts through `forge_client_org_fnc_handleUIEvents`.
+This opens the tablet on the Organization app (`ui/_site/index.html`), which
+routes browser alerts through `forge_client_org_fnc_handleUIEvents`. The page
+sends `org::login::request` as soon as it loads, so it opens straight on the
+player's organization.
+
+## Screens
+
+- Members of a real organization, and the CEO in the default organization,
+  get the portal: a header with the org's funds and reputation, then the
+  Overview, Members, Fleet and assets, Treasury and Settings tabs. Treasury
+  and member actions (payroll, transfers, credit lines, invites, removing
+  members) show only to the owner, leaders and the CEO. Leave is in Settings
+  for regular members; Disband is in the owner's danger zone.
+- Players in the default organization get the no-org screen: register a new
+  organization, or accept or decline invitations. The default-org CEO sees the
+  portal instead, and registers from Overview (Needs attention) or Settings.
+- Removing a member only updates the roster on screen; there is no server
+  event for it yet.
 
 ## Repository and Bridge
 
@@ -48,7 +63,7 @@ browser alerts through `forge_client_org_fnc_handleUIEvents`.
 | `org::invite::request` | Request member invite. |
 | `org::invite::accept` | Accept invite by org ID. |
 | `org::invite::decline` | Decline invite by org ID. |
-| `org::close` | Return to the tablet home screen. |
+| `org::close` | Go back to the tablet home screen. |
 
 ## Browser Response Events
 
