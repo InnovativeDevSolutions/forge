@@ -77,7 +77,7 @@ impl Default for ExtensionApiConfig {
     fn default() -> Self {
         Self {
             base_url: "http://127.0.0.1:8080".to_string(),
-            timeout_ms: 5000,
+            timeout_ms: 10000,
         }
     }
 }

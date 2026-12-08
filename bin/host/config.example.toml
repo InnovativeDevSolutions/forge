@@ -22,7 +22,7 @@ port = 9090
 base_url = "http://127.0.0.1:8080"
 
 # Per-request timeout for API calls from the extension.
-timeout_ms = 5000
+timeout_ms = 10000
 
 [surrealdb]
 # Managed SurrealDB process. Forge Host can install SurrealDB into the user's

@@ -369,7 +369,7 @@ pub struct ApiClient {
 impl ApiClient {
     /// Build a client from explicit API config.
     pub fn from_config(config: &ApiConfig) -> Result<Self, String> {
-        let timeout = Duration::from_millis(config.timeout_ms.unwrap_or(5000));
+        let timeout = Duration::from_millis(config.timeout_ms.unwrap_or(10000));
         let client = reqwest::Client::builder()
             .timeout(timeout)
             .build()

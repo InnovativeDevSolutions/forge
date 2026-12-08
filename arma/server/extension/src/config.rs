@@ -46,7 +46,7 @@ impl ApiConfig {
     }
 
     fn default_timeout_ms() -> Option<u64> {
-        Some(5000)
+        Some(10000)
     }
 }
 
@@ -122,7 +122,7 @@ mod tests {
         let config: Config = toml::from_str("[api]\nbase_url = \"http://10.0.0.5:8080\"\n")
             .expect("partial [api] section should parse");
         assert_eq!(config.api.base_url, "http://10.0.0.5:8080");
-        assert_eq!(config.api.timeout_ms, Some(5000));
+        assert_eq!(config.api.timeout_ms, Some(10000));
     }
 
     #[test]

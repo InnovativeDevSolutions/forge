@@ -15,7 +15,7 @@ See [forge-webapi Setup](./docs/forge-webapi-setup.md).
 ```toml
 [api]
 base_url = "http://127.0.0.1:8080"
-timeout_ms = 5000
+timeout_ms = 10000
 ```
 
 ## Workspace

@@ -16,4 +16,4 @@
 base_url = "http://127.0.0.1:8080"
 
 # Per-request timeout in milliseconds.
-timeout_ms = 5000
+timeout_ms = 10000

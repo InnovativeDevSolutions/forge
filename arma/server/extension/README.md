@@ -45,7 +45,7 @@ Task, CAD and dispatch state is in memory only and resets each mission (see
 base_url = "http://127.0.0.1:8080"
 
 # Per-request timeout in milliseconds.
-timeout_ms = 5000
+timeout_ms = 10000
 ```
 
 Other sections, such as the shared Forge Host config's extras or a `[surreal]`
