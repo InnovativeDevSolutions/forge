@@ -8,7 +8,12 @@ PREP_RECOMPILE_END;
     params [["_uid", "", [""]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Actor] Empty/Invalid UID!" };
-    GVAR(ActorStore) call ["init", [_uid]];
+    // Read from forge-webapi in the background so a slow API cannot stall
+    // the server; init then runs from the extension's hot state.
+    ["actor", _uid, {
+        params ["_uid"];
+        GVAR(ActorStore) call ["init", [_uid]];
+    }] call EFUNC(extension,preload);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestGetActor), {

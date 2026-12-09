@@ -37,6 +37,28 @@ impl<R: ActorRepository, H: ActorHotRepository> ActorHotStateService<R, H> {
         }
     }
 
+    /// Whether the actor is in hot state. Never calls the backing repository.
+    pub fn is_cached(&self, key: &str) -> Result<bool, String> {
+        Ok(self.repository.get(key)?.is_some())
+    }
+
+    /// Load the actor into hot state ahead of `init_actor`. Returns
+    /// `Ok(false)` when no actor is stored yet (a new player), which the
+    /// caller creates itself; only a failed read is an error.
+    pub fn preload_actor(&self, key: String) -> Result<bool, String> {
+        if self.repository.get(&key)?.is_some() {
+            return Ok(true);
+        }
+
+        match self.service.repository.get_by_id(&key)? {
+            Some(actor) => {
+                self.repository.save(&actor)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
     pub fn init_actor(&self, key: String) -> Result<Actor, String> {
         if let Some(actor) = self.repository.get(&key)? {
             return Ok(actor);

@@ -569,6 +569,12 @@ pub fn bank_exists(call_context: CallContext, key: String) -> String {
         }
     };
 
+    // Hot state is only filled from the API or by a create, so a cached
+    // record exists; answering from memory avoids a blocking API call.
+    if matches!(HOT_BANK_SERVICE.is_cached(&resolved_uid), Ok(true)) {
+        return "true".to_string();
+    }
+
     match BANK_SERVICE.bank_exists(resolved_uid.clone()) {
         Ok(exists) => {
             log(

@@ -41,6 +41,28 @@ impl<R: BankRepository, H: BankHotRepository> BankHotStateService<R, H> {
         }
     }
 
+    /// Whether the account is in hot state. Never calls the backing repository.
+    pub fn is_cached(&self, key: &str) -> Result<bool, String> {
+        Ok(self.repository.get(key)?.is_some())
+    }
+
+    /// Load the account into hot state ahead of `init_bank`. Returns
+    /// `Ok(false)` when no account is stored yet (a new player), which the
+    /// caller creates itself; only a failed read is an error.
+    pub fn preload_bank(&self, key: String) -> Result<bool, String> {
+        if self.repository.get(&key)?.is_some() {
+            return Ok(true);
+        }
+
+        match self.service.repository.get_by_id(&key)? {
+            Some(bank) => {
+                self.repository.save(&bank)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
     pub fn init_bank(&self, key: String) -> Result<Bank, String> {
         if let Some(bank) = self.repository.get(&key)? {
             return Ok(bank);
@@ -630,5 +652,79 @@ impl<R: BankRepository> BankService<R> {
         // Delegate existence check to repository layer
         // This is a lightweight operation that doesn't retrieve data
         self.repository.exists(&key)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BankHotStateService;
+    use forge_models::Bank;
+    use forge_repositories::{BankRepository, InMemoryBankHotRepository};
+    use std::collections::HashMap;
+
+    /// A stored-accounts double; `fail` makes every read error like an
+    /// unreachable API.
+    struct StoredBanks {
+        banks: HashMap<String, Bank>,
+        fail: bool,
+    }
+
+    impl BankRepository for StoredBanks {
+        fn create(&self, _bank: &Bank) -> Result<(), String> {
+            Ok(())
+        }
+        fn get_by_id(&self, id: &str) -> Result<Option<Bank>, String> {
+            if self.fail {
+                return Err("forge-webapi request failed: timed out".to_string());
+            }
+            Ok(self.banks.get(id).cloned())
+        }
+        fn update(&self, _bank: &Bank) -> Result<(), String> {
+            Ok(())
+        }
+        fn delete(&self, _id: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn exists(&self, id: &str) -> Result<bool, String> {
+            Ok(self.banks.contains_key(id))
+        }
+    }
+
+    fn service(
+        stored: &[&str],
+        fail: bool,
+    ) -> BankHotStateService<StoredBanks, InMemoryBankHotRepository> {
+        let banks = stored
+            .iter()
+            .map(|uid| {
+                let bank = Bank::new(*uid, "Test", 1234).expect("valid bank");
+                (uid.to_string(), bank)
+            })
+            .collect();
+        BankHotStateService::new(
+            StoredBanks { banks, fail },
+            InMemoryBankHotRepository::new(),
+        )
+    }
+
+    #[test]
+    fn preload_caches_a_stored_account() {
+        let service = service(&["1"], false);
+        assert_eq!(service.preload_bank("1".to_string()), Ok(true));
+        assert_eq!(service.is_cached("1"), Ok(true));
+    }
+
+    #[test]
+    fn preload_of_a_new_player_is_not_an_error() {
+        let service = service(&[], false);
+        assert_eq!(service.preload_bank("2".to_string()), Ok(false));
+        assert_eq!(service.is_cached("2"), Ok(false));
+    }
+
+    #[test]
+    fn preload_reports_a_failed_read() {
+        let service = service(&["3"], true);
+        assert!(service.preload_bank("3".to_string()).is_err());
+        assert_eq!(service.is_cached("3"), Ok(false));
     }
 }

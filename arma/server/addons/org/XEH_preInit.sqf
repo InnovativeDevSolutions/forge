@@ -72,7 +72,12 @@ GVAR(RequestNotification) = {
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Org] Empty/Invalid UID!" };
 
-    GVAR(OrgStore) call ["init", [_uid]];
+    // Read from forge-webapi in the background so a slow API cannot stall
+    // the server; init then runs from the extension's hot state.
+    ["org", _uid, {
+        params ["_uid"];
+        GVAR(OrgStore) call ["init", [_uid]];
+    }] call EFUNC(extension,preload);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestHydrateOrg), {

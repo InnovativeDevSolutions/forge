@@ -24,6 +24,7 @@ pub mod locker;
 mod log;
 pub mod org;
 pub mod phone;
+mod preload;
 pub mod storage;
 pub mod store;
 pub mod task;
@@ -123,6 +124,7 @@ fn init() -> Extension {
     Extension::build()
         .command("version", get_version)
         .command("status", get_status)
+        .command("preload", preload::preload)
         .group(
             "persistence",
             Group::new()

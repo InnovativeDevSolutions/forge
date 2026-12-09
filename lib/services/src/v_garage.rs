@@ -141,6 +141,29 @@ impl<R: VGarageRepository, H: VGarageHotRepository> VGarageHotStateService<R, H>
         }
     }
 
+    /// Whether the virtual garage is in hot state. Never calls the backing repository.
+    pub fn is_cached(&self, uid: &str) -> Result<bool, String> {
+        Ok(self.repository.get(uid)?.is_some())
+    }
+
+    /// Load the stored virtual garage into hot state ahead of `init_garage`.
+    /// Unlike that, it never creates one: a new player has none yet, and the
+    /// SQF store checks for that to seed starting unlocks. Returns `Ok(false)`
+    /// then; only a failed read is an error.
+    pub fn preload_garage(&self, uid: &str) -> Result<bool, String> {
+        if self.repository.get(uid)?.is_some() {
+            return Ok(true);
+        }
+
+        match self.service.repository.fetch(uid)? {
+            Some(stored) => {
+                self.repository.save(&stored, uid)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
     pub fn init_garage(&self, uid: &str) -> Result<VGarage, String> {
         if let Some(garage) = self.repository.get(uid)? {
             return Ok(garage);

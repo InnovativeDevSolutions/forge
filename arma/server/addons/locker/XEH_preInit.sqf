@@ -10,7 +10,12 @@ PREP_RECOMPILE_END;
     params [["_uid", "", [""]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Locker] Empty/Invalid UID!" };
-    GVAR(LockerStore) call ["init", [_uid]];
+    // Read from forge-webapi in the background so a slow API cannot stall
+    // the server; init then runs from the extension's hot state.
+    ["locker", _uid, {
+        params ["_uid"];
+        GVAR(LockerStore) call ["init", [_uid]];
+    }] call EFUNC(extension,preload);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestSaveLocker), {
@@ -38,7 +43,12 @@ PREP_RECOMPILE_END;
     params [["_uid", "", [""]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:VArsenal] Empty/Invalid UID!" };
-    GVAR(VAStore) call ["init", [_uid]];
+    // Read from forge-webapi in the background so a slow API cannot stall
+    // the server; init then runs from the extension's hot state.
+    ["vlocker", _uid, {
+        params ["_uid"];
+        GVAR(VAStore) call ["init", [_uid]];
+    }] call EFUNC(extension,preload);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestSaveVA), {

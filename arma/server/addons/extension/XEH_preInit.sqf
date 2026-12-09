@@ -6,8 +6,14 @@ PREP_RECOMPILE_END;
 
 // private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
 
+// Handlers registered with FUNC(setHandler), keyed by callback name. Other
+// callbacks (icom, preload) are handled in forge_server_main, so skip names
+// with no handler here.
 addMissionEventHandler ["ExtensionCallback", {
-    params ["_function", "_result", "_data"];
-    (GVAR(handlers) get _function) params ["_handler", "_arguments"];
-    [_result, (fromJSON _data), _arguments] call _handler;
+    params ["_name", "_function", "_data"];
+    if (isNil QGVAR(handlers)) exitWith {};
+    private _entry = GVAR(handlers) get _name;
+    if (isNil "_entry") exitWith {};
+    _entry params ["_handler", "_arguments"];
+    [_function, (fromJSON _data), _arguments] call _handler;
 }];
