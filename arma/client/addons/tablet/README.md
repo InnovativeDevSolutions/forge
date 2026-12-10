@@ -1,7 +1,7 @@
 # Forge Client Tablet
 
 ## Overview
-The tablet is the device the CAD and the org portal run on. It opens to a home
+The tablet is the device the CAD, the org portal and the chat run on. It opens to a home
 screen with one tile per app. In the bottom bezel, F1 goes back to the home
 screen and the power key closes the tablet (F2 and F3 have no function yet).
 Apps stay loaded while the tablet is open, so switching between them keeps
@@ -33,7 +33,7 @@ An app is a client addon that lists `forge_client_tablet` in
                description = "What it is for";
                icon = "default";              // see ICONS in ui/src/home.js
                order = 30;                    // tile order
-               controls[] = {1301};           // idcs it adds to RscTablet
+               controls[] = {1401};           // idcs it adds to RscTablet
                handler = QFUNC(tabletApp);
                // condition = "...";          // optional: list only when true
            };
@@ -46,12 +46,12 @@ An app is a client addon that lists `forge_client_tablet` in
    ```cpp
    class RscTablet {
        class controls {
-           class MyAppBrowser: RscText { type = 106; idc = 1301; ... };
+           class MyAppBrowser: RscText { type = 106; idc = 1401; ... };
        };
    };
    ```
    Use idcs that no other app uses. The tablet's own are 1007, 1100 and 1101;
-   the CAD uses 1001–1006 and the org app 1201.
+   the CAD uses 1001–1006, the org app 1201 and the chat 1301.
 3. Provides the handler, called as `[action, display]`:
    - `"load"`: first launch while the tablet is open. Load pages and add
      `JSDialog` handlers here.
@@ -60,6 +60,9 @@ An app is a client addon that lists `forge_client_tablet` in
    - `"hide"`: another app or the home screen is in front. The tablet hides
      the controls after this.
    - `"unload"`: the tablet closed. Reset anything tied to the old controls.
+
+To show a number on the app's home screen tile (unread messages, for example),
+call `forge_client_tablet_Tablet call ["setBadge", ["myapp", 3]]`; 0 removes it.
 
 An app's close button should go home rather than close the dialog:
 `forge_client_tablet_Tablet call ["showHome", []]`.

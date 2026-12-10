@@ -11,7 +11,7 @@
  *
  * Apps are read from configFile >> "CfgForgeTablet" >> "Apps". Each entry:
  *   title, description  - shown on the home screen
- *   icon                - icon name for the home screen ("dispatch", "org")
+ *   icon                - icon name for the home screen ("dispatch", "org", "chat")
  *   order               - position on the home screen and keys
  *   controls[]          - idcs the app added to RscTablet
  *   handler             - function called as [action, display] with action
@@ -34,6 +34,7 @@ GVAR(Tablet) = createHashMapObject [[
     ["#type", "TabletController"],
     ["#create", compileFinal {
         _self set ["pendingApp", ""];
+        _self set ["badges", createHashMap];
         _self call ["resetSession", []];
     }],
     ["resetSession", compileFinal {
@@ -241,13 +242,24 @@ GVAR(Tablet) = createHashMapObject [[
         _self call ["resetSession", []];
         true
     }],
+    // Number on an app's home screen tile, such as unread messages; 0 removes
+    // it. Kept while the tablet is closed.
+    ["setBadge", compileFinal {
+        params [["_appId", "", [""]], ["_count", 0, [0]]];
+
+        (_self get "badges") set [toLowerANSI _appId, _count];
+        _self call ["pushState", []];
+        true
+    }],
     ["buildState", compileFinal {
+        private _badges = _self get "badges";
         private _apps = ((_self getOrDefault ["apps", []]) select { _x get "available" }) apply {
             createHashMapFromArray [
                 ["id", _x get "id"],
                 ["title", _x get "title"],
                 ["description", _x get "description"],
-                ["icon", _x get "icon"]
+                ["icon", _x get "icon"],
+                ["badge", _badges getOrDefault [_x get "id", 0]]
             ]
         };
 

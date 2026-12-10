@@ -8,6 +8,9 @@
         org:
             '<path d="M4 21V8l8-5 8 5v13" /><path d="M9 21v-6h6v6" />' +
             '<path d="M8 10h.01M12 10h.01M16 10h.01" />',
+        chat:
+            '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z" />' +
+            '<path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" />',
         default:
             '<rect x="4" y="4" width="7" height="7" rx="1.5" />' +
             '<rect x="13" y="4" width="7" height="7" rx="1.5" />' +
@@ -101,6 +104,10 @@
             }
 
             tile.append(icon, text);
+            if (app.badge > 0) {
+                const label = app.badge > 99 ? "99+" : String(app.badge);
+                tile.appendChild(textEl("span", "app-badge", label));
+            }
             grid.appendChild(tile);
         });
     }
