@@ -11,7 +11,7 @@
  *
  * Apps are read from configFile >> "CfgForgeTablet" >> "Apps". Each entry:
  *   title, description  - shown on the home screen
- *   icon                - icon name for the home screen ("dispatch", "org", "chat")
+ *   icon                - icon name for the home screen ("dispatch", "org", "chat", "mail")
  *   order               - position on the home screen and keys
  *   controls[]          - idcs the app added to RscTablet
  *   handler             - function called as [action, display] with action

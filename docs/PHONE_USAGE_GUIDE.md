@@ -39,6 +39,9 @@ Rules validated by the Rust service:
 - Empty email subjects become `No subject`.
 - Player messages and emails cannot target `field_commander`.
 - `field_commander` can send messages or emails to players.
+- Emails from the game itself come from `system:<name>`, such as
+  `system:Dispatch`. They cannot be replied to, and no sender copy is kept. Send
+  one with the `sendSystemEmail` method of `forge_server_phone_PhoneStore`.
 - Deleting a message or email removes it only from the requesting UID's index.
 
 ## Commands

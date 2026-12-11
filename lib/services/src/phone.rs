@@ -2,6 +2,7 @@ use forge_models::{PhoneEmail, PhoneMessage, PhonePayload};
 use forge_repositories::PhoneRepository;
 
 const FIELD_COMMANDER_UID: &str = "field_commander";
+const SYSTEM_UID_PREFIX: &str = "system:";
 
 pub struct PhoneStateService<R: PhoneRepository> {
     repository: R,
@@ -145,7 +146,7 @@ impl<R: PhoneRepository> PhoneStateService<R> {
         };
 
         self.repository.append_email(&to_uid, record.clone())?;
-        if from_uid != to_uid {
+        if from_uid != to_uid && !Self::is_system_uid(&from_uid) {
             self.repository.append_email(&from_uid, record.clone())?;
             self.repository.mark_email_read(&from_uid, &record.id)?;
         }
@@ -212,9 +213,17 @@ impl<R: PhoneRepository> PhoneStateService<R> {
     fn validate_send_target(from_uid: &str, to_uid: &str, message: &str) -> Result<(), String> {
         if to_uid == FIELD_COMMANDER_UID && from_uid != FIELD_COMMANDER_UID {
             Err(message.to_string())
+        } else if Self::is_system_uid(to_uid) {
+            Err("System senders cannot receive mail.".to_string())
         } else {
             Ok(())
         }
+    }
+
+    /// Senders that are not players (`system:<name>`): they have no phone,
+    /// so no copy of what they send is kept.
+    fn is_system_uid(uid: &str) -> bool {
+        uid.starts_with(SYSTEM_UID_PREFIX)
     }
 
     fn parse_timestamp(timestamp: String) -> f64 {
@@ -255,6 +264,39 @@ mod tests {
                 .map(|entry| entry.id.clone()),
             Some(message.id)
         );
+    }
+
+    #[test]
+    fn system_email_reaches_player_and_keeps_no_sender_copy() {
+        let service = PhoneStateService::new(InMemoryPhoneRepository::new());
+        let sender = "system:Dispatch".to_string();
+        service
+            .send_email(
+                sender.clone(),
+                "222".to_string(),
+                "Contract offer".to_string(),
+                "Body".to_string(),
+                "1".to_string(),
+            )
+            .unwrap();
+
+        let inbox = service.list_emails("222".to_string()).unwrap();
+        assert_eq!(inbox.len(), 1);
+        assert!(!inbox[0].read);
+        assert!(service.list_emails(sender).unwrap().is_empty());
+    }
+
+    #[test]
+    fn player_cannot_email_system_sender() {
+        let service = PhoneStateService::new(InMemoryPhoneRepository::new());
+        let result = service.send_email(
+            "111".to_string(),
+            "system:Dispatch".to_string(),
+            "Hi".to_string(),
+            "Body".to_string(),
+            "1".to_string(),
+        );
+        assert!(result.is_err());
     }
 
     #[test]

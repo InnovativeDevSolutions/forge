@@ -126,6 +126,31 @@ GVAR(PhoneStore) = createHashMapObject [[
         params [["_fromUid", "", [""]], ["_toUid", "", [""]], ["_subject", "", [""]], ["_body", "", [""]]];
         GVAR(EmailStore) call ["sendEmail", [_fromUid, _toUid, _subject, _body]]
     }],
+    // Mail from the game itself, such as an organization or dispatch. The
+    // sender uid is "system:<name>"; players cannot use or reply to it.
+    // _silent skips the "New Email" notification, for senders that already
+    // show their own.
+    ["sendSystemEmail", {
+        params [
+            ["_sender", "", [""]],
+            ["_toUid", "", [""]],
+            ["_subject", "", [""]],
+            ["_body", "", [""]],
+            ["_silent", false, [false]]
+        ];
+
+        if (_sender isEqualTo "" || { _toUid isEqualTo "" }) exitWith { false };
+
+        private _emailObj = _self call ["sendEmail", ["system:" + _sender, _toUid, _subject, _body]];
+        if (!(_emailObj isEqualType createHashMap) || { _emailObj isEqualTo createHashMap }) exitWith { false };
+
+        private _player = [_toUid] call EFUNC(common,getPlayer);
+        if !(isNull _player) then {
+            private _event = ["forge_client_phone_responseEmailReceived", "forge_client_phone_updateEmailReceived"] select _silent;
+            [_event, [_emailObj], _player] call CFUNC(targetEvent);
+        };
+        true
+    }],
     ["getEmails", {
         params [["_uid", "", [""]]];
         GVAR(EmailStore) call ["getEmails", [_uid]]

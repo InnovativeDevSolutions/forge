@@ -2880,6 +2880,8 @@ class MailList extends Component {
     }
 
     resolveContactName(uid) {
+        // Mail from the game itself carries the sender's name in the uid.
+        if (String(uid || '').startsWith('system:')) return uid.slice(7);
         const contact = (this.props.contacts || []).find((entry) => entry.uid === uid || entry.id === uid);
         return contact ? contact.name : uid;
     }
@@ -2953,6 +2955,8 @@ class MailList extends Component {
 
 class MailDetail extends Component {
     resolveContactName(uid) {
+        // Mail from the game itself carries the sender's name in the uid.
+        if (String(uid || '').startsWith('system:')) return uid.slice(7);
         const contact = (this.props.contacts || []).find((entry) => entry.uid === uid || entry.id === uid);
         return contact ? contact.name : uid;
     }

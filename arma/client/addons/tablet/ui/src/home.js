@@ -11,6 +11,9 @@
         chat:
             '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z" />' +
             '<path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" />',
+        mail:
+            '<rect x="3" y="5" width="18" height="14" rx="2" />' +
+            '<path d="M3.5 7.5L12 13.5l8.5-6" />',
         default:
             '<rect x="4" y="4" width="7" height="7" rx="1.5" />' +
             '<rect x="13" y="4" width="7" height="7" rx="1.5" />' +
