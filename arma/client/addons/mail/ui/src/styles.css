@@ -1,0 +1,513 @@
+/*
+ * Mail tablet app. Fills the tablet screen: folders, the mail list, and the
+ * open mail or the one being written. Same colours as the other apps.
+ */
+:root {
+    --bg: #e4e3df;
+    --panel: #f5f3ef;
+    --panel2: #ece8e2;
+    --line: rgba(74, 91, 110, 0.16);
+    --text: #1f2d3d;
+    --muted: #5d6a79;
+    --accent: #12365d;
+    --accent-mid: #275a8c;
+    --accent-soft: #dbe7f3;
+    --danger: #a33a3a;
+    --font: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg);
+}
+
+button,
+input,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+::placeholder {
+    color: var(--muted);
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: rgba(74, 91, 110, 0.35);
+    background-clip: padding-box;
+}
+
+.mail {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.head {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 11px 0 18px;
+    background: var(--accent);
+    color: #f4f8fd;
+    user-select: none;
+
+    h1 {
+        font-size: 18px;
+        font-weight: 600;
+    }
+}
+
+.close {
+    width: 34px;
+    height: 34px;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(197, 220, 243, 0.18);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.close:hover {
+    background: rgba(240, 149, 149, 0.22);
+}
+
+.main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.avatar {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: hsl(var(--hue, 210), 38%, 40%);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    user-select: none;
+}
+
+/* Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    .icon {
+        width: 16px;
+        height: 16px;
+    }
+}
+
+.btn:hover:not(:disabled) {
+    background: var(--accent-soft);
+}
+
+.btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.btn.is-primary {
+    border-color: var(--accent-mid);
+    background: var(--accent-mid);
+    color: #fff;
+}
+
+.btn.is-primary:hover:not(:disabled) {
+    background: var(--accent);
+}
+
+.btn.is-danger {
+    color: var(--danger);
+}
+
+.btn.is-armed,
+.btn.is-armed:hover:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: #fff;
+}
+
+/* Folders */
+.side {
+    flex-shrink: 0;
+    width: 176px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 10px;
+    border-right: 1px solid var(--line);
+    background: var(--panel2);
+    user-select: none;
+
+    .btn {
+        margin-bottom: 10px;
+    }
+}
+
+.folder {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 8px;
+    color: var(--muted);
+
+    .icon {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+.folder:hover {
+    color: var(--text);
+}
+
+.folder.is-on {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.badge {
+    min-width: 20px;
+    margin-left: auto;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: var(--accent-mid);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* Mail list */
+.column {
+    flex-shrink: 0;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+}
+
+.search {
+    margin: 14px 12px 10px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    outline: 0;
+    background: #e2ddd5;
+}
+
+.search:focus {
+    border-color: var(--accent-mid);
+}
+
+.list {
+    flex: 1;
+    min-height: 0;
+    padding: 0 8px 10px;
+    overflow-y: auto;
+}
+
+.item {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 10px;
+    text-align: left;
+}
+
+.item:hover {
+    background: var(--panel2);
+}
+
+.item.is-on {
+    background: var(--accent-soft);
+}
+
+.item-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.item-top {
+    display: flex;
+    gap: 8px;
+}
+
+.item-name,
+.item-subject,
+.item-preview {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item-name {
+    flex: 1;
+}
+
+.item-time,
+.item-preview {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.item-time {
+    padding-top: 2px;
+}
+
+.item-subject {
+    font-size: 13px;
+}
+
+.item.is-unread .item-name,
+.item.is-unread .item-subject,
+.item.is-unread .item-time {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.empty {
+    padding: 28px 12px;
+    color: var(--muted);
+    text-align: center;
+}
+
+.empty-reader {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+
+    .icon {
+        width: 40px;
+        height: 40px;
+        opacity: 0.5;
+    }
+}
+
+/* Open mail */
+.pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fbfaf8;
+}
+
+.read-head {
+    flex-shrink: 0;
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--line);
+
+    h2 {
+        font-size: 20px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+}
+
+.read-from {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.read-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    span {
+        font-size: 12px;
+        color: var(--muted);
+    }
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+}
+
+.read-body {
+    flex: 1;
+    min-height: 0;
+    padding: 20px 24px;
+    overflow-y: auto;
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* New mail */
+.field {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--line);
+
+    > span {
+        width: 64px;
+        color: var(--muted);
+    }
+
+    input {
+        flex: 1;
+        height: 48px;
+        border: 0;
+        outline: 0;
+        background: none;
+    }
+}
+
+.suggestions {
+    position: absolute;
+    top: 100%;
+    left: 80px;
+    z-index: 5;
+    width: 320px;
+    max-height: 320px;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(5, 16, 31, 0.2);
+}
+
+.suggestion {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    text-align: left;
+}
+
+.suggestion:hover {
+    background: var(--accent-soft);
+}
+
+.suggestion-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    small {
+        color: var(--muted);
+    }
+}
+
+.pane textarea {
+    flex: 1;
+    min-height: 0;
+    padding: 18px 24px;
+    border: 0;
+    outline: 0;
+    background: none;
+    font-size: 15px;
+    line-height: 1.55;
+    resize: none;
+}
+
+.compose-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-top: 1px solid var(--line);
+}
+
+.error {
+    flex: 1;
+    font-size: 13px;
+    color: var(--danger);
+}

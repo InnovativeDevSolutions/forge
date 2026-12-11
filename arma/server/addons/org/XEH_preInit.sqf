@@ -30,6 +30,36 @@ GVAR(RequestOrgSync) = {
     ]];
 };
 
+// Mails a notice from a player's organization. _body is a format string: %1 is
+// the organization, %2 the requester. Spread out, since each mail is a blocking
+// database write.
+GVAR(SendOrgMail) = {
+    params [
+        ["_requesterUid", "", [""]],
+        ["_uids", [], [[]]],
+        ["_subject", "", [""]],
+        ["_body", "", [""]],
+        ["_silent", true, [false]]
+    ];
+
+    if (isNil QEGVAR(phone,PhoneStore)) exitWith {};
+
+    private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_requesterUid]];
+    private _org = GVAR(OrgStore) call ["loadById", [_orgID]];
+    private _orgName = if (_org isEqualType createHashMap) then { _org getOrDefault ["name", ""] } else { "" };
+    if (_orgName isEqualTo "") then { _orgName = "Organization"; };
+
+    private _requester = [_requesterUid] call EFUNC(common,getPlayer);
+    private _requesterName = if (isNull _requester) then { "Your organization" } else { name _requester };
+    private _text = format [_body, _orgName, _requesterName];
+
+    {
+        [{
+            EGVAR(phone,PhoneStore) call ["sendSystemEmail", _this];
+        }, [_orgName, _x, _subject, _text, _silent], 0.25 * _forEachIndex] call CFUNC(waitAndExecute);
+    } forEach _uids;
+};
+
 GVAR(RequestNotification) = {
     params [
         ["_uids", [], [[]]],
@@ -140,6 +170,8 @@ GVAR(RequestNotification) = {
         if (_patch isNotEqualTo createHashMap) then {
             [_result getOrDefault ["memberUids", []], _patch] call GVAR(RequestOrgSync);
         };
+
+        [_uid, [_memberUid], "Credit line", "%2 gave you a $" + ([_amount] call EFUNC(common,formatNumber)) + " credit line with %1. You can pay with it at stores.", false] call GVAR(SendOrgMail);
     };
 
     [CRPC(org,responseCreditLine), [createHashMapFromArray [
@@ -166,6 +198,8 @@ GVAR(RequestNotification) = {
         private _syncTargets = +(_result getOrDefault ["memberUids", []]);
         _syncTargets pushBackUnique _uid;
         [_syncTargets, createHashMap] call GVAR(RequestOrgSync);
+
+        [_uid, _result getOrDefault ["memberUids", []], "Payroll", "%2 ran payroll for %1. $" + ([_amount] call EFUNC(common,formatNumber)) + " was paid into your bank account."] call GVAR(SendOrgMail);
     };
 
     [CRPC(org,responseTreasuryAction), [createHashMapFromArray [
@@ -194,6 +228,8 @@ GVAR(RequestNotification) = {
         private _syncTargets = +(_result getOrDefault ["memberUids", []]);
         _syncTargets pushBackUnique _uid;
         [_syncTargets, createHashMap] call GVAR(RequestOrgSync);
+
+        [_uid, [_memberUid], "Payment received", "%2 sent you $" + ([_amount] call EFUNC(common,formatNumber)) + " from the %1 treasury. It is in your bank account."] call GVAR(SendOrgMail);
     };
 
     [CRPC(org,responseTreasuryAction), [createHashMapFromArray [
@@ -217,6 +253,7 @@ GVAR(RequestNotification) = {
         private _resolvedTargetUid = _result getOrDefault ["targetUid", _targetUid];
         [[_uid, _resolvedTargetUid], createHashMap] call GVAR(RequestOrgSync);
         [[_resolvedTargetUid], "info", "Organization Invite", "You received an organization invite. Open the organization portal to accept or decline it.", 7000] call GVAR(RequestNotification);
+        [_uid, [_resolvedTargetUid], "Organization invite", "%2 invited you to join %1. Open Organization on your tablet to accept or decline."] call GVAR(SendOrgMail);
     };
 
     [CRPC(org,responseInviteOrg), [createHashMapFromArray [

@@ -8,6 +8,13 @@
         return `$${Math.round(Number(value || 0)).toLocaleString()}`;
     }
 
+    function formatCents(value) {
+        return `$${Number(value || 0).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        })}`;
+    }
+
     function pending(actionName) {
         return store.getPendingAction() === actionName;
     }
@@ -177,6 +184,7 @@
     BankApp.componentFns = BankApp.componentFns || {};
     Object.assign(BankApp.componentFns, {
         clearInputValue,
+        formatCents,
         formatCurrency,
         keypad,
         metricCard,

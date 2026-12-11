@@ -23,8 +23,8 @@ bank terminal, ATM, store counter, garage terminal, or locker.
 
 ## Tablet
 
-The tablet holds the Dispatch (CAD), Organization and Chat apps. Open the
-interaction menu and choose Tablet, then click an app.
+The tablet holds the Dispatch (CAD), Organization, Chat and Mail apps. Open
+the interaction menu and choose Tablet, then click an app.
 
 ![Tablet home screen](images/player/tablet_home.jpg)
 
@@ -99,6 +99,18 @@ Chat is a global conversation with everyone on the server.
 
 The Chat tile shows how many messages you have not seen. The last 100 messages
 are kept until the server restarts.
+
+## Mail
+
+Mail is your mailbox on the tablet, the same one as in the phone's Mail app.
+
+1. Open the interaction menu, choose Tablet, then open Mail.
+2. Click a mail to read it, or New mail to write one. You can mail anyone
+   online and anyone in your phone contacts.
+
+Organization invites, payroll, payments, credit lines, credit line repayments and contract offers are
+also mailed to you. You cannot reply to those. The Mail tile shows how many
+mails you have not read.
 
 ## Phone
 

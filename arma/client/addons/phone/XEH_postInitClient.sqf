@@ -181,6 +181,9 @@ if (isNil QGVAR(PhoneRepository)) then { [] call FUNC(initRepository); true };
     private _contacts = player getVariable ["FORGE_Contacts", []];
     private _senderName = "Unknown";
 
+    // Mail from the game itself carries the sender's name in the uid.
+    if ((_fromUid select [0, 7]) isEqualTo "system:") then { _senderName = _fromUid select [7]; };
+
     {
         if ((_x get "uid") isEqualTo _fromUid) exitWith {
             _senderName = _x get "name";

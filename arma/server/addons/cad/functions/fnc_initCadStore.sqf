@@ -146,8 +146,27 @@ GVAR(CadStoreBaseClass) = compileFinal createHashMapFromArray [
             "CAD",
             format ["Contract assigned: %1. Open CAD to accept or decline.", _title]
         ]];
+        _self call ["mailAssignment", [_result, _title, _note]];
         _self call ["emitEvent", ["cad.contract.assigned", _result]];
         _result
+    }],
+    // A copy of the offer for the group leader's mailbox. The notification
+    // above already announces it, so the mail is silent.
+    ["mailAssignment", compileFinal {
+        params [["_result", createHashMap, [createHashMap]], ["_title", "", [""]], ["_note", "", [""]]];
+
+        private _leaderUid = _result getOrDefault ["leaderUid", ""];
+        if (_leaderUid isEqualTo "" || { isNil QEGVAR(phone,PhoneStore) }) exitWith { false };
+
+        private _entry = _result getOrDefault ["entry", createHashMap];
+        private _body = format [
+            "%1 assigned %2 to your group. Open Dispatch on your tablet to accept or decline.",
+            _entry getOrDefault ["assignedByName", "Dispatch"],
+            _title
+        ];
+        if (_note isNotEqualTo "") then { _body = _body + endl + endl + "Note: " + _note; };
+
+        EGVAR(phone,PhoneStore) call ["sendSystemEmail", ["Dispatch", _leaderUid, "Contract offer: " + _title, _body, true]]
     }],
     ["acceptContract", compileFinal {
         params [["_uid", "", [""]], ["_taskID", "", [""]]];

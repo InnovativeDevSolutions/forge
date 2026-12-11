@@ -6,6 +6,7 @@
     const { account, session } = BankApp.data;
     const {
         clearInputValue,
+        formatCents,
         formatCurrency,
         metricCard,
         pending,
@@ -91,7 +92,7 @@
                 ),
                 metricCard(
                     "Credit Due",
-                    formatCurrency(session.creditLine?.amountDue || 0),
+                    formatCents(session.creditLine?.amountDue || 0),
                     Number(session.creditLine?.amountDue || 0) > 0
                         ? `Outstanding principal ${formatCurrency(session.creditLine?.outstandingPrincipal || 0)} at ${Math.round(Number(session.creditLine?.interestRate || 0) * 100)}% interest.`
                         : "No active credit repayment is currently due.",
@@ -272,14 +273,15 @@
                         "p",
                         { className: "bank-card-copy" },
                         Number(session.creditLine?.amountDue || 0) > 0
-                            ? `Outstanding due ${formatCurrency(session.creditLine.amountDue || 0)}. Available reserved credit ${formatCurrency(session.creditLine.availableAmount || 0)}.`
+                            ? `Outstanding due ${formatCents(session.creditLine.amountDue || 0)}. Available reserved credit ${formatCurrency(session.creditLine.availableAmount || 0)}.`
                             : "No repayment is currently due on the assigned organization credit line.",
                     ),
                     h("input", {
                         id: "bank-credit-line-amount",
                         className: "bank-input",
                         type: "number",
-                        min: "1",
+                        min: "0.01",
+                        step: "0.01",
                         placeholder: "Enter repayment amount",
                     }),
                     h(

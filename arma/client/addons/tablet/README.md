@@ -1,8 +1,8 @@
 # Forge Client Tablet
 
 ## Overview
-The tablet is the device the CAD, the org portal and the chat run on. It opens to a home
-screen with one tile per app. In the bottom bezel, F1 goes back to the home
+The tablet is the device the CAD, the org portal, the chat and the mail run on. It
+opens to a home screen with one tile per app. In the bottom bezel, F1 goes back to the home
 screen and the power key closes the tablet (F2 and F3 have no function yet).
 Apps stay loaded while the tablet is open, so switching between them keeps
 their state.
@@ -33,7 +33,7 @@ An app is a client addon that lists `forge_client_tablet` in
                description = "What it is for";
                icon = "default";              // see ICONS in ui/src/home.js
                order = 30;                    // tile order
-               controls[] = {1401};           // idcs it adds to RscTablet
+               controls[] = {1501};           // idcs it adds to RscTablet
                handler = QFUNC(tabletApp);
                // condition = "...";          // optional: list only when true
            };
@@ -46,12 +46,12 @@ An app is a client addon that lists `forge_client_tablet` in
    ```cpp
    class RscTablet {
        class controls {
-           class MyAppBrowser: RscText { type = 106; idc = 1401; ... };
+           class MyAppBrowser: RscText { type = 106; idc = 1501; ... };
        };
    };
    ```
    Use idcs that no other app uses. The tablet's own are 1007, 1100 and 1101;
-   the CAD uses 1001–1006, the org app 1201 and the chat 1301.
+   the CAD uses 1001–1006, the org app 1201, the chat 1301 and the mail 1401.
 3. Provides the handler, called as `[action, display]`:
    - `"load"`: first launch while the tablet is open. Load pages and add
      `JSDialog` handlers here.

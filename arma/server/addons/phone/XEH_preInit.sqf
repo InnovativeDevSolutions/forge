@@ -154,6 +154,13 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
 
     if (_fromUid isEqualTo "" || _toUid isEqualTo "" || _body isEqualTo "") exitWith {
         diag_log "[FORGE:Server:Phone] Invalid parameters for requestSendEmail";
+        if (!isNull _player) then { ["forge_client_phone_responseSendEmail", [false], _player] call CFUNC(targetEvent); };
+    };
+
+    // Players send as themselves only, never as "system:..." or another uid.
+    if (isNull _player || { getPlayerUID _player isNotEqualTo _fromUid }) exitWith {
+        ["WARNING", format ["Email from %1 refused: the sender does not match the player.", _fromUid]] call EFUNC(common,log);
+        if (!isNull _player) then { ["forge_client_phone_responseSendEmail", [false], _player] call CFUNC(targetEvent); };
     };
 
     private _emailObj = GVAR(PhoneStore) call ["sendEmail", [_fromUid, _toUid, _subject, _body]];
@@ -180,6 +187,23 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _emails = GVAR(PhoneStore) call ["getEmails", [_uid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseGetEmails", [_emails], _player] call CFUNC(targetEvent); };
+}] call CFUNC(addEventHandler);
+
+// Names for senders and recipients the client does not know: not a contact and
+// not online.
+[QGVAR(requestPlayerNames), {
+    params [["_uids", [], [[]]], ["_player", objNull, [objNull]]];
+
+    if (isNull _player) exitWith {};
+
+    private _names = createHashMap;
+    {
+        if !(_x isEqualType "") then { continue; };
+        private _name = EGVAR(actor,ActorStore) call ["getName", [_x]];
+        if (_name isNotEqualTo "") then { _names set [_x, _name]; };
+    } forEach (_uids select [0, 25]);
+
+    ["forge_client_phone_responsePlayerNames", [_names], _player] call CFUNC(targetEvent);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestMarkEmailRead), {

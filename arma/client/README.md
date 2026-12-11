@@ -30,10 +30,11 @@ state and persistence.
 - `notifications`: notification HUD and sounds
 - `org`: organization portal, an app on the tablet
 - `chat`: global chat, an app on the tablet
+- `mail`: the phone's mailbox, an app on the tablet
 - `phone`: phone, contacts, messages, and email UI
 - `store`: storefront catalog and checkout UI
 - `tablet`: the tablet device: home screen, F1 home key and app switching
-  for the CAD, org and chat apps
+  for the CAD, org, chat and mail apps
 
 ## UI Pattern
 Most feature UIs use an Arma display with a `CT_WEBBROWSER` control. JavaScript

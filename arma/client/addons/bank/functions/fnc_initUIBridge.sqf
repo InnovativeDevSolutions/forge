@@ -80,7 +80,7 @@ GVAR(BankUIBridgeBaseClass) = compileFinal ([
     ["handleRepayCreditLineRequest", compileFinal {
         params [["_data", createHashMap, [createHashMap]]];
 
-        private _amount = floor (_data getOrDefault ["amount", 0]);
+        private _amount = _data getOrDefault ["amount", 0];
         [SRPC(bank,requestRepayCreditLine), [getPlayerUID player, _amount]] call CFUNC(serverEvent);
         true
     }],
