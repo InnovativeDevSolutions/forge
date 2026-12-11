@@ -176,6 +176,15 @@ GVAR(BankBaseStore) = compileFinal ([
             false
         };
 
+        // Never charge more than is owed: the organization only takes the balance.
+        private _creditLine = (GVAR(BankPayloadBuilder) call ["resolveOrgState", [_uid]]) getOrDefault ["creditLine", createHashMap];
+        private _amountDue = _creditLine getOrDefault ["amountDue", 0];
+        if (_amountDue <= 0) exitWith {
+            GVAR(BankMessenger) call ["sendAlert", [_uid, "error", "This credit line has no outstanding balance."]];
+            false
+        };
+        _amount = _amount min _amountDue;
+
         private _originalAccount = _self call ["loadHotBank", [_uid, false, ""]];
         if (_originalAccount isEqualTo createHashMap) then {
             _originalAccount = _self call ["loadHotBank", [_uid, true, ""]];
@@ -190,7 +199,7 @@ GVAR(BankBaseStore) = compileFinal ([
             "callHotBankEnvelope",
             [
                 "bank:hot:charge_checkout",
-                [_uid, str _amount, toJSON _checkoutContext]
+                [_uid, _amount toFixed 2, toJSON _checkoutContext]
             ]
         ];
         private _previewResult = _previewEnvelope getOrDefault ["data", createHashMap];
@@ -242,6 +251,11 @@ GVAR(BankBaseStore) = compileFinal ([
 
         GVAR(BankMessenger) call ["sendAccountSync", [_uid, _bankPatch]];
         GVAR(BankMessenger) call ["sendNotification", [_uid, "info", "Bank", _orgResult getOrDefault ["message", format ["Repaid $%1 toward the organization credit line.", [_amount] call EFUNC(common,formatNumber)]]]];
+
+        // The player was just notified above, so the receipt arrives silently.
+        if !(isNil QEGVAR(org,SendOrgMail)) then {
+            [_uid, [_uid], "Credit line repayment", "Receipt for your credit line with %1. " + (_orgResult getOrDefault ["message", "Credit repayment posted."]), true] call EGVAR(org,SendOrgMail);
+        };
 
         private _orgPatch = _orgResult getOrDefault ["patch", createHashMap];
         if (_orgPatch isNotEqualTo createHashMap) then {

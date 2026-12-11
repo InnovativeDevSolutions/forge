@@ -1248,8 +1248,9 @@ fn current_org_field_value(org: &HotOrgRecord, field: &str) -> Result<Value, Str
 }
 
 fn format_currency(amount: f64) -> String {
-    let rounded = round_currency(amount).round() as i64;
-    let digits = rounded.to_string();
+    let total_cents = (amount.max(0.0) * 100.0).round() as i64;
+    let digits = (total_cents / 100).to_string();
+    let cents = total_cents % 100;
     let mut formatted = String::new();
 
     for (index, character) in digits.chars().rev().enumerate() {
@@ -1259,7 +1260,12 @@ fn format_currency(amount: f64) -> String {
         formatted.push(character);
     }
 
-    formatted.chars().rev().collect()
+    let whole: String = formatted.chars().rev().collect();
+    if cents == 0 {
+        whole
+    } else {
+        format!("{}.{:02}", whole, cents)
+    }
 }
 
 fn round_currency(amount: f64) -> f64 {
@@ -1270,6 +1276,13 @@ fn round_currency(amount: f64) -> f64 {
 mod tests {
     use super::*;
     use forge_repositories::InMemoryOrgHotRepository;
+
+    #[test]
+    fn format_currency_shows_cents_only_when_present() {
+        assert_eq!(format_currency(0.5), "0.50");
+        assert_eq!(format_currency(110.0), "110");
+        assert_eq!(format_currency(1234567.8), "1,234,567.80");
+    }
 
     #[derive(Clone, Default)]
     struct TestOrgRepository;

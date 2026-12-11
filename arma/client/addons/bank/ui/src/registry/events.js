@@ -9,6 +9,11 @@
         return Number.isFinite(amount) ? amount : 0;
     }
 
+    function normalizeCents(value) {
+        const amount = Math.round(Number(value || 0) * 100) / 100;
+        return Number.isFinite(amount) ? amount : 0;
+    }
+
     function showNotice(type, text) {
         store.setNotice({ type, text });
 
@@ -131,7 +136,7 @@
     }
 
     function requestRepayCreditLine(amountValue) {
-        const amount = normalizeAmount(amountValue);
+        const amount = normalizeCents(amountValue);
         const bridge = BankApp.bridge;
         if (!bridge || typeof bridge.requestRepayCreditLine !== "function") {
             showNotice("error", "Credit repayment bridge is unavailable.");
