@@ -47,41 +47,18 @@ the extension README). Still direct:
 `src/storage/org.rs`, and clippy has one collapsible `if` in `config.rs`.
 All were already on master.
 
-## Forge Host: running forge-webapi and SurrealDB
+## Forge Host: embedded API mode (later)
 
-Forge Host (`bin/host`) has to catch up with persistence going through
-forge-webapi. Today Host still installs and runs its own local
-SurrealDB (`[surrealdb]` service, installer in `src-tauri/src/main.rs`), which
-nothing in Forge uses: forge-webapi runs its own SurrealDB in its
-`docker compose` stack, and Host knows nothing about the API.
+Forge Host runs forge-webapi as External, Docker Compose or Local executable
+(`forge-api.exe` plus SurrealDB); see `docs/forge-webapi-setup.md`. Still to
+try in Host itself (built and unit tested, not yet run): each mode's start,
+stop, health and logs, and Start All / Stop All order in Local mode.
 
-Decided: Host's SurrealDB portion (the `[surrealdb]` service, the installer
-and version picker, the SurrealDB settings panel) can be removed, but only in
-the same change that adds the forge-webapi service below, so Host is never
-left without a way to run persistence. That means Docker only: Host does not
-run SurrealDB or `forge-api.exe` natively.
+### Embedded API and database
 
-Plan:
-
-- Replace the SurrealDB service with a forge-webapi service pointed at a
-  configured forge-webapi folder.
-- Start with `docker compose up -d` and stop with `docker compose down`
-  (killing the process does not stop the containers).
-- Health from `GET /health`, showing API and database state separately.
-- Logs from `docker compose logs -f api` in the log panel.
-- Check that `.env` with `SURREAL_PASSWORD` exists, without storing it.
-- Keep `[api] base_url` in line with the API port.
-- Show "Docker not found" when `docker` is missing.
-- Remove the SurrealDB installer, version picker and settings panel.
-- An old `[surrealdb]` section in existing configs is kept (and ignored),
-  since Host keeps sections it does not manage.
-
-### Alternative: embedded API and database (no Docker)
-
-Instead of (or alongside) Docker, Host could run forge-webapi with SurrealDB
-embedded, so Host needs neither Docker nor `surreal.exe`. If this is chosen,
-it changes the "Docker only" decision above; Docker stays the recommended
-production setup.
+A possible replacement for Local mode: forge-webapi with SurrealDB
+embedded, so Host needs neither Docker nor `surreal.exe`. Docker stays the
+recommended production setup.
 
 - forge-webapi: switch `crates/forge-api/src/db.rs` from the HTTP-only engine
   (`Surreal<Client>`) to `engine::any`, so the address picks the engine:

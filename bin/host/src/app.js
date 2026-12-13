@@ -1,4 +1,5 @@
 const serviceNames = {
+    webapi: "Forge API",
     surrealdb: "SurrealDB",
     icom: "ICOM",
     arma: "Arma Server",
@@ -14,7 +15,7 @@ const subtitles = {
 let snapshot = null;
 let refreshTimer = null;
 let lastRenderedLogText = "";
-let activeSettingsService = "surrealdb";
+let activeSettingsService = "webapi";
 let configDirty = false;
 let activeEditorPath = "";
 let surrealInstallInfo = null;
@@ -36,11 +37,6 @@ document.querySelectorAll(".nav-button").forEach((button) => {
                 persistActiveSettingsForm();
             }
             activeSettingsService = button.dataset.service;
-        } else if (view === "settings") {
-            if (configDirty && activeSettingsService !== "surrealdb") {
-                persistActiveSettingsForm();
-            }
-            activeSettingsService = "surrealdb";
         }
         document
             .querySelectorAll(".nav-button")
@@ -112,36 +108,40 @@ async function stopService(name) {
     render();
 }
 
+// Services in start order (SurrealDB, Forge API, ICOM, Arma), as the
+// backend lists them. An External API is not started or stopped by Host.
 async function startAll() {
     if (!snapshot) return;
 
-    const serviceNames = Object.keys(snapshot.config).filter(
-        (name) =>
-            snapshot.config[name].enabled &&
-            (name === "surrealdb" ||
-                snapshot.config[name].command.trim() !== ""),
-    );
-
-    for (const name of serviceNames) {
+    const names = snapshot.statuses.map((status) => status.name);
+    for (const name of names) {
         const status = snapshot.statuses.find((s) => s.name === name);
-        if (status && !status.running) {
-            await startService(name);
+        if (
+            !status ||
+            status.running ||
+            !status.managed ||
+            !status.enabled ||
+            !status.configured
+        ) {
+            continue;
+        }
+        await startService(name);
 
-            if (name === "surrealdb") {
-                await waitForServiceHealth("surrealdb", 30000);
-            }
+        if (name === "surrealdb") {
+            await waitForServiceHealth("surrealdb", 30000);
+        } else if (name === "webapi") {
+            // A first docker compose up can build the image.
+            await waitForServiceHealth("webapi", 120000);
         }
     }
 }
 
 async function stopAll() {
     if (!snapshot) return;
-    const serviceNames = Object.keys(snapshot.config).filter(
-        (name) => snapshot.config[name].enabled,
-    );
-    for (const name of serviceNames) {
+    const names = snapshot.statuses.map((status) => status.name).reverse();
+    for (const name of names) {
         const status = snapshot.statuses.find((s) => s.name === name);
-        if (status && status.running) {
+        if (status && status.running && status.managed) {
             await stopService(name);
         }
     }
@@ -196,7 +196,10 @@ function setHeader(view) {
             ? serviceNames[activeSettingsService]
             : activeNavLabel();
     document.getElementById("viewTitle").textContent = title;
-    document.getElementById("viewSubtitle").textContent = subtitles[view];
+    document.getElementById("viewSubtitle").textContent =
+        view === "settings" && activeSettingsService === "webapi"
+            ? "Choose how forge-webapi runs and where the API is."
+            : subtitles[view];
 }
 
 function activeNavLabel() {
@@ -209,14 +212,11 @@ function activeNavLabel() {
 
 function syncSidebarStatus() {
     document
-        .querySelectorAll(
-            ".nav-button[data-service], .nav-button[data-view='settings']:not([data-service])",
-        )
+        .querySelectorAll(".nav-button[data-service]")
         .forEach((button) => {
-            const service = button.dataset.service || "surrealdb";
-            const config = snapshot.config[service];
+            const service = button.dataset.service;
             const status = snapshot.statuses.find((s) => s.name === service);
-            const enabled = config?.enabled;
+            const enabled = status?.enabled;
             const running = status?.running;
             const healthy = status?.healthy;
 
@@ -248,13 +248,18 @@ function renderServices() {
             status.command || "No command configured";
 
         const pill = node.querySelector(".status-pill");
-        pill.textContent = status.running ? "Running" : "Stopped";
+        if (status.managed) {
+            pill.textContent = status.running ? "Running" : "Stopped";
+        } else {
+            pill.textContent = status.running ? "Online" : "Offline";
+        }
         pill.classList.add(status.running ? "running" : "stopped");
 
         node.querySelector(".pid").textContent = status.pid
             ? String(status.pid)
             : "-";
-        node.querySelector(".health").textContent = status.health;
+        node.querySelector(".health").textContent =
+            status.detail || status.health;
         node.querySelector(".enabled").textContent = status.enabled
             ? "Yes"
             : "No";
@@ -267,8 +272,16 @@ function renderServices() {
             );
         }
         start.disabled =
-            status.running || !status.enabled || !status.configured;
-        stop.disabled = !status.running;
+            !status.managed ||
+            status.running ||
+            !status.enabled ||
+            !status.configured;
+        stop.disabled = !status.managed || !status.running;
+        if (!status.managed) {
+            start.title = stop.title = "Runs externally; Host only checks it";
+        } else if (!status.configured && !status.running) {
+            start.title = status.detail;
+        }
         start.addEventListener("click", () =>
             runAction(() => startService(status.name)),
         );
@@ -315,7 +328,7 @@ function renderSettings(force = false) {
     form.innerHTML = renderSettingsPanel(name, config);
 
     form.querySelectorAll(
-        "input[data-service], input[data-arg-key], select[data-arg-key]",
+        "input[data-service], select[data-service], input[data-arg-key], select[data-arg-key]",
     ).forEach((input) => {
         input.addEventListener("input", () => {
             configDirty = true;
@@ -376,15 +389,26 @@ function renderSettings(force = false) {
         });
     });
 
-    if (name === "surrealdb" && !surrealInstallInfo) {
+    // Switching mode shows that mode's fields.
+    form.querySelector('[data-service="webapi"][data-field="mode"]')
+        ?.addEventListener("change", () => {
+            persistActiveSettingsForm();
+            renderSettings(true);
+        });
+
+    if (isSurrealSectionShown() && !surrealInstallInfo) {
         loadSurrealInstallInfo();
     } else if (
-        name === "surrealdb" &&
+        isSurrealSectionShown() &&
         surrealInstallInfo &&
         !surrealInstallInfo.latest
     ) {
         loadLatestSurrealVersion();
     }
+}
+
+function isSurrealSectionShown() {
+    return Boolean(document.querySelector("#configForm .surreal-install"));
 }
 
 function isSettingsViewActive() {
@@ -447,7 +471,7 @@ function readFormConfig() {
         const field = input.dataset.field;
         if (field === "enabled") {
             config[service][field] = input.checked;
-        } else if (field === "health_port") {
+        } else if (field === "health_port" || field === "timeout_ms") {
             config[service][field] = Number(input.value);
         } else if (field === "args") {
             config[service][field] = readArgumentFields(service, input);
@@ -465,13 +489,74 @@ function renderSettingsPanel(name, config) {
     if (name === "icom") {
         return renderIcomSettings(config);
     }
+    return renderWebApiSettings(snapshot.config);
+}
+
+const webApiModeHelp = {
+    external:
+        "The API runs somewhere else: another machine, a Windows service or a hosting provider. Host only checks its /health.",
+    docker:
+        "Host runs docker compose up -d and down in the forge-webapi folder. Needs Docker Desktop.",
+    local: "Host runs forge-api.exe and SurrealDB itself, without Docker. Both use the credentials in the forge-webapi .env.",
+};
+
+function renderWebApiSettings(config) {
+    const webapi = config.webapi;
+    const mode = webapi.mode || "docker";
+    const option = (value, label) =>
+        `<option value="${value}" ${mode === value ? "selected" : ""}>${label}</option>`;
+
+    const folderField = `
+        <div class="field with-button full">
+          <label>forge-webapi Folder</label>
+          <div class="input-action action-one">
+            <input data-service="webapi" data-field="folder" value="${escapeAttr(webapi.folder)}" placeholder="Folder with docker-compose.yml and .env" />
+            <button class="icon-button" type="button" data-picker="directory" data-service-target="webapi" data-target='[data-service="webapi"][data-field="folder"]' title="Select folder" aria-label="Select folder"><span class="svg-icon icon-browse"></span></button>
+          </div>
+        </div>`;
+    const executableField = `
+        <div class="field with-button full">
+          <label>forge-api Executable</label>
+          <div class="input-action action-one">
+            <input data-service="webapi" data-field="api_command" value="${escapeAttr(webapi.api_command)}" placeholder="target/release/forge-api.exe" />
+            <button class="icon-button" type="button" data-picker="file" data-service-target="webapi" data-target='[data-service="webapi"][data-field="api_command"]' title="Select executable" aria-label="Select executable"><span class="svg-icon icon-browse"></span></button>
+          </div>
+        </div>`;
 
     return `
     <section class="settings-panel active">
       <div class="settings-header">
-        <h2>${serviceNames[name] || name}</h2>
+        <h2>Forge API</h2>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>Runs As</label>
+          <select data-service="webapi" data-field="mode">
+            ${option("external", "External")}
+            ${option("docker", "Docker Compose")}
+            ${option("local", "Local executable")}
+          </select>
+        </div>
+        <div class="field">
+          <label>API URL</label>
+          <input data-service="api" data-field="base_url" value="${escapeAttr(config.api.base_url)}" placeholder="http://127.0.0.1:8080" />
+        </div>
+        <p class="field full field-help">${escapeHtml(webApiModeHelp[mode] || "")} The Arma server extension uses the API URL too.</p>
+        ${mode === "external" ? "" : folderField}
+        ${mode === "local" ? executableField : ""}
+      </div>
+    </section>
+    ${mode === "local" ? renderSurrealSettings(config.surrealdb) : ""}
+  `;
+}
+
+function renderSurrealSettings(config) {
+    return `
+    <section class="settings-panel active">
+      <div class="settings-header">
+        <h2>SurrealDB</h2>
         <label class="toggle-row">
-          <input type="checkbox" data-service="${name}" data-field="enabled" ${config.enabled ? "checked" : ""} />
+          <input type="checkbox" data-service="surrealdb" data-field="enabled" ${config.enabled ? "checked" : ""} />
           <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           <span>Enabled</span>
         </label>
@@ -480,22 +565,23 @@ function renderSettingsPanel(name, config) {
         ${renderSurrealInstallControls()}
         <div class="field full">
           <label>Working Directory</label>
-          <input data-service="${name}" data-field="working_dir" value="${escapeAttr(config.working_dir)}" />
+          <input data-service="surrealdb" data-field="working_dir" value="${escapeAttr(config.working_dir)}" />
         </div>
         <div class="field">
           <label>Health Host</label>
-          <input data-service="${name}" data-field="health_host" value="${escapeAttr(config.health_host)}" />
+          <input data-service="surrealdb" data-field="health_host" value="${escapeAttr(config.health_host)}" />
         </div>
         <div class="field">
           <label>Health Port</label>
-          <input data-service="${name}" data-field="health_port" type="number" min="1" max="65535" value="${config.health_port}" />
+          <input data-service="surrealdb" data-field="health_port" type="number" min="1" max="65535" value="${config.health_port}" />
         </div>
         <div class="field full">
           <label>Arguments</label>
-          <div class="args-list" data-service="${name}" data-field="args">
-            ${renderArgumentFields(name, config.args)}
+          <div class="args-list" data-service="surrealdb" data-field="args">
+            ${renderArgumentFields("surrealdb", config.args)}
           </div>
         </div>
+        <p class="field full field-help">The user and password come from the forge-webapi .env, so they match the API.</p>
       </div>
     </section>
   `;
@@ -571,7 +657,7 @@ async function loadSurrealInstallInfo() {
     try {
         surrealInstallInfo = await tauriInvoke("get_surrealdb_install_info");
         if (
-            activeSettingsService === "surrealdb" &&
+            isSurrealSectionShown() &&
             isSettingsViewActive() &&
             !configDirty &&
             !isSurrealInstallFocused()
@@ -594,7 +680,7 @@ async function loadLatestSurrealVersion() {
         const latest = await tauriInvoke("get_latest_surrealdb_version");
         surrealInstallInfo = { ...(surrealInstallInfo || {}), latest };
         if (
-            activeSettingsService === "surrealdb" &&
+            isSurrealSectionShown() &&
             isSettingsViewActive() &&
             !configDirty &&
             !isSurrealInstallFocused()
@@ -607,7 +693,7 @@ async function loadLatestSurrealVersion() {
             latest: "Unavailable",
         };
         if (
-            activeSettingsService === "surrealdb" &&
+            isSurrealSectionShown() &&
             isSettingsViewActive() &&
             !configDirty &&
             !isSurrealInstallFocused()
@@ -624,7 +710,7 @@ function isSurrealInstallFocused() {
 async function installSurrealDb(version) {
     surrealInstallInfo = await tauriInvoke("install_surrealdb", { version });
     await refresh();
-    if (activeSettingsService === "surrealdb" && isSettingsViewActive()) {
+    if (isSurrealSectionShown() && isSettingsViewActive()) {
         renderSettings(true);
     }
 }
@@ -741,8 +827,6 @@ function renderArgumentFields(service, args) {
         const parsed = parseSurrealArgs(args);
         return `
       ${argumentInput("Subcommand", "subcommand", parsed.subcommand)}
-      ${argumentInput("Root User", "user", parsed.user)}
-      ${argumentInput("Root Password", "pass", parsed.pass)}
       ${argumentInput("Bind Address", "bind", parsed.bind)}
       ${argumentInput("Database Path", "database", parsed.database)}
       ${argumentInput("Misc Arguments", "misc", parsed.misc.join(" "), "full")}
@@ -823,8 +907,6 @@ function readArgumentFields(service, container) {
     if (service === "surrealdb") {
         const args = [];
         if (value("subcommand")) args.push(value("subcommand"));
-        if (value("user")) args.push("--user", value("user"));
-        if (value("pass")) args.push("--pass", value("pass"));
         if (value("bind")) args.push("--bind", value("bind"));
         args.push(...splitMiscArgs(value("misc")));
         if (value("database")) args.push(value("database"));
@@ -961,7 +1043,11 @@ async function pickPath(kind, targetSelector, service) {
             : selected;
     input.value = finalPath;
 
-    if (kind === "file" && targetSelector.includes('data-field="command"')) {
+    if (
+        kind === "file" &&
+        service !== "webapi" &&
+        targetSelector.includes('data-field="command"')
+    ) {
         const workingDir = document.querySelector(
             `[data-service="${service}"][data-field="working_dir"]`,
         );
