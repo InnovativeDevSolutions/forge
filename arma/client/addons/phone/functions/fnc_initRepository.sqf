@@ -6,6 +6,11 @@
  * Author: IDSolutions
  * Initialize phone repository
  *
+ * The repository is the only code that reads or writes the phone's
+ * profileNamespace variables (notes, calendar events, world clocks, alarms,
+ * theme and settings). Each change is written with saveProfileNamespace, so
+ * it survives a crash or Alt+F4 and not only a normal game exit.
+ *
  * Arguments:
  * N/A
  *
@@ -24,7 +29,9 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self set ["uid", getPlayerUID player];
         _self set ["notes", createHashMap];
         _self set ["events", []];
-        _self set ["settings", createHashMap];
+        _self set ["worldClocks", []];
+        _self set ["alarms", []];
+        _self set ["isDark", true];
         _self set ["isLoaded", false];
         _self set ["lastSave", time];
 
@@ -36,23 +43,26 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self set ["settings", _settings];
     }],
     ["init", {
-        private _savedNotes = profileNamespace getVariable ["FORGE_Phone_Notes", createHashMap];
-        private _savedEvents = profileNamespace getVariable ["FORGE_Phone_Events", []];
-        private _savedSettings = profileNamespace getVariable ["FORGE_Phone_Settings", createHashMap];
+        // Copies, so nothing else holding the profile's arrays can change ours.
+        _self set ["notes", +(profileNamespace getVariable ["FORGE_Phone_Notes", createHashMap])];
+        _self set ["events", +(profileNamespace getVariable ["FORGE_Phone_Events", []])];
+        _self set ["worldClocks", +(profileNamespace getVariable ["FORGE_Phone_WorldClocks", []])];
+        _self set ["alarms", +(profileNamespace getVariable ["FORGE_Phone_Alarms", []])];
+        _self set ["isDark", profileNamespace getVariable ["FORGE_Phone_isDark", true]];
 
-        _self set ["notes", _savedNotes];
-        _self set ["events", _savedEvents];
-
-        private _defaultSettings = _self get "settings";
+        private _settings = _self get "settings";
         {
-            _defaultSettings set [_x, _y];
-        } forEach _savedSettings;
+            _settings set [_x, _y];
+        } forEach (profileNamespace getVariable ["FORGE_Phone_Settings", createHashMap]);
 
-        _self set ["settings", _defaultSettings];
         _self set ["isLoaded", true];
 
         systemChat format ["Phone loaded for %1", name player];
         diag_log "[FORGE:Client:Phone] Phone Repository Initialized!";
+    }],
+    ["ensureLoaded", {
+        // A change made before init would otherwise save empty data over the profile.
+        if !(_self get "isLoaded") then { _self call ["init", []]; };
     }],
     ["_padString", {
         params [["_number", 0, [0]], ["_length", 0, [0]]];
@@ -62,10 +72,15 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _str
     }],
     ["save", {
-        params [["_sync", false, [false]]];
+        params [["_sync", true, [false]]];
+
+        _self call ["ensureLoaded", []];
 
         profileNamespace setVariable ["FORGE_Phone_Notes", _self get "notes"];
         profileNamespace setVariable ["FORGE_Phone_Events", _self get "events"];
+        profileNamespace setVariable ["FORGE_Phone_WorldClocks", _self get "worldClocks"];
+        profileNamespace setVariable ["FORGE_Phone_Alarms", _self get "alarms"];
+        profileNamespace setVariable ["FORGE_Phone_isDark", _self get "isDark"];
         profileNamespace setVariable ["FORGE_Phone_Settings", _self get "settings"];
 
         if (_sync) then { saveProfileNamespace; };
@@ -75,50 +90,68 @@ GVAR(PhoneRepository) = createHashMapObject [[
         params [["_data", createHashMap, [createHashMap]]];
         if (_data isEqualTo createHashMap) exitWith { diag_log "[FORGE:Client:Phone] Empty data received for sync, skipping."; };
     }],
-    ["get", {
-        params [["_key", "", [""]], ["_default", nil, [[], "", 0, false, createHashMap]]];
+    ["_upsertById", {
+        // Replaces the entry with the same id in the list, or appends it.
+        params [["_key", "", [""]], ["_data", createHashMap, [createHashMap]]];
 
-        private _settings = _self get "settings";
-        _settings getOrDefault [_key, _default];
+        private _id = _data getOrDefault ["id", ""];
+        if (_id isEqualTo "") exitWith { false };
+
+        _self call ["ensureLoaded", []];
+        private _list = _self get _key;
+        private _index = _list findIf { (_x getOrDefault ["id", ""]) isEqualTo _id };
+        if (_index >= 0) then { _list set [_index, _data]; } else { _list pushBack _data; };
+
+        _self call ["save", []];
+        true
     }],
+    ["_deleteById", {
+        params [["_key", "", [""]], ["_id", "", [""]]];
+        if (_id isEqualTo "") exitWith { false };
+
+        _self call ["ensureLoaded", []];
+        private _list = _self get _key;
+        private _index = _list findIf { (_x getOrDefault ["id", ""]) isEqualTo _id };
+        if (_index < 0) exitWith { false };
+
+        _list deleteAt _index;
+        _self call ["save", []];
+        true
+    }],
+
+    // Notes
     ["addNote", {
         params [["_data", createHashMap, [createHashMap]]];
-        if (_data isEqualTo createHashMap) exitWith { false };
 
-        private _noteId = _data get "id";
-        private _notes = _self get "notes";
-        _notes set [_noteId, _data];
-        _self call ["save", [true]];
+        private _noteId = _data getOrDefault ["id", ""];
+        if (_noteId isEqualTo "") exitWith { false };
 
-        diag_log format ["[FORGE:Client:Phone] Added note [ID: %1]", _noteId];
+        _self call ["ensureLoaded", []];
+        (_self get "notes") set [_noteId, _data];
+        _self call ["save", []];
+
+        diag_log format ["[FORGE:Client:Phone] Saved note [ID: %1]", _noteId];
         true
     }],
     ["updateNote", {
         params [["_data", createHashMap, [createHashMap]]];
 
-        private _noteId = _data get "id";
-        if (isNil "_noteId" || _noteId == "") exitWith { false };
+        private _noteId = _data getOrDefault ["id", ""];
+        _self call ["ensureLoaded", []];
+        if (_noteId isEqualTo "" || { !(_noteId in (_self get "notes")) }) exitWith { false };
 
-        private _notes = _self get "notes";
-        if !(_noteId in _notes) exitWith { false };
-
-        _notes set [_noteId, _data];
-        _self set ["notes", _notes];
-        _self call ["save", [true]];
-
-        diag_log format ["[FORGE:Client:Phone] Updated note [ID: %1]", _noteId];
-        true
+        _self call ["addNote", [_data]]
     }],
     ["deleteNote", {
         params [["_noteId", "", [""]]];
-        if (_noteId == "") exitWith { false };
+        if (_noteId isEqualTo "") exitWith { false };
 
+        _self call ["ensureLoaded", []];
         private _notes = _self get "notes";
         if !(_noteId in _notes) exitWith { false };
 
         _notes deleteAt _noteId;
-        _self set ["notes", _notes];
-        _self call ["save", [true]];
+        _self call ["save", []];
 
         diag_log format ["[FORGE:Client:Phone] Deleted note [ID: %1]", _noteId];
         true
@@ -126,118 +159,105 @@ GVAR(PhoneRepository) = createHashMapObject [[
     ["getNote", {
         params [["_noteId", "", [""]], ["_default", nil]];
 
-        private _notes = _self get "notes";
-        _notes getOrDefault [_noteId, _default];
+        _self call ["ensureLoaded", []];
+        (_self get "notes") getOrDefault [_noteId, _default];
     }],
     ["getAllNotes", {
-        private _notes = _self get "notes";
-        private _notesArray = [];
+        _self call ["ensureLoaded", []];
+        values (_self get "notes")
+    }],
 
-        {
-            _notesArray pushBack _y;
-        } forEach _notes;
+    // Settings
+    ["get", {
+        params [["_key", "", [""]], ["_default", nil, [[], "", 0, false, createHashMap]]];
 
-        _notesArray
+        _self call ["getSetting", [_key, _default]]
     }],
     ["setSetting", {
         params [["_key", "", [""]], ["_value", nil]];
-        if (_key == "") exitWith { false };
+        if (_key isEqualTo "") exitWith { false };
 
-        private _settings = _self get "settings";
-        _settings set [_key, _value];
-        _self set ["settings", _settings];
-        _self call ["save", [true]];
-
+        _self call ["ensureLoaded", []];
+        (_self get "settings") set [_key, _value];
+        _self call ["save", []];
         true
     }],
     ["getSetting", {
         params [["_key", "", [""]], ["_default", nil]];
 
-        private _settings = _self get "settings";
-        _settings getOrDefault [_key, _default];
+        _self call ["ensureLoaded", []];
+        (_self get "settings") getOrDefault [_key, _default];
     }],
     ["getAllSettings", {
+        _self call ["ensureLoaded", []];
         _self get "settings";
     }],
+
+    // Theme
+    ["isDark", {
+        _self call ["ensureLoaded", []];
+        _self get "isDark"
+    }],
+    ["setDark", {
+        params [["_isDark", true, [false]]];
+
+        _self call ["ensureLoaded", []];
+        _self set ["isDark", _isDark];
+        _self call ["save", []];
+        true
+    }],
+
+    // Calendar events
     ["addEvent", {
         params [["_eventData", createHashMap, [createHashMap]]];
-        if (_eventData isEqualTo createHashMap) exitWith { false };
 
-        private _eventId = _eventData get "id";
-        if (isNil "_eventId" || _eventId == "") exitWith { false };
-
-        private _events = _self get "events";
-        private _existingIndex = _events findIf { (_x get "id") isEqualTo _eventId };
-
-        if (_existingIndex >= 0) then {
-            _events set [_existingIndex, _eventData];
-            diag_log format ["[FORGE:Client:Phone] Updated event [ID: %1]", _eventId];
-        } else {
-            _events pushBack _eventData;
-            diag_log format ["[FORGE:Client:Phone] Added event [ID: %1]", _eventId];
+        private _saved = _self call ["_upsertById", ["events", _eventData]];
+        if (_saved) then {
+            diag_log format ["[FORGE:Client:Phone] Saved event [ID: %1]. Total events: %2", _eventData get "id", count (_self get "events")];
         };
-
-        _self set ["events", _events];
-        _self call ["save", [true]];
-        true
+        _saved
     }],
     ["updateEvent", {
         params [["_eventData", createHashMap, [createHashMap]]];
 
-        private _eventId = _eventData get "id";
-        if (isNil "_eventId" || _eventId == "") exitWith { false };
+        private _eventId = _eventData getOrDefault ["id", ""];
+        _self call ["ensureLoaded", []];
+        if ((_self get "events") findIf { (_x getOrDefault ["id", ""]) isEqualTo _eventId } < 0) exitWith { false };
 
-        private _events = _self get "events";
-        private _existingIndex = _events findIf { (_x get "id") isEqualTo _eventId };
-        if (_existingIndex < 0) exitWith { false };
-
-        _events set [_existingIndex, _eventData];
-        _self set ["events", _events];
-        _self call ["save", [true]];
-
-        diag_log format ["[FORGE:Client:Phone] Updated event [ID: %1]", _eventId];
-        true
+        _self call ["addEvent", [_eventData]]
     }],
     ["deleteEvent", {
         params [["_eventId", "", [""]]];
-        if (_eventId == "") exitWith { false };
 
-        private _events = _self get "events";
-        private _existingIndex = _events findIf { (_x get "id") isEqualTo _eventId };
-        if (_existingIndex < 0) exitWith { false };
-
-        _events deleteAt _existingIndex;
-        _self set ["events", _events];
-        _self call ["save", [true]];
-
-        diag_log format ["[FORGE:Client:Phone] Deleted event [ID: %1]", _eventId];
-        true
+        private _deleted = _self call ["_deleteById", ["events", _eventId]];
+        diag_log format ["[FORGE:Client:Phone] Delete event [ID: %1]: %2", _eventId, ["not found", "deleted"] select _deleted];
+        _deleted
     }],
     ["getEvent", {
         params [["_eventId", "", [""]], ["_default", nil]];
 
+        _self call ["ensureLoaded", []];
         private _events = _self get "events";
-        private _event = _events select { (_x get "id") isEqualTo _eventId };
-        if (_event isNotEqualTo []) then { _event select 0 } else { _default };
+        private _index = _events findIf { (_x getOrDefault ["id", ""]) isEqualTo _eventId };
+        if (_index >= 0) then { _events select _index } else { _default };
     }],
     ["getAllEvents", {
+        _self call ["ensureLoaded", []];
         _self get "events";
     }],
     ["getEventsByDate", {
         params [["_date", "", [""]]];
 
-        private _events = _self get "events";
-        _events select {
-            private _eventStartTime = _x get "startTime";
-            if (isNil "_eventStartTime") then { false } else {
-                private _eventDate = (_eventStartTime splitString "T") select 0;
-                _eventDate isEqualTo _date
-            };
+        _self call ["ensureLoaded", []];
+        (_self get "events") select {
+            private _eventStartTime = _x getOrDefault ["startTime", ""];
+            ((_eventStartTime splitString "T") param [0, ""]) isEqualTo _date
         }
     }],
     ["clearAllEvents", {
+        _self call ["ensureLoaded", []];
         _self set ["events", []];
-        _self call ["save", [true]];
+        _self call ["save", []];
         diag_log "[FORGE:Client:Phone] Cleared all events";
         true
     }],
@@ -250,6 +270,80 @@ GVAR(PhoneRepository) = createHashMapObject [[
         ];
 
         _self call ["getEventsByDate", [_todayDate]]
+    }],
+
+    // World clocks
+    ["getWorldClocks", {
+        _self call ["ensureLoaded", []];
+        _self get "worldClocks";
+    }],
+    ["addWorldClock", {
+        params [["_clockData", createHashMap, [createHashMap]]];
+
+        private _clockId = _clockData getOrDefault ["id", ""];
+        private _timezone = _clockData getOrDefault ["timezone", ""];
+        if (_clockId isEqualTo "") exitWith { false };
+
+        _self call ["ensureLoaded", []];
+        private _clocks = _self get "worldClocks";
+        private _exists = _clocks findIf {
+            (_x getOrDefault ["id", ""]) isEqualTo _clockId || { (_x getOrDefault ["timezone", ""]) isEqualTo _timezone }
+        } >= 0;
+        if (_exists) exitWith {
+            diag_log format ["[FORGE:Client:Phone] World clock already exists: %1 [ID: %2]. Skipping duplicate.", _timezone, _clockId];
+            false
+        };
+
+        _clocks pushBack _clockData;
+        _self call ["save", []];
+
+        diag_log format ["[FORGE:Client:Phone] Added world clock: %1 [ID: %2]. Total clocks: %3", _timezone, _clockId, count _clocks];
+        true
+    }],
+    ["deleteWorldClock", {
+        params [["_clockId", "", [""]]];
+
+        private _deleted = _self call ["_deleteById", ["worldClocks", _clockId]];
+        diag_log format ["[FORGE:Client:Phone] Delete world clock [ID: %1]: %2", _clockId, ["not found", "deleted"] select _deleted];
+        _deleted
+    }],
+
+    // Alarms
+    ["getAlarms", {
+        _self call ["ensureLoaded", []];
+        _self get "alarms";
+    }],
+    ["saveAlarm", {
+        params [["_alarmData", createHashMap, [createHashMap]]];
+
+        private _saved = _self call ["_upsertById", ["alarms", _alarmData]];
+        if (_saved) then {
+            diag_log format ["[FORGE:Client:Phone] Saved alarm %1 at %2 [ID: %3]. Total alarms: %4", _alarmData getOrDefault ["label", ""], _alarmData getOrDefault ["time", ""], _alarmData get "id", count (_self get "alarms")];
+        };
+        _saved
+    }],
+    ["deleteAlarm", {
+        params [["_alarmId", "", [""]]];
+
+        private _deleted = _self call ["_deleteById", ["alarms", _alarmId]];
+        diag_log format ["[FORGE:Client:Phone] Delete alarm [ID: %1]: %2", _alarmId, ["not found", "deleted"] select _deleted];
+        _deleted
+    }],
+    ["toggleAlarm", {
+        params [["_alarmId", "", [""]]];
+
+        _self call ["ensureLoaded", []];
+        private _alarms = _self get "alarms";
+        private _index = _alarms findIf { (_x getOrDefault ["id", ""]) isEqualTo _alarmId };
+        if (_index < 0) exitWith { false };
+
+        private _alarm = _alarms select _index;
+        private _enabled = !(_alarm getOrDefault ["enabled", false]);
+        _alarm set ["enabled", _enabled];
+        _self call ["save", []];
+
+        diag_log format ["[FORGE:Client:Phone] Toggled alarm [ID: %1] to %2", _alarmId, _enabled];
+        true
     }]
 ]];
 

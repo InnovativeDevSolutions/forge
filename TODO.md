@@ -77,3 +77,28 @@ Trade-offs: only one process can open the data folder, so Surrealist cannot
 connect while the API runs (inspect through the API, or stop it first);
 noticeably longer compile time and a larger binary; two deployment modes to
 test.
+
+## Phone: custom wallpaper and notification sound (later)
+
+Let players choose their own phone wallpaper and notification sound. Build
+on the phone repository, which saves the choice to the player's profile
+(`saveProfileNamespace` on each change).
+
+- Built-in choices (works for everyone): a Wallpaper and a Notification
+  Sound picker in the phone's Settings, with several wallpapers and sounds
+  shipped in the mod. `images/bg/bgdark_02_ca.png` and `bglight_02_ca.png`
+  are already there but unused (convert them to `.paa`). Today the wallpaper
+  is fixed per theme (`HomeScreen.js`) and every Forge notification plays
+  one sound (`notifications/CfgSounds.hpp`, `playSound`). Decide whether
+  the sound choice is phone-only or for all notifications.
+- Optional "Custom" entry from `Arma 3\userconfig\forge\phone\`
+  (`wallpaper.paa`, `notify.ogg`), shown only when `isFilePatchingEnabled`
+  and `fileExists` find the file; otherwise keep the built-in choice.
+  Loose files need the client to launch with `-filePatching`, and the
+  server must allow it (`allowedFilePatching = 2` or `filePatchingExceptions[]`).
+  The default `0` refuses those clients, and allowing it also lets them
+  load changed loose copies of other mods' files.
+- To test in game: whether `A3API.RequestTexture` reads a `\userconfig\`
+  path, and `playSoundUI` with a `\userconfig\...\notify.ogg` path.
+- Document for players: image to `.paa` (power-of-two size, e.g. 512x1024)
+  and sound as `.ogg`.
