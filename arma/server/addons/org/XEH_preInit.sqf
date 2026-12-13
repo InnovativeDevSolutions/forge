@@ -97,6 +97,9 @@ GVAR(RequestNotification) = {
     ]];
 };
 
+// Players with an organization create or disband still running.
+GVAR(lifecycleBusy) = createHashMap;
+
 [QGVAR(requestInitOrg), {
     params [["_uid", "", [""]]];
 
@@ -129,23 +132,40 @@ GVAR(RequestNotification) = {
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestCreateOrg), {
-    params [["_uid", "", [""]], ["_orgName", "", [""]]];
+    params [["_uid", "", [""]]];
 
-    if (_uid isEqualTo "" || { _orgName isEqualTo "" }) exitWith {
-        diag_log "[FORGE:Server:Org] Empty/Invalid UID or Organization Name!"
+    // This waits on forge-webapi, so it runs spawned. One at a time per
+    // player, so a double click cannot run it twice.
+    if (_uid in GVAR(lifecycleBusy)) exitWith {
+        [CRPC(org,responseCreateOrg), [createHashMapFromArray [
+            ["success", false],
+            ["message", "Your last organization request is still being processed."]
+        ]], [_uid] call EFUNC(common,getPlayer)] call CFUNC(targetEvent);
     };
+    GVAR(lifecycleBusy) set [_uid, true];
 
-    private _player = [_uid] call EFUNC(common,getPlayer);
-    private _result = GVAR(OrgStore) call ["register", [_uid, _orgName]];
+    _this spawn {
+        call {
+            params [["_uid", "", [""]], ["_orgName", "", [""]]];
 
-    if (_result getOrDefault ["success", false]) then {
-        private _actorPatch = _result getOrDefault ["actorPatch", createHashMap];
-        if (_actorPatch isNotEqualTo createHashMap) then {
-            [CRPC(actor,responseSyncActor), [_actorPatch], _player] call CFUNC(targetEvent);
+            if (_uid isEqualTo "" || { _orgName isEqualTo "" }) exitWith {
+                diag_log "[FORGE:Server:Org] Empty/Invalid UID or Organization Name!"
+            };
+
+            private _player = [_uid] call EFUNC(common,getPlayer);
+            private _result = GVAR(OrgStore) call ["register", [_uid, _orgName]];
+
+            if (_result getOrDefault ["success", false]) then {
+                private _actorPatch = _result getOrDefault ["actorPatch", createHashMap];
+                if (_actorPatch isNotEqualTo createHashMap) then {
+                    [CRPC(actor,responseSyncActor), [_actorPatch], _player] call CFUNC(targetEvent);
+                };
+            };
+
+            [CRPC(org,responseCreateOrg), [_result], _player] call CFUNC(targetEvent);
         };
+        GVAR(lifecycleBusy) deleteAt (_this select 0);
     };
-
-    [CRPC(org,responseCreateOrg), [_result], _player] call CFUNC(targetEvent);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(requestAssignCreditLine), {
@@ -372,49 +392,67 @@ GVAR(RequestNotification) = {
 [QGVAR(requestDisbandOrg), {
     params [["_uid", "", [""]]];
 
-    if (_uid isEqualTo "") exitWith {
-        diag_log "[FORGE:Server:Org] Empty/Invalid UID for disband request!"
-    };
-
-    private _requester = [_uid] call EFUNC(common,getPlayer);
-    if (_requester isEqualTo objNull) exitWith {};
-
-    private _result = GVAR(OrgStore) call ["disband", [_uid]];
-    if !(_result getOrDefault ["success", false]) exitWith {
+    // This waits on forge-webapi, so it runs spawned. One at a time per
+    // player, so a double click cannot run it twice.
+    if (_uid in GVAR(lifecycleBusy)) exitWith {
         [CRPC(org,responseDisbandOrg), [createHashMapFromArray [
             ["success", false],
-            ["message", _result getOrDefault ["message", "Failed to disband organization."]],
+            ["message", "Your last organization request is still being processed."],
             ["requester", true]
-        ]], _requester] call CFUNC(targetEvent);
+        ]], [_uid] call EFUNC(common,getPlayer)] call CFUNC(targetEvent);
     };
+    GVAR(lifecycleBusy) set [_uid, true];
 
-    {
-        [_x, _result] call {
-            params [["_member", createHashMap, [createHashMap]], ["_disbandResult", createHashMap, [createHashMap]]];
+    _this spawn {
+        call {
+            params [["_uid", "", [""]]];
 
-            private _memberUid = _member getOrDefault ["uid", ""];
-            if (_memberUid isEqualTo "") exitWith {};
-
-            private _memberPlayer = [_memberUid] call EFUNC(common,getPlayer);
-            if (_memberPlayer isEqualTo objNull) exitWith {};
-
-            private _actorPatch = _member getOrDefault ["actorPatch", createHashMap];
-            if (_actorPatch isNotEqualTo createHashMap) then {
-                [CRPC(actor,responseSyncActor), [_actorPatch], _memberPlayer] call CFUNC(targetEvent);
+            if (_uid isEqualTo "") exitWith {
+                diag_log "[FORGE:Server:Org] Empty/Invalid UID for disband request!"
             };
 
-            GVAR(OrgStore) call ["init", [_memberUid]];
-            [CRPC(org,responseDisbandOrg), [createHashMapFromArray [
-                ["success", true],
-                ["message", _member getOrDefault ["message", _disbandResult getOrDefault ["message", "Organization disbanded."]]],
-                ["requester", _member getOrDefault ["requester", false]]
-            ]], _memberPlayer] call CFUNC(targetEvent);
+            private _requester = [_uid] call EFUNC(common,getPlayer);
+            if (_requester isEqualTo objNull) exitWith {};
 
-            private _notificationParams = _member getOrDefault ["notification", []];
-            if (_notificationParams isEqualType [] && { count _notificationParams > 0 }) then {
-                private _duration = if ((count _notificationParams) > 3) then { _notificationParams # 3 } else { -1 };
-                [[_memberUid], _notificationParams # 0, _notificationParams # 1, _notificationParams # 2, _duration] call GVAR(RequestNotification);
+            private _result = GVAR(OrgStore) call ["disband", [_uid]];
+            if !(_result getOrDefault ["success", false]) exitWith {
+                [CRPC(org,responseDisbandOrg), [createHashMapFromArray [
+                    ["success", false],
+                    ["message", _result getOrDefault ["message", "Failed to disband organization."]],
+                    ["requester", true]
+                ]], _requester] call CFUNC(targetEvent);
             };
+
+            {
+                [_x, _result] call {
+                    params [["_member", createHashMap, [createHashMap]], ["_disbandResult", createHashMap, [createHashMap]]];
+
+                    private _memberUid = _member getOrDefault ["uid", ""];
+                    if (_memberUid isEqualTo "") exitWith {};
+
+                    private _memberPlayer = [_memberUid] call EFUNC(common,getPlayer);
+                    if (_memberPlayer isEqualTo objNull) exitWith {};
+
+                    private _actorPatch = _member getOrDefault ["actorPatch", createHashMap];
+                    if (_actorPatch isNotEqualTo createHashMap) then {
+                        [CRPC(actor,responseSyncActor), [_actorPatch], _memberPlayer] call CFUNC(targetEvent);
+                    };
+
+                    GVAR(OrgStore) call ["init", [_memberUid]];
+                    [CRPC(org,responseDisbandOrg), [createHashMapFromArray [
+                        ["success", true],
+                        ["message", _member getOrDefault ["message", _disbandResult getOrDefault ["message", "Organization disbanded."]]],
+                        ["requester", _member getOrDefault ["requester", false]]
+                    ]], _memberPlayer] call CFUNC(targetEvent);
+
+                    private _notificationParams = _member getOrDefault ["notification", []];
+                    if (_notificationParams isEqualType [] && { count _notificationParams > 0 }) then {
+                        private _duration = if ((count _notificationParams) > 3) then { _notificationParams # 3 } else { -1 };
+                        [[_memberUid], _notificationParams # 0, _notificationParams # 1, _notificationParams # 2, _duration] call GVAR(RequestNotification);
+                    };
+                };
+            } forEach (_result getOrDefault ["members", []]);
         };
-    } forEach (_result getOrDefault ["members", []]);
+        GVAR(lifecycleBusy) deleteAt (_this select 0);
+    };
 }] call CFUNC(addEventHandler);

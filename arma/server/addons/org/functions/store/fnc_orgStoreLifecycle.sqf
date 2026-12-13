@@ -125,7 +125,15 @@ createHashMapFromArray [
             _result
         };
 
-        _self call ["syncBankPatch", [_uid, _feeCharge getOrDefault ["patch", createHashMap]]];
+        // Current balances, not the ones from when the fee was charged: the
+        // player may have spent or earned while registration ran.
+        private _account = EGVAR(bank,BankStore) call ["get", [_uid, ""]];
+        private _bankPatch = if (_account isEqualTo createHashMap) then {
+            _feeCharge getOrDefault ["patch", createHashMap]
+        } else {
+            createHashMapFromArray [["bank", _account getOrDefault ["bank", 0]], ["cash", _account getOrDefault ["cash", 0]]]
+        };
+        _self call ["syncBankPatch", [_uid, _bankPatch]];
         _result set ["success", true];
         _result set ["message", _envelope getOrDefault ["message", ""]];
         _result set ["org", _envelope getOrDefault ["org", createHashMap]];
@@ -170,9 +178,11 @@ createHashMapFromArray [
             ["bank", _currentBank - _bankCharge],
             ["cash", _currentCash - _cashCharge]
         ];
+        // What was taken, not the old balances: registration waits on
+        // forge-webapi, and the player may spend or earn in the meantime.
         private _refundPatch = createHashMapFromArray [
-            ["bank", _currentBank],
-            ["cash", _currentCash]
+            ["bank", _bankCharge],
+            ["cash", _cashCharge]
         ];
 
         private _appliedPatch = EGVAR(bank,BankStore) call ["mset", [_uid, _patch, true]];
@@ -192,7 +202,17 @@ createHashMapFromArray [
 
         if (_uid isEqualTo "" || { _refundPatch isEqualTo createHashMap } || { isNil QEGVAR(bank,BankStore) }) exitWith { false };
 
-        private _patch = EGVAR(bank,BankStore) call ["mset", [_uid, _refundPatch, true]];
+        // _refundPatch holds the amounts charged; add them back to the
+        // current balances.
+        private _account = EGVAR(bank,BankStore) call ["get", [_uid, ""]];
+        if (_account isEqualTo createHashMap) exitWith {
+            ["ERROR", format ["Could not refund the organization fee to %1: bank account not loaded.", _uid]] call EFUNC(common,log);
+            false
+        };
+        private _patch = EGVAR(bank,BankStore) call ["mset", [_uid, createHashMapFromArray [
+            ["bank", (_account getOrDefault ["bank", 0]) + (_refundPatch getOrDefault ["bank", 0])],
+            ["cash", (_account getOrDefault ["cash", 0]) + (_refundPatch getOrDefault ["cash", 0])]
+        ], true]];
         if (_patch isEqualTo createHashMap) exitWith { false };
 
         _self call ["syncBankPatch", [_uid, _patch]]
