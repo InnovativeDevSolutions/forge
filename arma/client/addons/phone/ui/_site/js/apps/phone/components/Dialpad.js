@@ -9,7 +9,7 @@ class Dialpad extends Component {
   static fieldCommanderPhoneNumber = '0160000000';
 
   static assetPath(...parts) {
-    return PhoneMedia.base64Path('images', ...parts);
+    return PhoneMedia.imagePath('images', ...parts);
   }
 
   /**

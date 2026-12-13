@@ -30,6 +30,113 @@ class Component {
      * Creates a new Component instance.
      * @param {Object} props - Initial properties for the component
      */
+    /** Mounted components, checked by sweep() for ones that left the page. */
+    static live = new Set();
+    static sweepPending = false;
+
+    /**
+     * Unmounts every component whose element was on the page and no longer
+     * is. A redraw builds new child components and apps mount theirs into
+     * fresh containers, so the replaced ones (and their timers and
+     * subscriptions) would otherwise keep running. A component that has not
+     * reached the page yet is left alone until it does.
+     */
+    static sweep() {
+        Component.sweepPending = false;
+        Component.live.forEach((component) => {
+            if (!component.mounted || !component.element) {
+                Component.live.delete(component);
+            } else if (component.element.isConnected) {
+                component.wasConnected = true;
+            } else if (component.wasConnected) {
+                component.unmount();
+            }
+        });
+    }
+
+    /** Runs sweep() once after the current redraws finish. */
+    static scheduleSweep() {
+        if (Component.sweepPending) return;
+        Component.sweepPending = true;
+        setTimeout(Component.sweep, 0);
+    }
+
+    /** Text-entry fields whose typed text a redraw keeps. */
+    static TEXT_FIELDS = 'textarea, input:not([type]), input[type="text"], input[type="search"], ' +
+        'input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="password"]';
+
+    /** Identifies "the same field" in the old and new render. */
+    static fieldKey(field) {
+        return [
+            field.tagName,
+            field.type,
+            field.name,
+            field.id,
+            field.getAttribute('aria-label'),
+            field.getAttribute('placeholder'),
+            field.className
+        ].join('|');
+    }
+
+    /** Value, cursor and focus of each text field, by key and occurrence. */
+    static readTextFields(root) {
+        const states = new Map();
+        root.querySelectorAll(Component.TEXT_FIELDS).forEach((field) => {
+            const key = Component.fieldKey(field);
+            if (!states.has(key)) states.set(key, []);
+            let selectionStart = null;
+            let selectionEnd = null;
+            try {
+                selectionStart = field.selectionStart;
+                selectionEnd = field.selectionEnd;
+            } catch (error) {
+                // Some input types have no selection.
+            }
+            states.get(key).push({
+                value: field.value,
+                selectionStart,
+                selectionEnd,
+                isFocused: document.activeElement === field
+            });
+        });
+        return states;
+    }
+
+    /**
+     * Puts typed text back into the matching fields of a new render. The new
+     * fields are kept (their listeners belong to the new components), and a
+     * field whose text differs from what was rendered gets an input event,
+     * so its component's state matches what the user sees (and a change
+     * event, for components that only listen for that).
+     */
+    static restoreTextFields(root, states) {
+        if (states.size === 0) return;
+        const seen = new Map();
+        root.querySelectorAll(Component.TEXT_FIELDS).forEach((field) => {
+            const key = Component.fieldKey(field);
+            const index = seen.get(key) || 0;
+            seen.set(key, index + 1);
+            const state = (states.get(key) || [])[index];
+            if (!state) return;
+
+            if (field.value !== state.value) {
+                field.value = state.value;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (state.isFocused) {
+                field.focus();
+                try {
+                    if (state.selectionStart !== null) {
+                        field.setSelectionRange(state.selectionStart, state.selectionEnd);
+                    }
+                } catch (error) {
+                    // Some input types have no selection.
+                }
+            }
+        });
+    }
+
     constructor(props = {}) {
         this.props = props;
         this.state = {};
@@ -37,6 +144,7 @@ class Component {
         this.children = [];
         this.eventListeners = new Map();
         this.mounted = false;
+        this.wasConnected = false;
         this.pendingUpdate = false;
     }
 
@@ -76,23 +184,13 @@ class Component {
             const container = this.element.parentNode;
             const oldElement = this.element;
 
-            // Store input states and elements before update
-            const inputStates = new Map();
-            oldElement.querySelectorAll('input').forEach(input => {
-                inputStates.set(input, {
-                    element: input,
-                    value: input.value,
-                    selectionStart: input.selectionStart,
-                    selectionEnd: input.selectionEnd,
-                    isFocused: document.activeElement === input
-                });
-            });
+            // What the user typed, so it survives the redraw.
+            const fieldStates = Component.readTextFields(oldElement);
 
-            // Store mounted state of children
-            const childStates = new Map();
-            this.children.forEach((child) => {
-                childStates.set(child, child.mounted);
-            });
+            // render() creates new child components; keep the old ones so
+            // they can be unmounted once replaced.
+            const oldChildren = this.children;
+            this.children = [];
 
             // Create new element
             const newElement = this.render();
@@ -103,28 +201,19 @@ class Component {
                 container.replaceChild(newElement, oldElement);
                 this.element = newElement;
 
-                // Restore input elements and their states
-                inputStates.forEach((state, oldInput) => {
-                    const newInput = newElement.querySelector(`input[type="${oldInput.type}"]`);
-                    if (newInput) {
-                        // Replace the new input with the old one
-                        newInput.parentNode.replaceChild(oldInput, newInput);
+                Component.restoreTextFields(newElement, fieldStates);
 
-                        // Restore input state
-                        if (state.isFocused) {
-                            oldInput.focus();
-                            oldInput.setSelectionRange(state.selectionStart, state.selectionEnd);
-                        }
+                // Unmount the children this render replaced, stopping
+                // their timers and subscriptions.
+                oldChildren.forEach((child) => {
+                    if (child.mounted && !this.children.includes(child)) {
+                        child.unmount();
                     }
                 });
-
-                // Restore child components that were previously mounted
-                this.children.forEach((child) => {
-                    if (childStates.get(child)) {
-                        child.mount(this.element);
-                    }
-                });
+            } else {
+                this.children = oldChildren;
             }
+            Component.scheduleSweep();
         }
     }
 
@@ -165,6 +254,8 @@ class Component {
             this.componentDidMount();
         }
         this.mounted = true;
+        Component.live.add(this);
+        Component.scheduleSweep();
         return this;
     }
 
@@ -270,6 +361,7 @@ class Component {
         }
         this.element = null;
         this.mounted = false;
+        Component.live.delete(this);
     }
 }
 
@@ -512,51 +604,65 @@ const PhoneMedia = (() => {
     const addonRoot = 'forge\\forge_client\\addons\\phone\\ui\\_site\\';
     const cache = new Map();
 
-    function assetPath(...parts) {
+    /** Game path of an image's .png source, e.g. imagePath('images', 'bg', 'x.png'). */
+    function imagePath(...parts) {
         return `${addonRoot}${parts.join('\\')}`;
     }
 
-    function base64Path(...parts) {
-        const path = assetPath(...parts);
-        return path.endsWith('.b64') ? path : `${path}.b64`;
+    // The game loads the .paa made from each .png (see README "Images").
+    function texturePath(path) {
+        return String(path || '').replace(/\.png$/i, '.paa');
     }
 
+    // Largest width to load (RequestTexture picks the mipmap from it):
+    // wallpapers are 512x1024, icons 128x128.
+    function textureSize(path) {
+        return /\\bg\\/i.test(path) ? 1024 : 128;
+    }
+
+    // Outside the game the page is served from _site, so use the .png.
     function toBrowserPath(path) {
         return String(path || '')
             .replace(addonRoot, '')
-            .replace(/\\/g, '/')
-            .replace(/\.b64$/i, '');
+            .replace(/\\/g, '/');
     }
 
-    function toDataUrl(base64Text, mimeType = 'image/png') {
-        const value = String(base64Text || '').trim();
-        if (!value) return '';
-        return value.startsWith('data:') ? value : `data:${mimeType};base64,${value}`;
-    }
-
+    /**
+     * Loads an image: in game as a data URL from A3API.RequestTexture (the
+     * .paa texture), in a browser as the .png file. Each image is requested
+     * once, even when several icons ask for it at the same time.
+     */
     function loadImage(path) {
-        const base64AssetPath = path.endsWith('.b64') ? path : `${path}.b64`;
-
-        if (cache.has(base64AssetPath)) {
-            return Promise.resolve(cache.get(base64AssetPath));
+        if (cache.has(path)) {
+            return cache.get(path);
         }
 
-        if (typeof A3API !== 'undefined' && A3API.RequestFile) {
-            return A3API.RequestFile(base64AssetPath).then((base64Text) => {
-                const dataUrl = toDataUrl(base64Text);
-                cache.set(base64AssetPath, dataUrl);
-                return dataUrl;
-            });
+        let request;
+        if (typeof A3API !== 'undefined' && A3API.RequestTexture) {
+            request = Promise.resolve()
+                .then(() => A3API.RequestTexture(texturePath(path), textureSize(path)))
+                .then((dataUrl) => {
+                    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+                        throw new Error(`No texture for ${texturePath(path)}`);
+                    }
+                    return dataUrl;
+                });
+        } else {
+            request = Promise.resolve(toBrowserPath(path));
         }
 
-        const browserPath = toBrowserPath(base64AssetPath);
-        cache.set(base64AssetPath, browserPath);
-        return Promise.resolve(browserPath);
+        // Forget a failed request so the next call can try again.
+        request = request.catch((error) => {
+            cache.delete(path);
+            console.warn('[Phone] Image failed to load.', error);
+            throw error;
+        });
+        cache.set(path, request);
+        return request;
     }
 
     return {
-        assetPath,
-        base64Path,
+        imagePath,
         loadImage
     };
 })();
@@ -1368,11 +1474,11 @@ class HomeScreen extends Component {
     }
 
     static iconPath(app, isDarkTheme) {
-        return PhoneMedia.base64Path('images', isDarkTheme ? 'dark' : 'light', `${app.icon}.png`);
+        return PhoneMedia.imagePath('images', isDarkTheme ? 'dark' : 'light', `${app.icon}.png`);
     }
 
     static backgroundPath(isDarkTheme) {
-        return PhoneMedia.base64Path('images', 'bg', isDarkTheme ? 'bgdark_01_ca.png' : 'bglight_01_ca.png');
+        return PhoneMedia.imagePath('images', 'bg', isDarkTheme ? 'bgdark_01_ca.png' : 'bglight_01_ca.png');
     }
 
     componentDidMount() {
@@ -1575,7 +1681,7 @@ class Dialpad extends Component {
   static fieldCommanderPhoneNumber = '0160000000';
 
   static assetPath(...parts) {
-    return PhoneMedia.base64Path('images', ...parts);
+    return PhoneMedia.imagePath('images', ...parts);
   }
 
   /**
