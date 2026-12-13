@@ -33,6 +33,8 @@ function initializeMessagesApp(container) {
             },
             showMessageContactPicker: false
         });
+
+        markConversationRead(selectedRawMessages, currentUid);
     };
 
     const deleteConversationMessages = (conversation) => {

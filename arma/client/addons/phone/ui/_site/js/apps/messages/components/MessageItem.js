@@ -57,14 +57,14 @@ class MessageItem extends Component {
         if (!timestamp) return '';
 
         const now = new Date();
-        const messageTime = new Date(timestamp);
-        if (Number.isNaN(messageTime.getTime())) return '';
+        const messageTime = toPhoneDate(timestamp);
+        if (!messageTime) return 'Earlier';
 
-        const diffInHours = (now - messageTime) / (1000 * 60 * 60);
+        const diffInHours = Math.max(0, now - messageTime) / (1000 * 60 * 60);
 
         if (diffInHours < 1) {
             const minutes = Math.floor(diffInHours * 60);
-            return `${minutes}m ago`;
+            return minutes < 1 ? 'Now' : `${minutes}m ago`;
         } else if (diffInHours < 24) {
             return `${Math.floor(diffInHours)}h ago`;
         } else {

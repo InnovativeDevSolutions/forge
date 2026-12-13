@@ -251,6 +251,27 @@ function updateMessageReceived(messageObj) {
 }
 
 /**
+ * Opening a conversation reads it: tells the server about each unread text
+ * sent to the player, and clears the unread count now rather than on the next
+ * sync.
+ * @param {Array<Object>} threadMessages - Raw messages of the conversation
+ * @param {string} currentUid - The player's uid
+ */
+function markConversationRead(threadMessages, currentUid) {
+    (threadMessages || [])
+        .filter((message) => message && message.id && message.read === false && message.to === currentUid)
+        .forEach((message) => {
+            if (typeof A3API !== 'undefined' && A3API.SendAlert) {
+                A3API.SendAlert(JSON.stringify({
+                    event: 'phone::mark::message::read',
+                    data: { messageId: message.id }
+                }));
+            }
+            updateMessageRead(message.id);
+        });
+}
+
+/**
  * Mark message read in raw store by id
  * @param {string} messageId
  */
@@ -315,16 +336,7 @@ function rebuildMessageSummariesFromRaw() {
         }
 
         // Helper to convert timestamp to Date
-        const toJsDate = (t) => {
-            if (t instanceof Date) return t;
-            if (typeof t === 'number') {
-                // serverTime is seconds; convert
-                return new Date(t * 1000);
-            }
-            // Fallback parse
-            const parsed = Date.parse(t);
-            return isNaN(parsed) ? new Date() : new Date(parsed);
-        };
+        const toJsDate = (t) => toPhoneDate(t);
 
         // Build UI message summaries
         const uiMessages = [];
@@ -360,7 +372,8 @@ function rebuildMessageSummariesFromRaw() {
 
         // If we have a selected raw thread, map it to selectedConversation too
         if (selectedConversationRaw && selectedConversationRaw.otherUid) {
-            const thread = threadsMap.get(selectedConversationRaw.otherUid) || selectedConversationRaw.messages || [];
+            const thread = [...(threadsMap.get(selectedConversationRaw.otherUid) || selectedConversationRaw.messages || [])]
+                .sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0));
             const contact = contactByUid.get(selectedConversationRaw.otherUid) || { name: selectedConversationRaw.otherUid };
             nextState.selectedConversation = {
                 id: selectedConversationRaw.otherUid,
@@ -900,6 +913,7 @@ window.updateMessageThread = updateMessageThread;
 window.updateMessageSent = updateMessageSent;
 window.updateMessageReceived = updateMessageReceived;
 window.updateMessageRead = updateMessageRead;
+window.markConversationRead = markConversationRead;
 window.updateMessageDeleted = updateMessageDeleted;
 // Emails
 window.requestEmails = requestEmails;

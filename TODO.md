@@ -14,6 +14,32 @@ remove what breaks, and save. Its `CfgStartingEquipment.hpp` also lists
 Still to check in game: a defuse task without ACE (hold action, needs a
 ToolKit) and with ACE; the virtual locker with both arsenals.
 
+## Check in game
+
+Built and deployed, but not yet tried in Arma:
+
+- Tablet: the fixed 1280x800 screen on an ultrawide and at 1366x768 /
+  1280x720; the keys on the bottom bezel; CAD's map, bars and side panel
+  lined up; whether Windows display scaling changes the CEF page size.
+- Chat: the new top bar and close button.
+- Phone: new emails and texts show the real date and time; opening a
+  conversation clears its unread count and it stays cleared after a resync.
+
+## Async extension calls beyond the phone
+
+Only the phone stores pass `true` to `extCall`, so only they wait off the
+game thread. Cold calls in other stores still block the server while
+forge-webapi answers, for example `actor:exists` and `actor:create` in
+`fnc_initActorStore.sqf`, and the bank and org existence, create and delete
+calls. Move them to async where the caller can suspend (spawned event
+handlers), the same way as the phone.
+
+## Extension lint
+
+`cargo fmt --check` flags `src/config.rs`, `src/storage/bank.rs` and
+`src/storage/org.rs`, and clippy has one collapsible `if` in `config.rs`.
+All were already on master.
+
 ## Forge Host: running forge-webapi and SurrealDB
 
 Forge Host (`bin/host`) has to catch up with persistence going through

@@ -12,6 +12,20 @@
  * @param {number} wait - The number of milliseconds to delay
  * @returns {Function} The debounced function
  */
+/**
+ * Turns a saved phone timestamp into a Date. Emails and texts are stamped in
+ * epoch milliseconds; older ones were stamped with the server's uptime in
+ * seconds, which is not a date, so those give null.
+ * @param {number|string|Date} timestamp
+ * @returns {Date|null}
+ */
+const toPhoneDate = (timestamp) => {
+    if (timestamp instanceof Date) return Number.isNaN(timestamp.getTime()) ? null : timestamp;
+    const value = Number(timestamp);
+    if (!Number.isFinite(value) || value < 1e12) return null;
+    return new Date(value);
+};
+
 const debounce = (func, wait) => {
     let timeout;
 
