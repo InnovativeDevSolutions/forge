@@ -45,6 +45,10 @@ body {
     color: var(--on-navy);
 }
 
+#app {
+    height: 100%;
+}
+
 .home {
     height: 100%;
     display: flex;

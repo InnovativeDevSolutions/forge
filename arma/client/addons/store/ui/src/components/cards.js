@@ -331,6 +331,7 @@ ${scopeSelector} .product-copy {
         return h(
             "button",
             {
+                key: "category:" + category.id,
                 type: "button",
                 className: "card-button",
                 onClick: () => actions.selectCategory(category.id),
@@ -352,6 +353,7 @@ ${scopeSelector} .product-copy {
         return h(
             "button",
             {
+                key: "slot:" + category.id,
                 type: "button",
                 className: "card-button",
                 onClick: () => actions.selectSubcategory(category.id, slotType),
@@ -393,7 +395,7 @@ ${scopeSelector} .product-copy {
 
         return h(
             "article",
-            { className: "product-card" },
+            { key: "item:" + item.code, className: "product-card" },
             h(
                 "div",
                 {

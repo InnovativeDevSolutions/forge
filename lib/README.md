@@ -10,7 +10,10 @@ repository traits, services, and shared helpers.
 - `forge-repositories`: repository traits plus in-memory implementations used
   by tests and transient hot-state stores.
 - `forge-services`: business logic for actor, bank, garage, locker, org,
-  phone, store, task, and dispatch workflows.
+  phone, store, task, and dispatch workflows. Large services are folders
+  split by topic; for example `src/org/` has `records.rs` (stored data),
+  `state.rs` (hot state), `membership.rs`, `treasury.rs`, `assets.rs`,
+  `support.rs` and `tests.rs`, each adding methods to the same service.
 - `forge-shared`: validation and cross-crate helpers.
 
 Durable persistence is implemented in the server extension with repository

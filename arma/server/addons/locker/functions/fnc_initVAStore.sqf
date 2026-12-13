@@ -52,10 +52,8 @@ GVAR(VArsenalModel) = compileFinal createHashMapObject [[
     }]
 ]];
 
-GVAR(VABaseStore) = compileFinal ([
-    EGVAR(common,BaseStore),
+GVAR(VABaseStore) = ["VABaseStore", EGVAR(common,BaseStore), [
     createHashMapFromArray [
-    ["#type", "VABaseStore"],
     ["#create", compileFinal {
         ["INFO", "VArsenal Store Initialized!"] call EFUNC(common,log);
         true
@@ -135,13 +133,7 @@ GVAR(VABaseStore) = compileFinal ([
         if (_uid isEqualTo "") exitWith { createHashMap };
         _self call ["callHotVArsenal", ["owned:locker:hot:save", [_uid]]]
     }]
-]] call {
-    params ["_base", "_child"];
-
-    private _merged = +_base;
-    { _merged set [_x, _y]; } forEach _child;
-    _merged
-});
+]]] call EFUNC(common,defineStore);
 
 GVAR(VAStore) = createHashMapObject [GVAR(VABaseStore), []];
 true

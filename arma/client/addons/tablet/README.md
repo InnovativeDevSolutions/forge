@@ -59,7 +59,17 @@ An app is a client addon that lists `forge_client_tablet` in
      its `controls[]`; hide any the app does not need right now.
    - `"hide"`: another app or the home screen is in front. The tablet hides
      the controls after this.
-   - `"unload"`: the tablet closed. Reset anything tied to the old controls.
+   - `"unload"`: the tablet closed, or the app was unloaded while hidden.
+     Reset anything tied to the old page; the next launch calls `"load"`
+     again.
+
+Every loaded app is its own browser, so the tablet unloads hidden apps to
+free memory: one hidden for `idleUnloadSeconds` (120), or the least recently
+used one when more than `maxLoadedApps` (3) are loaded. Both are in
+`CfgForgeTablet`; 0 turns a rule off. When an app is unloaded, the tablet
+removes its browsers' `JSDialog` handlers and loads an empty page in them,
+so `"load"` can add them again. Add `keepLoaded = 1` to an app's class to
+keep it loaded.
 
 To show a number on the app's home screen tile (unread messages, for example),
 call `forge_client_tablet_Tablet call ["setBadge", ["myapp", 3]]`; 0 removes it.
@@ -73,8 +83,11 @@ An app's close button should go home rather than close the dialog:
 - `fnc_handleUIEvents.sqf`: `tablet::*` events from the home screen and keys.
 - `fnc_openUI.sqf`: opens the tablet.
 - `ui/RscTablet.hpp`: the display: frame, home screen and bezel keys.
-- `ui/src`: `frame.html` (device frame), `home.html` (launcher),
-  `nav.html` (bezel keys).
+- `ui/src`: `frame.html` (the static device frame), and the home screen and
+  bezel keys, built on the shared web UI runtime like the other apps:
+  `registry/store.js` holds the state, `bridge.js` the events,
+  `views/HomeView.js` and `views/KeysView.js` draw them, and `home.js` and
+  `nav.js` start each page. The build makes `home.html` and `nav.html`.
 
 ## UI events
 | Event | Data | Effect |
@@ -85,5 +98,5 @@ An app's close button should go home rather than close the dialog:
 | `tablet::close` | | Close the tablet |
 
 The tablet sends `{ apps, activeApp, player, time, date }` to the home screen
-and keys with `window.ForgeTablet.receive(...)`, on every change and every
-15 seconds for the clock.
+and keys as the `tablet::state` bridge event, on every change and every 15
+seconds for the clock.

@@ -27,6 +27,12 @@ live in the tablet display and are shown when the app is opened.
 - `fnc_handleUIEvents.sqf` handles `cad::*` browser events.
 - `fnc_openUI.sqf` opens the tablet on the CAD app. The close button in the
   top bar goes back to the tablet home screen.
+- `ui/src/sidepanel/` is the side panel page. `index.js` holds its state and
+  joins the parts, which share `this`: `selectors.js` (read-only questions
+  about the state), `layout.js` (tabs, mode, status line), `actions.js`
+  (player actions sent to the game), `requests.js` (support requests and
+  alerts), `contracts.js`, `roster.js`, and `requestTypes.js` (the support
+  request forms). `ui/src/dispatcher/` is split the same way.
 
 ## Supported Actions
 - hydrate CAD state

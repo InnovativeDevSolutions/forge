@@ -22,10 +22,8 @@
  */
 
 #pragma hemtt ignore_variables ["_self"]
-GVAR(LockerBaseStore) = compileFinal ([
-    EGVAR(common,BaseStore),
+GVAR(LockerBaseStore) = ["LockerBaseStore", EGVAR(common,BaseStore), [
     createHashMapFromArray [
-    ["#type", "LockerBaseStore"],
     ["#create", compileFinal {
         ["INFO", "Locker Store Initialized!"] call EFUNC(common,log);
         true
@@ -94,13 +92,7 @@ GVAR(LockerBaseStore) = compileFinal ([
         if (_uid isEqualTo "") exitWith { createHashMap };
         _self call ["callHotLocker", ["locker:hot:save", [_uid]]]
     }]
-]] call {
-    params ["_base", "_child"];
-
-    private _merged = +_base;
-    { _merged set [_x, _y]; } forEach _child;
-    _merged
-});
+]]] call EFUNC(common,defineStore);
 
 GVAR(LockerStore) = createHashMapObject [GVAR(LockerBaseStore), []];
 true

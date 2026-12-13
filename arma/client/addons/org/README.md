@@ -26,6 +26,11 @@ CAD. Its close button returns to the tablet home screen.
   first launch and resets the bridge when the tablet closes.
 - `ui/TabletApp.hpp` registers the app and adds its browser control to
   `RscTablet`.
+- `ui/src/views/PortalView.js` shows the portal header, tab bar and active
+  tab. Each tab is its own file in `ui/src/views/portal/` (`OverviewTab.js`,
+  `MembersTab.js`, `FleetTab.js`, `TreasuryTab.js`, `SettingsTab.js`), with
+  shared pieces in `helpers.js` and `Header.js`, all registered on
+  `OrgPortal.portalParts`.
 
 ## Browser Events
 - `org::login::request`

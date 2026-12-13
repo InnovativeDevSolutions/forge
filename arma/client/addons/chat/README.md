@@ -20,7 +20,11 @@ call forge_client_chat_fnc_openUI;
   counts unread messages for the badge on the tablet home screen.
 - `fnc_tabletApp.sqf`: the tablet app handler.
 - `fnc_handleUIEvents.sqf`: events from the page.
-- `ui/src`: the page. Run `npm run build:webui` after changing it.
+- `ui/src`: the page, on the shared web UI runtime like the other apps:
+  `registry/store.js` holds the messages and players, `bridge.js` the
+  events, `registry/events.js` the actions, `views/` draws the side list and
+  messages, and `bootstrap.js` mounts them. Run `npm run build:webui`
+  after changing it.
 
 ## UI events
 | Page to game | Data | Effect |

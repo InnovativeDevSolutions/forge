@@ -248,6 +248,11 @@ button {
     text-align: center;
 }
 
+/* The folder buttons sit straight in the side bar. */
+.folders {
+    display: contents;
+}
+
 /* Mail list */
 .column {
     flex-shrink: 0;

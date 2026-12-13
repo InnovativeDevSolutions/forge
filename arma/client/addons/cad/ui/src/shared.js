@@ -21,6 +21,91 @@ window.mapUI = {
     sendEvent(event, data) {
         A3API.SendAlert(JSON.stringify({ event: event, data: data }));
     },
+    // Lists are redrawn on every sync. Writing the same HTML again would
+    // rebuild the list, reset selects being used and cost a layout, so an
+    // unchanged list is left alone. Use replaceHTML for forms that must be
+    // reset even when their HTML is the same.
+    setHTML(element, html) {
+        if (!element) {
+            return false;
+        }
+        const next = String(html ?? "");
+        if (element.__cadHtml === next) {
+            return false;
+        }
+        element.innerHTML = next;
+        element.__cadHtml = next;
+        return true;
+    },
+    replaceHTML(element, html) {
+        if (!element) {
+            return;
+        }
+        element.innerHTML = String(html ?? "");
+        element.__cadHtml = undefined;
+    },
+    // TEMPORARY render timing, like ForgeWebUI.perf (common/ui/src/perf.js):
+    // tallies render times per label and sends a "ui::perf" summary every
+    // 10 seconds, which forge_client_common_fnc_handleUIPerf logs to the RPT.
+    perf: {
+        enabled: true,
+        SLOW_MS: 8,
+        tallies: {},
+        timer: null,
+        time(label, fn) {
+            if (!this.enabled) {
+                return fn();
+            }
+            const started = performance.now();
+            try {
+                return fn();
+            } finally {
+                this.record(label, performance.now() - started);
+            }
+        },
+        record(label, ms) {
+            const tally = (this.tallies[label] = this.tallies[label] || {
+                renders: 0,
+                totalMs: 0,
+                maxMs: 0,
+                slow: 0,
+            });
+            tally.renders += 1;
+            tally.totalMs += ms;
+            tally.maxMs = Math.max(tally.maxMs, ms);
+            if (ms > this.SLOW_MS) {
+                tally.slow += 1;
+            }
+            if (!this.timer) {
+                this.timer = setInterval(() => this.report(), 10000);
+            }
+        },
+        report() {
+            const round = (value) => Math.round(value * 100) / 100;
+            const sections = Object.entries(this.tallies)
+                .filter(([, tally]) => tally.renders > 0)
+                .map(([label, tally]) => ({
+                    label,
+                    renders: tally.renders,
+                    avgMs: round(tally.totalMs / tally.renders),
+                    maxMs: round(tally.maxMs),
+                    slow: tally.slow,
+                }));
+            this.tallies = {};
+            if (sections.length === 0) {
+                return;
+            }
+            const page = (location.pathname.split("/").pop() || "cad").replace(
+                ".html",
+                "",
+            );
+            window.mapUI.sendEvent("ui::perf", {
+                page: "cad/" + page,
+                kind: "summary",
+                sections,
+            });
+        },
+    },
     updateCoordinates(x, y) {
         const coordDisplay = document.getElementById("coordsDisplay");
         if (coordDisplay) {

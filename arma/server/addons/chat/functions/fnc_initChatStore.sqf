@@ -23,7 +23,7 @@
  * None
  *
  * Return Value:
- * Chat store [HASHMAP]
+ * Chat store [HASHMAP OBJECT]
  *
  * Example:
  * call forge_server_chat_fnc_initChatStore
@@ -32,19 +32,20 @@
 // Messages kept in memory.
 #define MAX_MESSAGES 100
 // Characters in one message. Keep in step with MAX_LENGTH in the client
-// addon's ui/src/app.js.
+// addon's ui/src/data.js.
 #define MAX_LENGTH 300
 // Flood limit: at most RATE_LIMIT messages per player in RATE_WINDOW seconds.
 #define RATE_LIMIT 5
 #define RATE_WINDOW 10
 
 #pragma hemtt ignore_variables ["_self"]
-GVAR(ChatStore) = createHashMapObject [[
-    ["#type", "ChatStore"],
+GVAR(ChatBaseStore) = compileFinal createHashMapFromArray [
+    ["#type", "ChatBaseStore"],
     ["#create", compileFinal {
         _self set ["messages", []];
         _self set ["nextId", 1];
         _self set ["sendTimes", createHashMap];
+        true
     }],
     ["getHistory", compileFinal {
         _self get "messages"
@@ -110,6 +111,7 @@ GVAR(ChatStore) = createHashMapObject [[
 
         [_message, ""]
     }]
-]];
+];
 
+GVAR(ChatStore) = createHashMapObject [GVAR(ChatBaseStore), []];
 GVAR(ChatStore)

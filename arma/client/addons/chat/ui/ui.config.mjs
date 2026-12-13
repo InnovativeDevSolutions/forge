@@ -7,7 +7,18 @@ export default {
         {
             name: "Chat UI app",
             output: "chat-ui.js",
-            sources: ["src/app.js"],
+            sources: [
+                "src/runtime.js",
+                "src/data.js",
+                "src/registry/store.js",
+                "src/bridge.js",
+                "src/registry/events.js",
+                "src/components/common.js",
+                "src/views/SideView.js",
+                "src/views/MessagesView.js",
+                "src/components/AppShell.js",
+                "src/bootstrap.js",
+            ],
         },
     ],
     cssBundles: [

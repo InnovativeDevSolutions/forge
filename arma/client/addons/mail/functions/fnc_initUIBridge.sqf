@@ -23,16 +23,22 @@
 
 #pragma hemtt ignore_variables ["_self"]
 private _webUIDeclarations = call EFUNC(common,initWebUIBridge);
-private _declaration = +(_webUIDeclarations get "bridgeDeclaration");
-private _baseHandleReady = _declaration get "handleReady";
+private _webUIBridgeDeclaration = _webUIDeclarations get "bridgeDeclaration";
 
-{ _declaration set [_x, _y]; } forEach (createHashMapFromArray [
-    ["#type", "MailUIBridge"],
-    ["baseHandleReady", _baseHandleReady],
-    ["emails", []],
-    ["contacts", []],
-    ["names", createHashMap],
-    ["requested", false],
+GVAR(MailUIBridgeBaseClass) = compileFinal ([
+    _webUIBridgeDeclaration,
+    createHashMapFromArray [
+    ["#type", "MailUIBridgeBaseClass"],
+    ["#create", compileFinal {
+        _self set ["screen", createHashMapObject [EGVAR(common,WebUIScreenDeclaration), []]];
+        _self set ["emails", []];
+        _self set ["contacts", []];
+        _self set ["names", createHashMap];
+        _self set ["requested", false];
+        true
+    }],
+    // The shared ready handler, called from this bridge's own handleReady.
+    ["baseHandleReady", _webUIBridgeDeclaration get "handleReady"],
     ["getActiveBrowserControl", compileFinal {
         // Null once the tablet closes (see fnc_tabletApp).
         uiNamespace getVariable [QGVAR(TabletCtrl), controlNull]
@@ -248,7 +254,13 @@ private _baseHandleReady = _declaration get "handleReady";
         [SRPC(phone,requestPlayerNames), [_unknown, player]] call CFUNC(serverEvent);
         true
     }]
-]);
+]] call {
+    params ["_base", "_child"];
 
-GVAR(MailUIBridge) = createHashMapObject [_declaration, []];
+    private _merged = +_base;
+    { _merged set [_x, _y]; } forEach _child;
+    _merged
+});
+
+GVAR(MailUIBridge) = createHashMapObject [GVAR(MailUIBridgeBaseClass), []];
 GVAR(MailUIBridge)

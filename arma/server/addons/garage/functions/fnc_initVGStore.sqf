@@ -51,10 +51,8 @@ GVAR(VGarageModel) = compileFinal createHashMapObject [[
     }]
 ]];
 
-GVAR(VGBaseStore) = compileFinal ([
-    EGVAR(common,BaseStore),
+GVAR(VGBaseStore) = ["VGBaseStore", EGVAR(common,BaseStore), [
     createHashMapFromArray [
-    ["#type", "VGBaseStore"],
     ["#create", compileFinal {
         ["INFO", "VGarage Store Initialized!"] call EFUNC(common,log);
         true
@@ -134,13 +132,7 @@ GVAR(VGBaseStore) = compileFinal ([
         if (_uid isEqualTo "") exitWith { createHashMap };
         _self call ["callHotVGarage", ["owned:garage:hot:save", [_uid]]]
     }]
-]] call {
-    params ["_base", "_child"];
-
-    private _merged = +_base;
-    { _merged set [_x, _y]; } forEach _child;
-    _merged
-});
+]]] call EFUNC(common,defineStore);
 
 GVAR(VGarageStore) = createHashMapObject [GVAR(VGBaseStore), []];
 true

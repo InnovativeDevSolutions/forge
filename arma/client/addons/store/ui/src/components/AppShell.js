@@ -1,6 +1,7 @@
 (function () {
     const StorefrontApp = (window.StorefrontApp = window.StorefrontApp || {});
     const { h, ensureScopedStyle } = StorefrontApp.runtime;
+    const { island } = window.ForgeWebUI;
     const WindowTitleBar = window.SharedUI.componentFns.WindowTitleBar;
     const store = StorefrontApp.store;
     const getters = StorefrontApp.getters;
@@ -369,7 +370,18 @@ ${scopeSelector} .store-toast.is-error {
     StorefrontApp.components.App = function App() {
         const Navbar = StorefrontApp.componentFns.Navbar;
         const Cart = StorefrontApp.componentFns.Cart;
-        const state = getters.getStoreState(store);
+        // The shell reads only what it shows, so cart changes and catalog
+        // pages don't re-render it. The navbar, catalog body and cart are
+        // islands that re-render on their own.
+        const state = {
+            view: store.getView(),
+            selectedCategory: store.getSelectedCategory(),
+            selectedWeaponSlot: store.getSelectedWeaponSlot(),
+            selectedVehicleSlot: store.getSelectedVehicleSlot(),
+            selectedPaymentSource: store.getSelectedPaymentSource(),
+            searchQuery: store.getSearchQuery(),
+            isCatalogLoading: store.getIsCatalogLoading(),
+        };
         const header = getters.getStoreHeader(state);
         const notice = store.getNotice();
         const activeQuery = state.searchQuery;
@@ -584,7 +596,7 @@ ${scopeSelector} .store-toast.is-error {
                     h(
                         "section",
                         { className: "store-panel" },
-                        Navbar(),
+                        island("store-navbar", () => Navbar()),
                         h(
                             "div",
                             { className: "store-panel-header" },
@@ -609,9 +621,11 @@ ${scopeSelector} .store-toast.is-error {
                             { className: "store-panel-intro" },
                             h("p", { className: "section-copy" }, header.copy),
                         ),
-                        renderStoreBody(state),
+                        island("store-body", () =>
+                            renderStoreBody(getters.getStoreState(store)),
+                        ),
                     ),
-                    Cart(),
+                    island("store-cart", () => Cart()),
                 ),
             ),
             h(

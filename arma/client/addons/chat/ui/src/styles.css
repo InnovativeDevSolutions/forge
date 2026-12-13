@@ -52,6 +52,11 @@ button {
     cursor: pointer;
 }
 
+/* Wrappers the page redraws into; they take no space of their own. */
+.island {
+    display: contents;
+}
+
 [hidden] {
     display: none !important;
 }

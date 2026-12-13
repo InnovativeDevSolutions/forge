@@ -32,6 +32,7 @@ switch (_action) do {
 
         _control ctrlAddEventHandler ["JSDialog", {
             params ["_control", "_isConfirmDialog", "_message"];
+            if ([_message] call EFUNC(common,handleUIPerf)) exitWith {};
             [_control, _isConfirmDialog, _message] call FUNC(handleUIEvents);
         }];
 

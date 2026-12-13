@@ -20,7 +20,17 @@ player is assigned to the new organization.
 - `forge_client_org` and `forge_client_notifications` for response RPCs
 
 ## Main Components
-- `fnc_initOrgStore.sqf` initializes `OrgModel` and `OrgStore`.
+- `fnc_initOrgModel.sqf` creates `OrgModel`: an organization's defaults,
+  migration of older records, and validation.
+- `fnc_initOrgStore.sqf` creates `OrgStore` from the modules in
+  `functions\store`, one per topic:
+  - `fnc_orgStoreState.sqf`: reading, syncing and saving organizations
+  - `fnc_orgStoreLifecycle.sqf`: loading a player's organization, registering,
+    disbanding, deleting, and the registration fee
+  - `fnc_orgStoreMembers.sqf`: membership and invites
+  - `fnc_orgStoreTreasury.sqf`: funds, payroll, payments and checkouts
+  - `fnc_orgStoreCredit.sqf`: credit lines and repayments
+  - `fnc_orgStoreAssets.sqf`: equipment and fleet vehicles
 - `fnc_initPayloadBuilder.sqf` builds portal, organization, member, asset, and
   fleet payloads.
 
