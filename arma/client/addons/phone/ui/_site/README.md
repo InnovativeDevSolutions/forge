@@ -90,6 +90,13 @@ class MyComponent extends Component {
 - `componentWillUnmount()`: Called before unmount
 - `onStateChange(prevState, newState)`: On state change
 
+A redraw builds new child components. The ones it replaces, and any component
+whose element has left the page, are unmounted automatically, so put timers
+and subscriptions in `componentDidMount` and stop them in
+`componentWillUnmount`. Text typed into fields survives a redraw: it is copied
+into the matching new field, which gets `input` and `change` events so its
+component's state matches.
+
 ### State Management
 - Local: `this.setState({ ... })`
 - Global: `globalState.setState({ ... })`, `globalState.subscribe(cb)`
@@ -107,6 +114,18 @@ this.createElement('div', { className: 'container', onClick: ... }, 'Content');
 - Base styles: `base.css`, `main.css`
 - Component styles: `styles/components/`
 - For all environments, use the bundled `dist/app.bundle.css`
+
+## Images
+
+Each image in `images/` has two files:
+
+- `Name.png`: the source, used when the page runs in a normal browser.
+- `Name.paa`: what the game loads, through `A3API.RequestTexture`. Make it
+  with `hemtt utils paa convert Name.png Name.paa` after changing the PNG.
+
+Load images with `PhoneMedia.loadImage(PhoneMedia.imagePath('images', ...))`,
+which picks the right file. Save PNGs compressed; the 128x128 icons should be
+a few KB.
 
 ## Available Components
 

@@ -4,51 +4,65 @@ const PhoneMedia = (() => {
     const addonRoot = 'forge\\forge_client\\addons\\phone\\ui\\_site\\';
     const cache = new Map();
 
-    function assetPath(...parts) {
+    /** Game path of an image's .png source, e.g. imagePath('images', 'bg', 'x.png'). */
+    function imagePath(...parts) {
         return `${addonRoot}${parts.join('\\')}`;
     }
 
-    function base64Path(...parts) {
-        const path = assetPath(...parts);
-        return path.endsWith('.b64') ? path : `${path}.b64`;
+    // The game loads the .paa made from each .png (see README "Images").
+    function texturePath(path) {
+        return String(path || '').replace(/\.png$/i, '.paa');
     }
 
+    // Largest width to load (RequestTexture picks the mipmap from it):
+    // wallpapers are 512x1024, icons 128x128.
+    function textureSize(path) {
+        return /\\bg\\/i.test(path) ? 1024 : 128;
+    }
+
+    // Outside the game the page is served from _site, so use the .png.
     function toBrowserPath(path) {
         return String(path || '')
             .replace(addonRoot, '')
-            .replace(/\\/g, '/')
-            .replace(/\.b64$/i, '');
+            .replace(/\\/g, '/');
     }
 
-    function toDataUrl(base64Text, mimeType = 'image/png') {
-        const value = String(base64Text || '').trim();
-        if (!value) return '';
-        return value.startsWith('data:') ? value : `data:${mimeType};base64,${value}`;
-    }
-
+    /**
+     * Loads an image: in game as a data URL from A3API.RequestTexture (the
+     * .paa texture), in a browser as the .png file. Each image is requested
+     * once, even when several icons ask for it at the same time.
+     */
     function loadImage(path) {
-        const base64AssetPath = path.endsWith('.b64') ? path : `${path}.b64`;
-
-        if (cache.has(base64AssetPath)) {
-            return Promise.resolve(cache.get(base64AssetPath));
+        if (cache.has(path)) {
+            return cache.get(path);
         }
 
-        if (typeof A3API !== 'undefined' && A3API.RequestFile) {
-            return A3API.RequestFile(base64AssetPath).then((base64Text) => {
-                const dataUrl = toDataUrl(base64Text);
-                cache.set(base64AssetPath, dataUrl);
-                return dataUrl;
-            });
+        let request;
+        if (typeof A3API !== 'undefined' && A3API.RequestTexture) {
+            request = Promise.resolve()
+                .then(() => A3API.RequestTexture(texturePath(path), textureSize(path)))
+                .then((dataUrl) => {
+                    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+                        throw new Error(`No texture for ${texturePath(path)}`);
+                    }
+                    return dataUrl;
+                });
+        } else {
+            request = Promise.resolve(toBrowserPath(path));
         }
 
-        const browserPath = toBrowserPath(base64AssetPath);
-        cache.set(base64AssetPath, browserPath);
-        return Promise.resolve(browserPath);
+        // Forget a failed request so the next call can try again.
+        request = request.catch((error) => {
+            cache.delete(path);
+            console.warn('[Phone] Image failed to load.', error);
+            throw error;
+        });
+        cache.set(path, request);
+        return request;
     }
 
     return {
-        assetPath,
-        base64Path,
+        imagePath,
         loadImage
     };
 })();

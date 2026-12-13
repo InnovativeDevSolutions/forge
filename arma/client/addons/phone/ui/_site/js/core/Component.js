@@ -28,6 +28,113 @@ class Component {
      * Creates a new Component instance.
      * @param {Object} props - Initial properties for the component
      */
+    /** Mounted components, checked by sweep() for ones that left the page. */
+    static live = new Set();
+    static sweepPending = false;
+
+    /**
+     * Unmounts every component whose element was on the page and no longer
+     * is. A redraw builds new child components and apps mount theirs into
+     * fresh containers, so the replaced ones (and their timers and
+     * subscriptions) would otherwise keep running. A component that has not
+     * reached the page yet is left alone until it does.
+     */
+    static sweep() {
+        Component.sweepPending = false;
+        Component.live.forEach((component) => {
+            if (!component.mounted || !component.element) {
+                Component.live.delete(component);
+            } else if (component.element.isConnected) {
+                component.wasConnected = true;
+            } else if (component.wasConnected) {
+                component.unmount();
+            }
+        });
+    }
+
+    /** Runs sweep() once after the current redraws finish. */
+    static scheduleSweep() {
+        if (Component.sweepPending) return;
+        Component.sweepPending = true;
+        setTimeout(Component.sweep, 0);
+    }
+
+    /** Text-entry fields whose typed text a redraw keeps. */
+    static TEXT_FIELDS = 'textarea, input:not([type]), input[type="text"], input[type="search"], ' +
+        'input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="password"]';
+
+    /** Identifies "the same field" in the old and new render. */
+    static fieldKey(field) {
+        return [
+            field.tagName,
+            field.type,
+            field.name,
+            field.id,
+            field.getAttribute('aria-label'),
+            field.getAttribute('placeholder'),
+            field.className
+        ].join('|');
+    }
+
+    /** Value, cursor and focus of each text field, by key and occurrence. */
+    static readTextFields(root) {
+        const states = new Map();
+        root.querySelectorAll(Component.TEXT_FIELDS).forEach((field) => {
+            const key = Component.fieldKey(field);
+            if (!states.has(key)) states.set(key, []);
+            let selectionStart = null;
+            let selectionEnd = null;
+            try {
+                selectionStart = field.selectionStart;
+                selectionEnd = field.selectionEnd;
+            } catch (error) {
+                // Some input types have no selection.
+            }
+            states.get(key).push({
+                value: field.value,
+                selectionStart,
+                selectionEnd,
+                isFocused: document.activeElement === field
+            });
+        });
+        return states;
+    }
+
+    /**
+     * Puts typed text back into the matching fields of a new render. The new
+     * fields are kept (their listeners belong to the new components), and a
+     * field whose text differs from what was rendered gets an input event,
+     * so its component's state matches what the user sees (and a change
+     * event, for components that only listen for that).
+     */
+    static restoreTextFields(root, states) {
+        if (states.size === 0) return;
+        const seen = new Map();
+        root.querySelectorAll(Component.TEXT_FIELDS).forEach((field) => {
+            const key = Component.fieldKey(field);
+            const index = seen.get(key) || 0;
+            seen.set(key, index + 1);
+            const state = (states.get(key) || [])[index];
+            if (!state) return;
+
+            if (field.value !== state.value) {
+                field.value = state.value;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (state.isFocused) {
+                field.focus();
+                try {
+                    if (state.selectionStart !== null) {
+                        field.setSelectionRange(state.selectionStart, state.selectionEnd);
+                    }
+                } catch (error) {
+                    // Some input types have no selection.
+                }
+            }
+        });
+    }
+
     constructor(props = {}) {
         this.props = props;
         this.state = {};
@@ -35,6 +142,7 @@ class Component {
         this.children = [];
         this.eventListeners = new Map();
         this.mounted = false;
+        this.wasConnected = false;
         this.pendingUpdate = false;
     }
 
@@ -74,23 +182,13 @@ class Component {
             const container = this.element.parentNode;
             const oldElement = this.element;
 
-            // Store input states and elements before update
-            const inputStates = new Map();
-            oldElement.querySelectorAll('input').forEach(input => {
-                inputStates.set(input, {
-                    element: input,
-                    value: input.value,
-                    selectionStart: input.selectionStart,
-                    selectionEnd: input.selectionEnd,
-                    isFocused: document.activeElement === input
-                });
-            });
+            // What the user typed, so it survives the redraw.
+            const fieldStates = Component.readTextFields(oldElement);
 
-            // Store mounted state of children
-            const childStates = new Map();
-            this.children.forEach((child) => {
-                childStates.set(child, child.mounted);
-            });
+            // render() creates new child components; keep the old ones so
+            // they can be unmounted once replaced.
+            const oldChildren = this.children;
+            this.children = [];
 
             // Create new element
             const newElement = this.render();
@@ -101,28 +199,19 @@ class Component {
                 container.replaceChild(newElement, oldElement);
                 this.element = newElement;
 
-                // Restore input elements and their states
-                inputStates.forEach((state, oldInput) => {
-                    const newInput = newElement.querySelector(`input[type="${oldInput.type}"]`);
-                    if (newInput) {
-                        // Replace the new input with the old one
-                        newInput.parentNode.replaceChild(oldInput, newInput);
+                Component.restoreTextFields(newElement, fieldStates);
 
-                        // Restore input state
-                        if (state.isFocused) {
-                            oldInput.focus();
-                            oldInput.setSelectionRange(state.selectionStart, state.selectionEnd);
-                        }
+                // Unmount the children this render replaced, stopping
+                // their timers and subscriptions.
+                oldChildren.forEach((child) => {
+                    if (child.mounted && !this.children.includes(child)) {
+                        child.unmount();
                     }
                 });
-
-                // Restore child components that were previously mounted
-                this.children.forEach((child) => {
-                    if (childStates.get(child)) {
-                        child.mount(this.element);
-                    }
-                });
+            } else {
+                this.children = oldChildren;
             }
+            Component.scheduleSweep();
         }
     }
 
@@ -163,6 +252,8 @@ class Component {
             this.componentDidMount();
         }
         this.mounted = true;
+        Component.live.add(this);
+        Component.scheduleSweep();
         return this;
     }
 
@@ -268,5 +359,6 @@ class Component {
         }
         this.element = null;
         this.mounted = false;
+        Component.live.delete(this);
     }
 }

@@ -27,6 +27,7 @@ docus/.output/
 docus/.data/
 docus/.nitro/
 bin/launcher/
+misc/
 
 # OS
 .DS_Store

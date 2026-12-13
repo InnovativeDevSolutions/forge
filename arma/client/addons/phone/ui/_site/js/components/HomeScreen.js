@@ -27,11 +27,11 @@ class HomeScreen extends Component {
     }
 
     static iconPath(app, isDarkTheme) {
-        return PhoneMedia.base64Path('images', isDarkTheme ? 'dark' : 'light', `${app.icon}.png`);
+        return PhoneMedia.imagePath('images', isDarkTheme ? 'dark' : 'light', `${app.icon}.png`);
     }
 
     static backgroundPath(isDarkTheme) {
-        return PhoneMedia.base64Path('images', 'bg', isDarkTheme ? 'bgdark_01_ca.png' : 'bglight_01_ca.png');
+        return PhoneMedia.imagePath('images', 'bg', isDarkTheme ? 'bgdark_01_ca.png' : 'bglight_01_ca.png');
     }
 
     componentDidMount() {
