@@ -20,7 +20,15 @@ extension owns authoritative checkout calculation through `store:checkout`.
 - `fnc_initCatalogService.sqf` scans live Arma config categories, builds
   catalog responses, resolves checkout entries, and calculates authoritative
   catalog prices. It also applies the optional mission `CfgStore` filter and
-  overrides before payloads or checkout validation use catalog entries.
+  overrides before payloads or checkout validation use catalog entries. It is
+  built from the modules in `functions\catalog`, one per topic:
+  - `fnc_catalogMissionFilters.sqf`: the mission's `CfgStore` rules and mod
+    filters
+  - `fnc_catalogSides.sqf`: showing players their own side's gear
+  - `fnc_catalogItems.sqf`: building one item, with its price
+  - `fnc_catalogScanners.sqf`: reading items from the game config
+  - `fnc_catalogCategories.sqf`: building, caching and sending categories
+  - `fnc_catalogCheckout.sqf`: checking and pricing a cart
 - `fnc_initStorefrontStore.sqf` builds hydrate payloads, validates checkout
   requests, calls `store:checkout`, syncs client patches, and coordinates
   related bank/org persistence. Purchased units are fulfilled by spawning the

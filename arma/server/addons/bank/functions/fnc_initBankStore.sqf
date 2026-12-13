@@ -14,10 +14,8 @@
  */
 
 #pragma hemtt ignore_variables ["_self"]
-GVAR(BankBaseStore) = compileFinal ([
-    EGVAR(common,BaseStore),
+GVAR(BankBaseStore) = ["BankBaseStore", EGVAR(common,BaseStore), [
     createHashMapFromArray [
-    ["#type", "BankBaseStore"],
     ["#create", compileFinal {
         ["INFO", "Bank Store Initialized!"] call EFUNC(common,log);
         true
@@ -587,13 +585,7 @@ GVAR(BankBaseStore) = compileFinal ([
             ]
         ]
     }]
-]] call {
-    params ["_base", "_child"];
-
-    private _merged = +_base;
-    { _merged set [_x, _y]; } forEach _child;
-    _merged
-});
+]]] call EFUNC(common,defineStore);
 
 GVAR(BankStore) = createHashMapObject [GVAR(BankBaseStore), []];
 true

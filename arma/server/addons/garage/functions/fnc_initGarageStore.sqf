@@ -22,10 +22,8 @@
  */
 
 #pragma hemtt ignore_variables ["_self"]
-GVAR(GarageBaseStore) = compileFinal ([
-    EGVAR(common,BaseStore),
+GVAR(GarageBaseStore) = ["GarageBaseStore", EGVAR(common,BaseStore), [
     createHashMapFromArray [
-    ["#type", "GarageBaseStore"],
     ["#create", compileFinal {
         ["INFO", "Garage Store Initialized!"] call EFUNC(common,log);
         _self set ["lastCallSucceeded", false];
@@ -116,13 +114,7 @@ GVAR(GarageBaseStore) = compileFinal ([
         if (_uid isEqualTo "" || { _payloadJson isEqualTo "" }) exitWith { createHashMap };
         _self call ["callHotGarage", ["garage:hot:remove_vehicle", [_uid, _payloadJson]]]
     }]
-]] call {
-    params ["_base", "_child"];
-
-    private _merged = +_base;
-    { _merged set [_x, _y]; } forEach _child;
-    _merged
-});
+]]] call EFUNC(common,defineStore);
 
 GVAR(GarageStore) = createHashMapObject [GVAR(GarageBaseStore), []];
 true
