@@ -429,6 +429,20 @@ const globalState = new StateManager(initialAppState);
  * @param {number} wait - The number of milliseconds to delay
  * @returns {Function} The debounced function
  */
+/**
+ * Turns a saved phone timestamp into a Date. Emails and texts are stamped in
+ * epoch milliseconds; older ones were stamped with the server's uptime in
+ * seconds, which is not a date, so those give null.
+ * @param {number|string|Date} timestamp
+ * @returns {Date|null}
+ */
+const toPhoneDate = (timestamp) => {
+    if (timestamp instanceof Date) return Number.isNaN(timestamp.getTime()) ? null : timestamp;
+    const value = Number(timestamp);
+    if (!Number.isFinite(value) || value < 1e12) return null;
+    return new Date(value);
+};
+
 const debounce = (func, wait) => {
     let timeout;
 
@@ -2245,14 +2259,14 @@ class MessageItem extends Component {
         if (!timestamp) return '';
 
         const now = new Date();
-        const messageTime = new Date(timestamp);
-        if (Number.isNaN(messageTime.getTime())) return '';
+        const messageTime = toPhoneDate(timestamp);
+        if (!messageTime) return 'Earlier';
 
-        const diffInHours = (now - messageTime) / (1000 * 60 * 60);
+        const diffInHours = Math.max(0, now - messageTime) / (1000 * 60 * 60);
 
         if (diffInHours < 1) {
             const minutes = Math.floor(diffInHours * 60);
-            return `${minutes}m ago`;
+            return minutes < 1 ? 'Now' : `${minutes}m ago`;
         } else if (diffInHours < 24) {
             return `${Math.floor(diffInHours)}h ago`;
         } else {
@@ -2586,7 +2600,9 @@ class ConversationView extends Component {
      * @private
      */
     formatMessageTime(timestamp) {
-        return new Date(timestamp).toLocaleTimeString('en-US', {
+        const parsed = toPhoneDate(timestamp);
+        if (!parsed) return '';
+        return parsed.toLocaleTimeString('en-US', {
             hour: '2-digit',
             minute: '2-digit',
         });
@@ -2763,6 +2779,8 @@ function initializeMessagesApp(container) {
             },
             showMessageContactPicker: false
         });
+
+        markConversationRead(selectedRawMessages, currentUid);
     };
 
     const deleteConversationMessages = (conversation) => {
@@ -2868,8 +2886,8 @@ class MailList extends Component {
     }
 
     formatEmailTime(timestamp) {
-        const parsed = new Date(timestamp);
-        if (Number.isNaN(parsed.getTime())) return '';
+        const parsed = toPhoneDate(timestamp);
+        if (!parsed) return 'Earlier';
 
         return parsed.toLocaleString('en-US', {
             month: 'short',
@@ -2962,8 +2980,8 @@ class MailDetail extends Component {
     }
 
     formatEmailTime(timestamp) {
-        const parsed = new Date(timestamp);
-        if (Number.isNaN(parsed.getTime())) return '';
+        const parsed = toPhoneDate(timestamp);
+        if (!parsed) return 'Earlier';
 
         return parsed.toLocaleString('en-US', {
             month: 'short',
@@ -7221,6 +7239,8 @@ class App extends Component {
                     messages: selectedRawMessages
                 }
             });
+
+            markConversationRead(selectedRawMessages, currentUid);
         };
 
         return this.createElement(
@@ -7716,6 +7736,27 @@ function updateMessageReceived(messageObj) {
 }
 
 /**
+ * Opening a conversation reads it: tells the server about each unread text
+ * sent to the player, and clears the unread count now rather than on the next
+ * sync.
+ * @param {Array<Object>} threadMessages - Raw messages of the conversation
+ * @param {string} currentUid - The player's uid
+ */
+function markConversationRead(threadMessages, currentUid) {
+    (threadMessages || [])
+        .filter((message) => message && message.id && message.read === false && message.to === currentUid)
+        .forEach((message) => {
+            if (typeof A3API !== 'undefined' && A3API.SendAlert) {
+                A3API.SendAlert(JSON.stringify({
+                    event: 'phone::mark::message::read',
+                    data: { messageId: message.id }
+                }));
+            }
+            updateMessageRead(message.id);
+        });
+}
+
+/**
  * Mark message read in raw store by id
  * @param {string} messageId
  */
@@ -7780,16 +7821,7 @@ function rebuildMessageSummariesFromRaw() {
         }
 
         // Helper to convert timestamp to Date
-        const toJsDate = (t) => {
-            if (t instanceof Date) return t;
-            if (typeof t === 'number') {
-                // serverTime is seconds; convert
-                return new Date(t * 1000);
-            }
-            // Fallback parse
-            const parsed = Date.parse(t);
-            return isNaN(parsed) ? new Date() : new Date(parsed);
-        };
+        const toJsDate = (t) => toPhoneDate(t);
 
         // Build UI message summaries
         const uiMessages = [];
@@ -7825,7 +7857,8 @@ function rebuildMessageSummariesFromRaw() {
 
         // If we have a selected raw thread, map it to selectedConversation too
         if (selectedConversationRaw && selectedConversationRaw.otherUid) {
-            const thread = threadsMap.get(selectedConversationRaw.otherUid) || selectedConversationRaw.messages || [];
+            const thread = [...(threadsMap.get(selectedConversationRaw.otherUid) || selectedConversationRaw.messages || [])]
+                .sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0));
             const contact = contactByUid.get(selectedConversationRaw.otherUid) || { name: selectedConversationRaw.otherUid };
             nextState.selectedConversation = {
                 id: selectedConversationRaw.otherUid,
@@ -8365,6 +8398,7 @@ window.updateMessageThread = updateMessageThread;
 window.updateMessageSent = updateMessageSent;
 window.updateMessageReceived = updateMessageReceived;
 window.updateMessageRead = updateMessageRead;
+window.markConversationRead = markConversationRead;
 window.updateMessageDeleted = updateMessageDeleted;
 // Emails
 window.requestEmails = requestEmails;

@@ -1,5 +1,6 @@
 use forge_models::{PhoneEmail, PhoneMessage, PhonePayload};
 use forge_repositories::PhoneRepository;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const FIELD_COMMANDER_UID: &str = "field_commander";
 const SYSTEM_UID_PREFIX: &str = "system:";
@@ -226,10 +227,27 @@ impl<R: PhoneRepository> PhoneStateService<R> {
         uid.starts_with(SYSTEM_UID_PREFIX)
     }
 
+    /// Milliseconds since the Unix epoch. SQF can't send this itself (its
+    /// numbers are 32-bit floats), so anything that isn't already an epoch time
+    /// in milliseconds, such as an empty string or serverTime, gets the current
+    /// time.
     fn parse_timestamp(timestamp: String) -> f64 {
-        timestamp.trim().parse::<f64>().unwrap_or_default()
+        match timestamp.trim().parse::<f64>() {
+            Ok(value) if value >= MIN_EPOCH_MS => value,
+            _ => Self::now_ms(),
+        }
+    }
+
+    fn now_ms() -> f64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_millis() as f64)
+            .unwrap_or_default()
     }
 }
+
+/// 2001-09-09 in epoch milliseconds: smaller values are not epoch times.
+const MIN_EPOCH_MS: f64 = 1_000_000_000_000.0;
 
 #[cfg(test)]
 mod tests {
@@ -476,4 +494,22 @@ mod tests {
             1
         );
     }
+
+    #[test]
+    fn timestamps_are_epoch_milliseconds() {
+        assert!(
+            PhoneStateService::<InMemoryPhoneRepository>::parse_timestamp("30.5".into())
+                > MIN_EPOCH
+        );
+        assert!(
+            PhoneStateService::<InMemoryPhoneRepository>::parse_timestamp(String::new())
+                > MIN_EPOCH
+        );
+        assert_eq!(
+            PhoneStateService::<InMemoryPhoneRepository>::parse_timestamp("1797138868795".into()),
+            1_797_138_868_795.0
+        );
+    }
+
+    const MIN_EPOCH: f64 = 1_700_000_000_000.0;
 }

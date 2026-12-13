@@ -9,8 +9,8 @@ class MailDetail extends Component {
     }
 
     formatEmailTime(timestamp) {
-        const parsed = new Date(timestamp);
-        if (Number.isNaN(parsed.getTime())) return '';
+        const parsed = toPhoneDate(timestamp);
+        if (!parsed) return 'Earlier';
 
         return parsed.toLocaleString('en-US', {
             month: 'short',

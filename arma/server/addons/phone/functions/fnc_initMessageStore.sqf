@@ -71,7 +71,7 @@ GVAR(MessageStore) = createHashMapObject [[
             false
         };
 
-        _self call ["callPhoneObject", ["phone:messages:send", [_fromUid, _toUid, _message, str serverTime]]]
+        _self call ["callPhoneObject", ["phone:messages:send", [_fromUid, _toUid, _message, ""]]]
     }],
     ["getMessageThread", {
         params [["_uid", "", [""]], ["_otherUid", "", [""]]];

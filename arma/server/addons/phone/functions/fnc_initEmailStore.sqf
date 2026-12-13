@@ -72,7 +72,7 @@ GVAR(EmailStore) = createHashMapObject [[
             false
         };
 
-        _self call ["callPhoneObject", ["phone:emails:send", [_fromUid, _toUid, _subject, _body, str serverTime]]]
+        _self call ["callPhoneObject", ["phone:emails:send", [_fromUid, _toUid, _subject, _body, ""]]]
     }],
     ["getEmails", {
         params [["_uid", "", [""]]];

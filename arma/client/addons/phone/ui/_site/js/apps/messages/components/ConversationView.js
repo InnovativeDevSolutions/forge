@@ -194,7 +194,9 @@ class ConversationView extends Component {
      * @private
      */
     formatMessageTime(timestamp) {
-        return new Date(timestamp).toLocaleTimeString('en-US', {
+        const parsed = toPhoneDate(timestamp);
+        if (!parsed) return '';
+        return parsed.toLocaleTimeString('en-US', {
             hour: '2-digit',
             minute: '2-digit',
         });

@@ -188,6 +188,8 @@ class App extends Component {
                     messages: selectedRawMessages
                 }
             });
+
+            markConversationRead(selectedRawMessages, currentUid);
         };
 
         return this.createElement(
