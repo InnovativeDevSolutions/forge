@@ -16,7 +16,7 @@ GVAR(EmailStore) = createHashMapObject [[
     ["callPhoneArray", {
         params [["_function", "", [""]], ["_arguments", [], [[]]]];
 
-        [_function, _arguments] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
+        [_function, _arguments, true] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
         if (!_isSuccess || { !(_result isEqualType "") }) exitWith { [] };
         if ((_result find "Error:") == 0) exitWith {
             diag_log format ["[FORGE:Server:Phone:Email] Extension call %1 failed: %2", _function, _result];
@@ -30,7 +30,7 @@ GVAR(EmailStore) = createHashMapObject [[
     ["callPhoneObject", {
         params [["_function", "", [""]], ["_arguments", [], [[]]]];
 
-        [_function, _arguments] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
+        [_function, _arguments, true] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
         if (!_isSuccess || { !(_result isEqualType "") }) exitWith { createHashMap };
         if ((_result find "Error:") == 0) exitWith {
             diag_log format ["[FORGE:Server:Phone:Email] Extension call %1 failed: %2", _function, _result];
@@ -44,7 +44,7 @@ GVAR(EmailStore) = createHashMapObject [[
     ["callPhoneBool", {
         params [["_function", "", [""]], ["_arguments", [], [[]]]];
 
-        [_function, _arguments] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
+        [_function, _arguments, true] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
         if (!_isSuccess || { !(_result isEqualType "") }) exitWith { false };
         if ((_result find "Error:") == 0) exitWith {
             diag_log format ["[FORGE:Server:Phone:Email] Extension call %1 failed: %2", _function, _result];
@@ -93,7 +93,7 @@ GVAR(EmailStore) = createHashMapObject [[
         params [["_uid", "", [""]]];
         if (_uid isEqualTo "") exitWith { false };
 
-        ["phone:remove", [_uid]] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
+        ["phone:remove", [_uid], true] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
         _isSuccess && { _result isEqualTo "OK" }
     }]
 ]];

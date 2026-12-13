@@ -32,6 +32,12 @@ persistence-backed commands still answer from hot state, but nothing is saved.
   in the working directory, or `config.toml` beside the extension DLL.
 - Save hot state to forge-webapi in background persistence tasks
   (`storage/*.rs`, `api.rs`).
+- Run commands that read from forge-webapi off the game thread when SQF asks
+  for it: `preload` warms a player's hot state on join, and
+  `transport:invoke_async` / `transport:invoke_stored_async` run any routed
+  command in the background and call back `forge_server_extension_fnc_onAsync`
+  with `[ticket, result]`. A plain `callExtension` waits for the HTTP request,
+  which holds the whole server.
 - Keep SQF-facing command handlers thin while service crates own domain rules.
 
 Task, CAD and dispatch state is in memory only and resets each mission (see

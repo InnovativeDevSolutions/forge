@@ -1,5 +1,6 @@
-// The tablet device. The screen is the centred 80% box; the frame extends
-// 50px past it on every side (10px outside room for the side buttons + 40px
+// The tablet device. The screen is the TABLET_SCREEN_* box (a centred
+// 1280x800 px screen that scales down to fit small windows, see
+// main/script_macros.hpp); the frame extends 50px past it on every side (10px outside room for the side buttons + 40px
 // bezel, see --outer/--bezel in frame.css).
 //
 // Apps add their own controls to this class from their addon config, inside
@@ -18,19 +19,19 @@ class RscTablet {
         class FrameBrowser: RscText {
             type = 106;
             idc = IDC_TABLET_FRAME;
-            x = "safeZoneX + (safeZoneW * 0.1) - (50 * pixelW)";
-            y = "safeZoneY + (safeZoneH * 0.1) - (50 * pixelH)";
-            w = "(safeZoneW * 0.8) + (100 * pixelW)";
-            h = "(safeZoneH * 0.8) + (100 * pixelH)";
+            x = QUOTE(TABLET_SCREEN_X - (50 * pixelW));
+            y = QUOTE(TABLET_SCREEN_Y - (50 * pixelH));
+            w = QUOTE(TABLET_SCREEN_W + (100 * pixelW));
+            h = QUOTE(TABLET_SCREEN_H + (100 * pixelH));
             colorBackground[] = {0, 0, 0, 0};
         };
 
         class SurfaceBackground: RscText {
             idc = -1;
-            x = "safeZoneX + (safeZoneW * 0.1)";
-            y = "safeZoneY + (safeZoneH * 0.1)";
-            w = "safeZoneW * 0.8";
-            h = "safeZoneH * 0.8";
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y);
+            w = QUOTE(TABLET_SCREEN_W);
+            h = QUOTE(TABLET_SCREEN_H);
             colorBackground[] = {0.04, 0.06, 0.09, 0.96};
         };
     };
@@ -40,10 +41,10 @@ class RscTablet {
         class HomeBrowser: RscText {
             type = 106;
             idc = IDC_TABLET_HOME;
-            x = "safeZoneX + (safeZoneW * 0.1)";
-            y = "safeZoneY + (safeZoneH * 0.1)";
-            w = "safeZoneW * 0.8";
-            h = "safeZoneH * 0.8";
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y);
+            w = QUOTE(TABLET_SCREEN_W);
+            h = QUOTE(TABLET_SCREEN_H);
             colorBackground[] = {0, 0, 0, 0};
         };
 
@@ -52,8 +53,8 @@ class RscTablet {
         class NavBrowser: RscText {
             type = 106;
             idc = IDC_TABLET_NAV;
-            x = "safeZoneX + (safeZoneW * 0.5) - (170 * pixelW)";
-            y = "safeZoneY + (safeZoneH * 0.9)";
+            x = QUOTE(TABLET_SCREEN_X + (TABLET_SCREEN_W / 2) - (170 * pixelW));
+            y = QUOTE(TABLET_SCREEN_Y + TABLET_SCREEN_H);
             w = "340 * pixelW";
             h = "40 * pixelH";
             colorBackground[] = {0, 0, 0, 0};

@@ -32,3 +32,8 @@ event-facing API and synchronize client UI state.
 The addon handles client requests to initialize phone state, add/remove/refresh
 contacts, send/read/delete messages, send/read/delete emails, and remove phone
 state.
+
+Every phone command reads or writes forge-webapi. The request handlers run
+spawned and the stores call the extension in async mode, so the API wait does
+not freeze the server. `sendSystemEmail` called from unscheduled code queues
+itself the same way and returns `true`.

@@ -8,16 +8,20 @@ PREP_RECOMPILE_END;
 
 if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
 
+// Every phone request reads or writes forge-webapi. The handlers run spawned so
+// the store's extension calls (async mode in extCall) wait for the API off the
+// game thread instead of freezing the server for the length of the request.
+
 // Contact Management Events
-[QGVAR(requestInitPhone), {
+[QGVAR(requestInitPhone), { _this spawn {
     params [["_uid", "", [""]], ["_data", createHashMap, [createHashMap]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Empty UID provided to requestInitPhone"; };
 
     GVAR(PhoneStore) call ["init", [_uid]];
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestAddContact), {
+[QGVAR(requestAddContact), { _this spawn {
     params [["_uid", "", [""]], ["_contactUid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _contactUid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Invalid parameters for requestAddContact"; };
@@ -25,9 +29,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["addContact", [_uid, _contactUid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseAddContact", [_result], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestAddContactByPhone), {
+[QGVAR(requestAddContactByPhone), { _this spawn {
     params [["_uid", "", [""]], ["_phoneNumber", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _phoneNumber isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Invalid parameters for requestAddContactByPhone"; };
@@ -35,9 +39,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["addContactByPhone", [_uid, _phoneNumber]];
 
     if (!isNull _player) then { ["forge_client_phone_responseAddContactByPhone", [_result, _phoneNumber], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestAddContactByEmail), {
+[QGVAR(requestAddContactByEmail), { _this spawn {
     params [["_uid", "", [""]], ["_email", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _email isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Invalid parameters for requestAddContactByEmail"; };
@@ -45,9 +49,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["addContactByEmail", [_uid, _email]];
 
     if (!isNull _player) then { ["forge_client_phone_responseAddContactByEmail", [_result, _email], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestRemoveContact), {
+[QGVAR(requestRemoveContact), { _this spawn {
     params [["_uid", "", [""]], ["_contactUid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _contactUid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Invalid parameters for requestRemoveContact"; };
@@ -55,9 +59,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["removeContact", [_uid, _contactUid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseRemoveContact", [_result, _contactUid], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestRefreshContacts), {
+[QGVAR(requestRefreshContacts), { _this spawn {
     params [["_uid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Empty UID provided to requestRefreshContacts"; };
@@ -65,9 +69,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _contacts = GVAR(PhoneStore) call ["refreshContacts", [_uid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseRefreshContacts", [_contacts], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestGetContacts), {
+[QGVAR(requestGetContacts), { _this spawn {
     params [["_uid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Empty UID provided to requestGetContacts"; };
@@ -75,10 +79,10 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _contactUids = GVAR(PhoneStore) call ["getContacts", [_uid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseGetContacts", [_contactUids], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
 // Messaging Events
-[QGVAR(requestSendMessage), {
+[QGVAR(requestSendMessage), { _this spawn {
     params [["_fromUid", "", [""]], ["_toUid", "", [""]], ["_message", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_fromUid isEqualTo "" || _toUid isEqualTo "" || _message isEqualTo "") exitWith {
@@ -99,9 +103,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     if (_success && { _toUid isNotEqualTo _fromUid } && { !isNull _recipient }) then {
         ["forge_client_phone_responseMessageReceived", [_messageObj], _recipient] call CFUNC(targetEvent);
     };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestGetMessages), {
+[QGVAR(requestGetMessages), { _this spawn {
     params [["_uid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Empty UID provided to requestGetMessages"; };
@@ -109,9 +113,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _messages = GVAR(PhoneStore) call ["getMessages", [_uid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseGetMessages", [_messages], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestGetMessageThread), {
+[QGVAR(requestGetMessageThread), { _this spawn {
     params [["_uid", "", [""]], ["_otherUid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _otherUid isEqualTo "") exitWith {
@@ -121,9 +125,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _messages = GVAR(PhoneStore) call ["getMessageThread", [_uid, _otherUid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseGetMessageThread", [_messages, _otherUid], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestMarkMessageRead), {
+[QGVAR(requestMarkMessageRead), { _this spawn {
     params [["_uid", "", [""]], ["_messageId", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _messageId isEqualTo "") exitWith {
@@ -133,9 +137,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["markMessageRead", [_uid, _messageId]];
 
     if (!isNull _player) then { ["forge_client_phone_responseMarkMessageRead", [_result, _messageId], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestDeleteMessage), {
+[QGVAR(requestDeleteMessage), { _this spawn {
     params [["_uid", "", [""]], ["_messageId", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _messageId isEqualTo "") exitWith {
@@ -145,10 +149,10 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["deleteMessage", [_uid, _messageId]];
 
     if (!isNull _player) then { ["forge_client_phone_responseDeleteMessage", [_result, _messageId], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
 // Email Events
-[QGVAR(requestSendEmail), {
+[QGVAR(requestSendEmail), { _this spawn {
     params [["_fromUid", "", [""]], ["_toUid", "", [""]], ["_subject", "", [""]], ["_body", "", [""]], ["_player", objNull, [objNull]]];
     if (_subject isEqualTo "") then { _subject = "No subject"; };
 
@@ -177,9 +181,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     if (_success && { _toUid isNotEqualTo _fromUid } && { !isNull _recipient }) then {
         ["forge_client_phone_responseEmailReceived", [_emailObj], _recipient] call CFUNC(targetEvent);
     };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestGetEmails), {
+[QGVAR(requestGetEmails), { _this spawn {
     params [["_uid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Empty UID provided to requestGetEmails"; };
@@ -187,11 +191,11 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _emails = GVAR(PhoneStore) call ["getEmails", [_uid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseGetEmails", [_emails], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
 // Names for senders and recipients the client does not know: not a contact and
 // not online.
-[QGVAR(requestPlayerNames), {
+[QGVAR(requestPlayerNames), { _this spawn {
     params [["_uids", [], [[]]], ["_player", objNull, [objNull]]];
 
     if (isNull _player) exitWith {};
@@ -204,9 +208,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     } forEach (_uids select [0, 25]);
 
     ["forge_client_phone_responsePlayerNames", [_names], _player] call CFUNC(targetEvent);
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestMarkEmailRead), {
+[QGVAR(requestMarkEmailRead), { _this spawn {
     params [["_uid", "", [""]], ["_emailId", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _emailId isEqualTo "") exitWith {
@@ -216,9 +220,9 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["markEmailRead", [_uid, _emailId]];
 
     if (!isNull _player) then { ["forge_client_phone_responseMarkEmailRead", [_result, _emailId], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
-[QGVAR(requestDeleteEmail), {
+[QGVAR(requestDeleteEmail), { _this spawn {
     params [["_uid", "", [""]], ["_emailId", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "" || _emailId isEqualTo "") exitWith {
@@ -228,10 +232,10 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["deleteEmail", [_uid, _emailId]];
 
     if (!isNull _player) then { ["forge_client_phone_responseDeleteEmail", [_result, _emailId], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);
 
 // Cleanup Event
-[QGVAR(requestRemovePhone), {
+[QGVAR(requestRemovePhone), { _this spawn {
     params [["_uid", "", [""]], ["_player", objNull, [objNull]]];
 
     if (_uid isEqualTo "") exitWith { diag_log "[FORGE:Server:Phone] Empty UID provided to requestRemovePhone"; };
@@ -239,4 +243,4 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
     private _result = GVAR(PhoneStore) call ["remove", [_uid]];
 
     if (!isNull _player) then { ["forge_client_phone_responseRemovePhone", [_result], _player] call CFUNC(targetEvent); };
-}] call CFUNC(addEventHandler);
+}; }] call CFUNC(addEventHandler);

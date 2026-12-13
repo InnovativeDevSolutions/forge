@@ -18,10 +18,10 @@ class RscTablet {
         class OrgBrowser: RscText {
             type = 106;
             idc = 1201;
-            x = "safeZoneX + (safeZoneW * 0.1)";
-            y = "safeZoneY + (safeZoneH * 0.1)";
-            w = "safeZoneW * 0.8";
-            h = "safeZoneH * 0.8";
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y);
+            w = QUOTE(TABLET_SCREEN_W);
+            h = QUOTE(TABLET_SCREEN_H);
             colorBackground[] = {0, 0, 0, 0};
         };
     };

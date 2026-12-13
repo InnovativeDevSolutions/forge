@@ -40,7 +40,7 @@ GVAR(PhoneStore) = createHashMapObject [[
     ["callPhonePayload", {
         params [["_function", "", [""]], ["_arguments", [], [[]]]];
 
-        [_function, _arguments] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
+        [_function, _arguments, true] call EFUNC(extension,extCall) params ["_result", "_isSuccess"];
         if (!_isSuccess || { !(_result isEqualType "") }) exitWith { createHashMap };
         if ((_result find "Error:") == 0) exitWith {
             diag_log format ["[FORGE:Server:Phone] Extension call %1 failed: %2", _function, _result];
@@ -130,6 +130,8 @@ GVAR(PhoneStore) = createHashMapObject [[
     // sender uid is "system:<name>"; players cannot use or reply to it.
     // _silent skips the "New Email" notification, for senders that already
     // show their own.
+    // Called from an event handler it sends in the background (forge-webapi
+    // would otherwise hold the server) and returns true once queued.
     ["sendSystemEmail", {
         params [
             ["_sender", "", [""]],
@@ -140,6 +142,10 @@ GVAR(PhoneStore) = createHashMapObject [[
         ];
 
         if (_sender isEqualTo "" || { _toUid isEqualTo "" }) exitWith { false };
+        if (!canSuspend) exitWith {
+            _this spawn { GVAR(PhoneStore) call ["sendSystemEmail", _this]; };
+            true
+        };
 
         private _emailObj = _self call ["sendEmail", ["system:" + _sender, _toUid, _subject, _body]];
         if (!(_emailObj isEqualType createHashMap) || { _emailObj isEqualTo createHashMap }) exitWith { false };
