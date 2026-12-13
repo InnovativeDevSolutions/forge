@@ -22,7 +22,11 @@ call forge_client_mail_fnc_openUI;
 - `fnc_tabletApp.sqf`: the tablet app handler.
 - `fnc_handleUIEvents.sqf`: events from the page.
 - `XEH_postInitClient.sqf`: listens to the phone's email events.
-- `ui/src`: the page. Run `npm run build:webui` after changing it.
+- `ui/src`: the page, on the shared web UI runtime like the other apps:
+  `registry/store.js` holds the mailbox, `bridge.js` the events,
+  `registry/events.js` the actions, `views/` draws the list, the open mail
+  and the form, and `bootstrap.js` mounts them. Run `npm run build:webui`
+  after changing it.
 
 A mail's time is read from the end of its id, which the server makes from the
 clock. The `timestamp` field counts from the mission start, so it is not a

@@ -222,11 +222,14 @@
     }
 
     function applyProp(node, key, value, isSvg) {
+        // key and ref are kept for morph.js, which reuses nodes on update.
         if (key === "key") {
+            node.__forgeKey = value;
             return;
         }
 
         if (key === "ref" && typeof value === "function") {
+            node.__forgeRef = value;
             value(node);
             return;
         }
@@ -253,21 +256,28 @@
         }
 
         if (key.startsWith("on") && typeof value === "function") {
-            node.addEventListener(key.slice(2).toLowerCase(), value);
+            ForgeWebUI.morph.setHandler(
+                node,
+                key.slice(2).toLowerCase(),
+                value,
+            );
             return;
         }
 
         if (key === "value" && "value" in node) {
+            (node.__forgeSet = node.__forgeSet || {}).value = true;
             node.value = value ?? "";
             return;
         }
 
         if (key === "checked" && "checked" in node) {
+            (node.__forgeSet = node.__forgeSet || {}).checked = true;
             node.checked = Boolean(value);
             return;
         }
 
         if (key === "selected" && "selected" in node) {
+            (node.__forgeSet = node.__forgeSet || {}).selected = true;
             node.selected = Boolean(value);
             return;
         }
@@ -345,6 +355,7 @@
         return Array.from(
             container.querySelectorAll("[data-preserve-scroll-id]"),
         ).map((node) => ({
+            node,
             id: node.getAttribute("data-preserve-scroll-id"),
             scrollLeft: node.scrollLeft,
             scrollTop: node.scrollTop,
@@ -374,31 +385,76 @@
         });
     }
 
+    // Show render() in container and keep it current: when a signal that
+    // render() read changes, render() runs again and the page is updated in
+    // place (see morph.js), so unchanged nodes keep focus and scroll.
     function mount(container, render, options = {}) {
         const preserveScroll = options.preserveScroll !== false;
+        const perf = ForgeWebUI.perf;
+        const label = perf ? perf.labelFor(container, options) : "";
 
-        const dispose = effect(() => {
+        function update() {
             const scrollState = preserveScroll
                 ? captureScrollState(container)
                 : [];
+            const started = perf ? perf.now() : 0;
             const nextNode = normalizeNode(render());
+            const built = perf ? perf.now() : 0;
 
-            container.replaceChildren(nextNode);
+            ForgeWebUI.morph.patch(container, nextNode);
 
-            if (preserveScroll && scrollState.length > 0) {
+            if (perf) {
+                perf.record(label, built - started, perf.now() - built);
+            }
+
+            // Kept nodes hold their scroll; only replaced ones need it back.
+            const replaced = scrollState.filter(
+                (entry) => !entry.node.isConnected,
+            );
+            if (replaced.length > 0) {
                 requestAnimationFrame(() => {
-                    restoreScrollState(container, scrollState);
+                    restoreScrollState(container, replaced);
                 });
             }
-        });
+        }
+
+        const dispose = effect(update);
 
         return {
             container,
             dispose,
-            rerender() {
-                container.replaceChildren(normalizeNode(render()));
-            },
+            rerender: update,
         };
+    }
+
+    const islands = new Map();
+
+    // A section with its own mount: returns the same node on every call, so
+    // the parent's render can include it without rebuilding it, and it only
+    // re-renders when the signals its own render read change. Name it
+    // uniquely per page. Options: tag (default "div"), className (without
+    // one the node uses display: contents so it doesn't affect layout).
+    function island(name, renderIsland, options = {}) {
+        const existing = islands.get(name);
+        if (existing) {
+            return existing.node;
+        }
+
+        const node = document.createElement(options.tag || "div");
+        if (options.className) {
+            node.className = options.className;
+        } else {
+            node.style.display = "contents";
+        }
+        node.setAttribute("data-forge-island", name);
+        node.__forgeIsland = true;
+        const entry = { node, handle: null };
+        islands.set(name, entry);
+        entry.handle = mount(node, renderIsland, {
+            preserveScroll: options.preserveScroll,
+            name: options.label || "island:" + name,
+        });
+        return node;
     }
 
     function render(component, container, options = {}) {
@@ -432,6 +488,7 @@
     ForgeWebUI.ensureScopedStyle = ensureScopedStyle;
     ForgeWebUI.fragment = fragment;
     ForgeWebUI.h = h;
+    ForgeWebUI.island = island;
     ForgeWebUI.mount = mount;
     ForgeWebUI.render = render;
     ForgeWebUI.signal = createSignalValue;

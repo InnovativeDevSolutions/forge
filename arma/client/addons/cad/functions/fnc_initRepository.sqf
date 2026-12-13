@@ -64,7 +64,11 @@ GVAR(CADRepository) = createHashMapObject [[
 
         if (_bridge isEqualTo createHashMap) exitWith { false };
 
-        _bridge call ["sendEvent", ["cad::hydrate", _self call ["getHydratePayload", []]]]
+        // Only what changed since the side panel's last update.
+        private _changes = _bridge call ["takePayloadChanges", ["sidepanel", _self call ["getHydratePayload", []]]];
+        if (count _changes == 0) exitWith { true };
+
+        _bridge call ["sendEvent", ["cad::hydrate", _changes]]
     }],
     ["setHydratePayload", compileFinal {
         params [["_payload", createHashMap, [createHashMap]]];

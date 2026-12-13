@@ -129,13 +129,27 @@ window.cadDispatcher = {
         window.mapUI.sendEvent("cad::dispatcher::ready", {});
     },
     receiveHydrate(payload) {
-        this.contracts = Array.isArray(payload.contracts)
-            ? payload.contracts
-            : [];
-        this.requests = Array.isArray(payload.requests) ? payload.requests : [];
-        this.groups = Array.isArray(payload.groups) ? payload.groups : [];
-        this.activity = Array.isArray(payload.activity) ? payload.activity : [];
-        this.dispatchEnabled = !!payload.dispatchEnabled;
+        if ("contracts" in payload) {
+            this.contracts = Array.isArray(payload.contracts)
+                ? payload.contracts
+                : [];
+        }
+        if ("requests" in payload) {
+            this.requests = Array.isArray(payload.requests)
+                ? payload.requests
+                : [];
+        }
+        if ("groups" in payload) {
+            this.groups = Array.isArray(payload.groups) ? payload.groups : [];
+        }
+        if ("activity" in payload) {
+            this.activity = Array.isArray(payload.activity)
+                ? payload.activity
+                : [];
+        }
+        if ("dispatchEnabled" in payload) {
+            this.dispatchEnabled = !!payload.dispatchEnabled;
+        }
         if (Array.isArray(payload.generatedTaskTypes)) {
             this.taskTypes = payload.generatedTaskTypes
                 .map((entry) => ({
@@ -144,10 +158,12 @@ window.cadDispatcher = {
                 }))
                 .filter((entry) => entry.value);
         }
-        this.session =
-            payload.session && typeof payload.session === "object"
-                ? payload.session
-                : {};
+        if ("session" in payload) {
+            this.session =
+                payload.session && typeof payload.session === "object"
+                    ? payload.session
+                    : {};
+        }
 
         const statusEl = document.getElementById("dispatcherStatusMessage");
         if (

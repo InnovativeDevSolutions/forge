@@ -18,7 +18,16 @@ export default {
         {
             name: "CAD sidepanel app",
             output: "cad-sidepanel.js",
-            sources: ["src/sidepanel.js"],
+            sources: [
+                "src/sidepanel/requestTypes.js",
+                "src/sidepanel/selectors.js",
+                "src/sidepanel/layout.js",
+                "src/sidepanel/actions.js",
+                "src/sidepanel/requests.js",
+                "src/sidepanel/contracts.js",
+                "src/sidepanel/roster.js",
+                "src/sidepanel/index.js",
+            ],
         },
         {
             name: "CAD dispatcher app",

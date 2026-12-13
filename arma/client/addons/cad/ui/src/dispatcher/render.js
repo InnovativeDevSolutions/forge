@@ -131,24 +131,28 @@ window.cadDispatcherRender = {
         );
 
         if (!openContracts.length) {
-            container.innerHTML =
-                '<div class="placeholder-message"><p>No open contracts.</p></div>';
+            window.mapUI.setHTML(
+                container,
+                '<div class="placeholder-message"><p>No open contracts.</p></div>',
+            );
             return;
         }
 
         const groupOptions = this.buildGroupOptions("");
 
-        container.innerHTML = openContracts
-            .map((task) => {
-                const taskId = task.taskId || task.taskID || "";
-                const position = Array.isArray(task.position)
-                    ? task.position
-                    : [0, 0, 0];
-                const targetGroup = this.groups.find(
-                    (group) => group.groupId === (task.targetGroupId || ""),
-                );
+        window.mapUI.setHTML(
+            container,
+            openContracts
+                .map((task) => {
+                    const taskId = task.taskId || task.taskID || "";
+                    const position = Array.isArray(task.position)
+                        ? task.position
+                        : [0, 0, 0];
+                    const targetGroup = this.groups.find(
+                        (group) => group.groupId === (task.targetGroupId || ""),
+                    );
 
-                return `
+                    return `
                     <article class="dispatch-card">
                         <header class="dispatch-card-header">
                             <strong>${task.title || taskId}</strong>
@@ -172,8 +176,9 @@ window.cadDispatcherRender = {
                         </div>
                     </article>
                 `;
-            })
-            .join("");
+                })
+                .join(""),
+        );
     },
     renderAssignedContracts() {
         const container = document.getElementById(
@@ -184,23 +189,28 @@ window.cadDispatcherRender = {
         );
 
         if (!assignedContracts.length) {
-            container.innerHTML =
-                '<div class="placeholder-message"><p>No assigned contracts.</p></div>';
+            window.mapUI.setHTML(
+                container,
+                '<div class="placeholder-message"><p>No assigned contracts.</p></div>',
+            );
             return;
         }
 
-        container.innerHTML = assignedContracts
-            .map((task) => {
-                const taskId = task.taskId || task.taskID || "";
-                const assignedGroup = this.groups.find(
-                    (group) => group.groupId === (task.assignedGroupId || ""),
-                );
-                const targetGroup = this.groups.find(
-                    (group) => group.groupId === (task.targetGroupId || ""),
-                );
-                const isDispatchOrder = this.isDispatchOrder(task);
+        window.mapUI.setHTML(
+            container,
+            assignedContracts
+                .map((task) => {
+                    const taskId = task.taskId || task.taskID || "";
+                    const assignedGroup = this.groups.find(
+                        (group) =>
+                            group.groupId === (task.assignedGroupId || ""),
+                    );
+                    const targetGroup = this.groups.find(
+                        (group) => group.groupId === (task.targetGroupId || ""),
+                    );
+                    const isDispatchOrder = this.isDispatchOrder(task);
 
-                return `
+                    return `
                     <article class="dispatch-card">
                         <header class="dispatch-card-header">
                             <strong>${task.title || taskId}</strong>
@@ -218,21 +228,26 @@ window.cadDispatcherRender = {
                         ${isDispatchOrder ? `<div class="dispatch-actions dispatch-actions-split">${this.buildCloseOrderButton(taskId)}</div>` : ""}
                     </article>
                 `;
-            })
-            .join("");
+                })
+                .join(""),
+        );
     },
     renderGroups() {
         const container = document.getElementById("dispatcherGroups");
         if (!this.groups.length) {
-            container.innerHTML =
-                '<div class="placeholder-message"><p>No active groups available.</p></div>';
+            window.mapUI.setHTML(
+                container,
+                '<div class="placeholder-message"><p>No active groups available.</p></div>',
+            );
             return;
         }
 
-        container.innerHTML = this.getSortedGroups()
-            .map((group) => {
-                const isDanger = (group.status || "") === "danger";
-                return `
+        window.mapUI.setHTML(
+            container,
+            this.getSortedGroups()
+                .map((group) => {
+                    const isDanger = (group.status || "") === "danger";
+                    return `
                     <article class="dispatch-card dispatch-card-group ${isDanger ? "is-danger" : ""}">
                         <header class="dispatch-card-header">
                             <div class="dispatch-card-header-main">
@@ -254,8 +269,9 @@ window.cadDispatcherRender = {
                         </div>
                     </article>
                 `;
-            })
-            .join("");
+                })
+                .join(""),
+        );
     },
     renderActivity() {
         const container = document.getElementById("dispatcherActivity");
@@ -302,7 +318,9 @@ window.cadDispatcherRender = {
                   .join("")
             : '<div class="placeholder-message"><p>No recent activity.</p></div>';
 
-        container.innerHTML = `
+        window.mapUI.setHTML(
+            container,
+            `
             <div class="dispatch-inline-section">
                 <div class="dispatch-inline-header">Support Requests</div>
                 ${requestsHTML}
@@ -311,7 +329,8 @@ window.cadDispatcherRender = {
                 <div class="dispatch-inline-header">Recent Activity</div>
                 ${activityHTML}
             </div>
-        `;
+        `,
+        );
     },
     // Orders, generated tasks, requests and activity come from the optional
     // dispatch addon; hide their controls when the server does not run it.
@@ -329,13 +348,16 @@ window.cadDispatcherRender = {
             });
     },
     render() {
-        this.applyDispatchGating();
-        this.updateDangerAlert();
-        this.updateRequestAlert();
-        this.renderMetrics();
-        this.renderOpenContracts();
-        this.renderAssignedContracts();
-        this.renderGroups();
-        this.renderActivity();
+        // TEMPORARY timing; see window.mapUI.perf in shared.js.
+        window.mapUI.perf.time("dispatcher", () => {
+            this.applyDispatchGating();
+            this.updateDangerAlert();
+            this.updateRequestAlert();
+            this.renderMetrics();
+            this.renderOpenContracts();
+            this.renderAssignedContracts();
+            this.renderGroups();
+            this.renderActivity();
+        });
     },
 };

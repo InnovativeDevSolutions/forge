@@ -1,31 +1,18 @@
 (function () {
-    function send(event, data) {
-        if (typeof A3API === "undefined") {
-            return false;
-        }
+    const ForgeWebUI = window.ForgeWebUI;
+    const TabletApp = window.TabletApp;
 
-        A3API.SendAlert(JSON.stringify({ event: event, data: data || {} }));
-        return true;
-    }
+    const app = ForgeWebUI.createApp({
+        name: "tablet-nav",
+        root: "#app",
+        setup({ root }) {
+            ForgeWebUI.mount(root, TabletApp.componentFns.Keys, {
+                preserveScroll: false,
+            });
 
-    const homeKey = document.getElementById("keyF1");
-
-    // F1 is lit while the home screen is showing.
-    function render(state) {
-        homeKey.classList.toggle("is-active", !state.activeApp);
-    }
-
-    homeKey.addEventListener("click", () => send("tablet::home"));
-    document
-        .getElementById("keyPower")
-        .addEventListener("click", () => send("tablet::close"));
-
-    window.ForgeTablet = {
-        receive(state) {
-            render(state || {});
+            TabletApp.bridge.notifyReady();
         },
-    };
+    });
 
-    render({});
-    send("tablet::ready");
+    app.start();
 })();

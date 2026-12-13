@@ -25,6 +25,10 @@ body {
     font-family: "Segoe UI", "Trebuchet MS", sans-serif;
 }
 
+#app {
+    height: 100%;
+}
+
 .keys {
     height: 100%;
     display: flex;

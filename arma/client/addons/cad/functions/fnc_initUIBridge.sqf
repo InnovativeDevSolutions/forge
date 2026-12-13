@@ -186,15 +186,54 @@ GVAR(CADUIBridgeBaseClass) = compileFinal ([
         private _dispatcherCtrl = _self call ["getDispatcherControl", []];
         if (isNull _dispatcherCtrl) exitWith { false };
 
-        private _payload = GVAR(CADRepository) call ["getHydratePayload", []];
+        private _payload = _self call ["takePayloadChanges", ["dispatcher", GVAR(CADRepository) call ["getHydratePayload", []]]];
+        if (count _payload == 0) exitWith { true };
+
         _dispatcherCtrl ctrlWebBrowserAction ["ExecJS", format [
             "window.cadDispatcher && window.cadDispatcher.receiveHydrate(%1);",
             toJSON _payload
         ]];
         true
     }],
+    // Only the parts of a CAD payload that changed since the last one sent
+    // to that page ("sidepanel" or "dispatcher"), so a sync that only moves
+    // one group doesn't resend every contract and request. Empty when
+    // nothing changed. A page that (re)loads gets everything again: see
+    // resetPayloadChanges.
+    ["takePayloadChanges", compileFinal {
+        params [["_channel", "", [""]], ["_payload", createHashMap, [createHashMap]]];
+
+        private _sentByChannel = _self getOrDefault ["sentPayloads", createHashMap];
+        _self set ["sentPayloads", _sentByChannel];
+        private _sent = _sentByChannel getOrDefault [_channel, createHashMap];
+        _sentByChannel set [_channel, _sent];
+
+        private _changes = createHashMap;
+        {
+            private _json = toJSON _y;
+            if ((_sent getOrDefault [_x, ""]) isNotEqualTo _json) then {
+                _changes set [_x, _y];
+                _sent set [_x, _json];
+            };
+        } forEach _payload;
+
+        _changes
+    }],
+    ["resetPayloadChanges", compileFinal {
+        params [["_channel", "", [""]]];
+
+        private _sentByChannel = _self getOrDefault ["sentPayloads", createHashMap];
+        if (_channel isEqualTo "") then {
+            _self set ["sentPayloads", createHashMap];
+        } else {
+            _sentByChannel deleteAt _channel;
+        };
+        true
+    }],
     ["handleReady", compileFinal {
         params [["_control", controlNull, [controlNull]], ["_data", createHashMap, [createHashMap]]];
+
+        _self call ["resetPayloadChanges", ["sidepanel"]];
 
         private _screen = _self call ["getScreen", []];
         _screen call ["setControl", [_control]];
@@ -207,6 +246,7 @@ GVAR(CADUIBridgeBaseClass) = compileFinal ([
         true
     }],
     ["handleClose", compileFinal {
+        _self call ["resetPayloadChanges", [""]];
         _self set ["dispatcherReady", false];
         _self set ["topBarReady", false];
 
@@ -219,6 +259,7 @@ GVAR(CADUIBridgeBaseClass) = compileFinal ([
         _self call ["refreshTopBarState", []]
     }],
     ["handleDispatcherReady", compileFinal {
+        _self call ["resetPayloadChanges", ["dispatcher"]];
         _self set ["dispatcherReady", true];
         _self call ["refreshDispatcher", []]
     }],

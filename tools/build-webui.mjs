@@ -31,6 +31,8 @@ const commonJsBundles = [
         name: "Forge Web UI runtime",
         output: resolveFromRoot(commonUiSiteDir, "forge-webui.js"),
         sources: [
+            "perf.js",
+            "morph.js",
             "runtime.js",
             "host.js",
             "bridge.js",
@@ -323,6 +325,26 @@ async function loadUiConfig(absoluteConfigPath) {
                 addonName: config.addonName,
                 logLabel: config.logLabel || `${config.addonName} UI`,
                 ...config.site,
+            },
+        });
+    }
+
+    // Extra generated pages, for an addon with more than one browser
+    // control. Each loads like index.html, with its own styles and scripts.
+    for (const page of config.pages || []) {
+        htmlPages.push({
+            kind: "generated",
+            name: page.name || `${config.addonName} UI page`,
+            output: resolveFromConfigDir(
+                configDir,
+                path.join(config.outputDir, page.output),
+            ),
+            title: page.title || config.title,
+            siteConfig: {
+                addonName: config.addonName,
+                logLabel:
+                    page.logLabel || config.logLabel || `${config.addonName} UI`,
+                ...page.site,
             },
         });
     }

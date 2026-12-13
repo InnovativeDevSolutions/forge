@@ -40,6 +40,7 @@ GVAR(Tablet) = createHashMapObject [[
     ["resetSession", compileFinal {
         _self set ["activeApp", ""];
         _self set ["loadedApps", []];
+        _self set ["hiddenSince", createHashMap];
         _self set ["apps", []];
         _self set ["clockHandle", -1];
         true
@@ -68,6 +69,7 @@ GVAR(Tablet) = createHashMapObject [[
                 ["order", getNumber (_x >> "order")],
                 ["controls", getArray (_x >> "controls")],
                 ["handler", getText (_x >> "handler")],
+                ["keepLoaded", getNumber (_x >> "keepLoaded") > 0],
                 ["available", _available isEqualTo true]
             ];
         } forEach ("true" configClasses (configFile >> "CfgForgeTablet" >> "Apps"));
@@ -143,6 +145,7 @@ GVAR(Tablet) = createHashMapObject [[
         {
             _x ctrlAddEventHandler ["JSDialog", {
                 params ["_control", "_isConfirmDialog", "_message"];
+                if ([_message] call EFUNC(common,handleUIPerf)) exitWith {};
                 [_control, _isConfirmDialog, _message] call FUNC(handleUIEvents);
             }];
         } forEach [_homeCtrl, _navCtrl];
@@ -159,6 +162,7 @@ GVAR(Tablet) = createHashMapObject [[
         _self set ["clockHandle", [{
             if (isNil QGVAR(Tablet)) exitWith {};
             GVAR(Tablet) call ["pushState", []];
+            GVAR(Tablet) call ["unloadIdleApps", []];
         }, 15] call CFUNC(addPerFrameHandler)];
 
         true
@@ -190,7 +194,9 @@ GVAR(Tablet) = createHashMapObject [[
             _loadedApps pushBack _id;
         };
 
+        (_self get "hiddenSince") deleteAt _id;
         _self set ["activeApp", _id];
+        _self call ["unloadExtraApps", [_display]];
         _self call ["callHandler", [_app, "show", _display]];
         _self call ["pushState", []];
         true
@@ -207,8 +213,83 @@ GVAR(Tablet) = createHashMapObject [[
         if (count _app == 0) exitWith { false };
 
         _self call ["callHandler", [_app, "hide", _display]];
+        (_self get "hiddenSince") set [_activeApp, diag_tickTime];
         _self call ["setAppControlsShown", [_app, _display, false]];
         true
+    }],
+    // Unloads a hidden app: its handler releases its bridge ("unload", as
+    // when the tablet closes), and its browsers drop their page and page
+    // handlers. Launching it again loads it from scratch.
+    ["unloadApp", compileFinal {
+        params [["_appId", "", [""]], ["_display", displayNull, [displayNull]]];
+
+        if (isNull _display || { (_self call ["getActiveApp", []]) isEqualTo _appId }) exitWith { false };
+
+        private _loadedApps = _self get "loadedApps";
+        private _index = _loadedApps find _appId;
+        if (_index < 0) exitWith { false };
+
+        private _app = _self call ["getApp", [_appId]];
+        if (count _app == 0) exitWith { false };
+
+        _self call ["callHandler", [_app, "unload", _display]];
+
+        {
+            private _control = _display displayCtrl _x;
+            if (!(isNull _control) && { ctrlType _control == 106 }) then {
+                _control ctrlRemoveAllEventHandlers "JSDialog";
+                _control ctrlWebBrowserAction ["LoadFile", QPATHTOF2(ui\_site\blank.html)];
+            };
+        } forEach (_app getOrDefault ["controls", []]);
+
+        _loadedApps deleteAt _index;
+        (_self get "hiddenSince") deleteAt _appId;
+        diag_log format ["[FORGE:Client:Tablet] Unloaded hidden app '%1'.", _appId];
+        true
+    }],
+    // Hidden apps that may be unloaded, least recently used first.
+    ["getUnloadableApps", compileFinal {
+        private _active = _self call ["getActiveApp", []];
+        private _hiddenSince = _self get "hiddenSince";
+        private _candidates = (_self get "loadedApps") select {
+            _x isNotEqualTo _active
+            && { _x in _hiddenSince }
+            && { !((_self call ["getApp", [_x]]) getOrDefault ["keepLoaded", false]) }
+        };
+
+        [_candidates, [_hiddenSince], { _input0 get _x }, "ASCEND"] call BFUNC(sortBy)
+    }],
+    ["unloadIdleApps", compileFinal {
+        private _display = _self call ["getDisplay", []];
+        private _idleSeconds = getNumber (configFile >> "CfgForgeTablet" >> "idleUnloadSeconds");
+        if (isNull _display || { _idleSeconds <= 0 }) exitWith { 0 };
+
+        private _hiddenSince = _self get "hiddenSince";
+        private _unloaded = 0;
+        {
+            if (diag_tickTime - (_hiddenSince get _x) >= _idleSeconds) then {
+                if (_self call ["unloadApp", [_x, _display]]) then { _unloaded = _unloaded + 1; };
+            };
+        } forEach (_self call ["getUnloadableApps", []]);
+
+        _unloaded
+    }],
+    ["unloadExtraApps", compileFinal {
+        params [["_display", displayNull, [displayNull]]];
+
+        private _maxLoaded = getNumber (configFile >> "CfgForgeTablet" >> "maxLoadedApps");
+        if (_maxLoaded <= 0) exitWith { 0 };
+
+        private _extra = count (_self get "loadedApps") - _maxLoaded;
+        if (_extra <= 0) exitWith { 0 };
+
+        private _unloaded = 0;
+        {
+            if (_unloaded >= _extra) exitWith {};
+            if (_self call ["unloadApp", [_x, _display]]) then { _unloaded = _unloaded + 1; };
+        } forEach (_self call ["getUnloadableApps", []]);
+
+        _unloaded
     }],
     ["showHome", compileFinal {
         private _display = _self call ["getDisplay", []];
@@ -275,10 +356,12 @@ GVAR(Tablet) = createHashMapObject [[
         private _display = _self call ["getDisplay", []];
         if (isNull _display) exitWith { false };
 
-        private _statement = format [
-            "window.ForgeTablet && window.ForgeTablet.receive(%1);",
-            toJSON (_self call ["buildState", []])
+        // The same shared bridge event the other Forge pages receive.
+        private _payload = createHashMapFromArray [
+            ["event", "tablet::state"],
+            ["data", _self call ["buildState", []]]
         ];
+        private _statement = "window.ForgeBridge && ForgeBridge.receive(" + toJSON _payload + ");";
 
         {
             private _control = _display displayCtrl _x;

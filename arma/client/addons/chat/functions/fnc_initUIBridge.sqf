@@ -22,13 +22,19 @@
 
 #pragma hemtt ignore_variables ["_self"]
 private _webUIDeclarations = call EFUNC(common,initWebUIBridge);
-private _declaration = +(_webUIDeclarations get "bridgeDeclaration");
-private _baseHandleReady = _declaration get "handleReady";
+private _webUIBridgeDeclaration = _webUIDeclarations get "bridgeDeclaration";
 
-{ _declaration set [_x, _y]; } forEach (createHashMapFromArray [
-    ["#type", "ChatUIBridge"],
-    ["baseHandleReady", _baseHandleReady],
-    ["unread", 0],
+GVAR(ChatUIBridgeBaseClass) = compileFinal ([
+    _webUIBridgeDeclaration,
+    createHashMapFromArray [
+    ["#type", "ChatUIBridgeBaseClass"],
+    ["#create", compileFinal {
+        _self set ["screen", createHashMapObject [EGVAR(common,WebUIScreenDeclaration), []]];
+        _self set ["unread", 0];
+        true
+    }],
+    // The shared ready handler, called from this bridge's own handleReady.
+    ["baseHandleReady", _webUIBridgeDeclaration get "handleReady"],
     ["getActiveBrowserControl", compileFinal {
         // Null once the tablet closes (see fnc_tabletApp).
         uiNamespace getVariable [QGVAR(TabletCtrl), controlNull]
@@ -62,7 +68,7 @@ private _baseHandleReady = _declaration get "handleReady";
 
         _self call ["baseHandleReady", [_control, _data]];
         _self call ["sendPlayers", []];
-        [SRPC(chat,requestHistory), [player]] call CFUNC(serverEvent);
+        [SRPC(chat,requestHistory), [getPlayerUID player]] call CFUNC(serverEvent);
         true
     }],
     ["requestSend", compileFinal {
@@ -72,7 +78,7 @@ private _baseHandleReady = _declaration get "handleReady";
         private _nonce = _data getOrDefault ["nonce", ""];
         if !(_text isEqualType "" && { _nonce isEqualType "" }) exitWith { false };
 
-        [SRPC(chat,requestSend), [player, _text, _nonce]] call CFUNC(serverEvent);
+        [SRPC(chat,requestSend), [getPlayerUID player, _text, _nonce]] call CFUNC(serverEvent);
         true
     }],
     ["handleHistory", compileFinal {
@@ -124,7 +130,13 @@ private _baseHandleReady = _declaration get "handleReady";
         if (isNil QEGVAR(tablet,Tablet)) exitWith { false };
         EGVAR(tablet,Tablet) call ["setBadge", ["chat", _unread]]
     }]
-]);
+]] call {
+    params ["_base", "_child"];
 
-GVAR(ChatUIBridge) = createHashMapObject [_declaration, []];
+    private _merged = +_base;
+    { _merged set [_x, _y]; } forEach _child;
+    _merged
+});
+
+GVAR(ChatUIBridge) = createHashMapObject [GVAR(ChatUIBridgeBaseClass), []];
 GVAR(ChatUIBridge)

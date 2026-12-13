@@ -23,6 +23,10 @@ the client.
 - `fnc_initUIBridge.sqf` pushes hydrate/sync events to the browser.
 - `fnc_openUI.sqf` opens `RscGarage`.
 - `fnc_openVG.sqf` opens the Arma garage-style virtual garage view.
+- `ui/src/components/AppShell.js` lays out the page from the parts in
+  `ui/src/views/` (`Sidebar.js`, `MainPanel.js`, `VehicleList.js`,
+  `DetailPanel.js`, `helpers.js`) and `ui/src/components/widgets.js`, all
+  shared on `GarageApp.parts`.
 
 ## Browser Events
 - `garage::ready`
