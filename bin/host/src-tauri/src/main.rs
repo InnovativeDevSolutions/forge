@@ -36,6 +36,10 @@ struct HostConfig {
     /// The Arma extension's forge-webapi connection (`[api]`).
     #[serde(default)]
     api: ExtensionApiConfig,
+    /// How Forge Host runs forge-webapi (`[webapi]`).
+    #[serde(default)]
+    webapi: WebApiConfig,
+    /// SurrealDB for the API in Local mode.
     #[serde(default = "default_surrealdb_service")]
     surrealdb: ServiceConfig,
     #[serde(default = "default_icom_service")]
@@ -82,8 +86,46 @@ impl Default for ExtensionApiConfig {
     }
 }
 
+/// How forge-webapi is run.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum WebApiMode {
+    /// Runs elsewhere (another machine, a Windows service, a host); Host
+    /// only checks `GET /health` at `[api] base_url`.
+    External,
+    /// `docker compose up -d` / `down` in the forge-webapi folder.
+    #[default]
+    Docker,
+    /// Host runs `forge-api.exe` and SurrealDB (`[surrealdb]`) itself.
+    Local,
+}
+
+/// The `[webapi]` section: how Forge Host runs forge-webapi. Credentials are
+/// never stored here; Docker and Local read them from `<folder>/.env`.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+struct WebApiConfig {
+    mode: WebApiMode,
+    /// The forge-webapi folder, with `docker-compose.yml` and `.env`.
+    /// Relative paths are resolved from the config.toml directory.
+    folder: String,
+    /// Local mode: the forge-api executable, relative to `folder` or absolute.
+    api_command: String,
+}
+
+impl Default for WebApiConfig {
+    fn default() -> Self {
+        Self {
+            mode: WebApiMode::Docker,
+            folder: String::new(),
+            api_command: "target/release/forge-api.exe".to_string(),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum ServiceKind {
+    WebApi,
     SurrealDb,
     Icom,
     Arma,
@@ -92,6 +134,7 @@ enum ServiceKind {
 impl ServiceKind {
     fn from_name(name: &str) -> Result<Self, String> {
         match name {
+            "webapi" => Ok(Self::WebApi),
             "surrealdb" => Ok(Self::SurrealDb),
             "icom" => Ok(Self::Icom),
             "arma" => Ok(Self::Arma),
@@ -101,6 +144,7 @@ impl ServiceKind {
 
     fn name(self) -> &'static str {
         match self {
+            Self::WebApi => "webapi",
             Self::SurrealDb => "surrealdb",
             Self::Icom => "icom",
             Self::Arma => "arma",
@@ -119,6 +163,10 @@ struct ServiceStatus {
     pid: Option<u32>,
     command: String,
     health: String,
+    /// Host can start and stop it (false for an External API).
+    managed: bool,
+    /// One line on its state, or what is missing before it can start.
+    detail: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -143,6 +191,8 @@ struct ManagedProcess {
 
 #[derive(Default)]
 struct Processes {
+    /// Local mode: forge-api. Docker mode: the `docker compose logs -f` follower.
+    webapi: Option<ManagedProcess>,
     surrealdb: Option<ManagedProcess>,
     icom: Option<ManagedProcess>,
     arma: Option<ManagedProcess>,
@@ -214,22 +264,45 @@ fn load_example_config() -> Result<HostConfig, String> {
 }
 
 #[tauri::command]
-fn get_snapshot(state: tauri::State<AppState>) -> Result<HostSnapshot, String> {
-    let config = state
-        .config
-        .lock()
-        .map_err(|_| "Config lock poisoned".to_string())?
-        .clone();
+async fn get_snapshot(state: tauri::State<'_, AppState>) -> Result<HostSnapshot, String> {
+    snapshot(&state).await
+}
+
+/// The current state of every service. Checks forge-webapi's `/health`
+/// first, without holding any lock across the request.
+async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
+    let config = current_config(state)?;
+    let api_health = check_api_health(&config.api).await;
     let mut processes = state
         .processes
         .lock()
         .map_err(|_| "Process lock poisoned".to_string())?;
 
-    let statuses = vec![
-        service_status(ServiceKind::SurrealDb, &config.surrealdb, &mut processes),
-        service_status(ServiceKind::Icom, &config.icom, &mut processes),
-        service_status(ServiceKind::Arma, &config.arma, &mut processes),
-    ];
+    let config_dir = config_dir(state);
+    let mut statuses = Vec::new();
+    if config.webapi.mode == WebApiMode::Local {
+        statuses.push(service_status(
+            ServiceKind::SurrealDb,
+            &config.surrealdb,
+            &mut processes,
+        ));
+    }
+    statuses.push(webapi_status(
+        &config,
+        &config_dir,
+        &mut processes,
+        &api_health,
+    ));
+    statuses.push(service_status(
+        ServiceKind::Icom,
+        &config.icom,
+        &mut processes,
+    ));
+    statuses.push(service_status(
+        ServiceKind::Arma,
+        &config.arma,
+        &mut processes,
+    ));
 
     Ok(HostSnapshot {
         config_path: state.config_path.display().to_string(),
@@ -239,16 +312,77 @@ fn get_snapshot(state: tauri::State<AppState>) -> Result<HostSnapshot, String> {
     })
 }
 
-#[tauri::command]
-fn start_service(name: String, state: tauri::State<AppState>) -> Result<HostSnapshot, String> {
-    let kind = ServiceKind::from_name(&name)?;
-    let config = state
+fn current_config(state: &AppState) -> Result<HostConfig, String> {
+    state
         .config
         .lock()
-        .map_err(|_| "Config lock poisoned".to_string())?
-        .clone();
-    let service = service_config(kind, &config);
+        .map(|config| config.clone())
+        .map_err(|_| "Config lock poisoned".to_string())
+}
 
+fn config_dir(state: &AppState) -> PathBuf {
+    state
+        .config_path
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+#[tauri::command]
+async fn start_service(
+    name: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<HostSnapshot, String> {
+    let kind = ServiceKind::from_name(&name)?;
+    let config = current_config(&state)?;
+
+    match kind {
+        ServiceKind::WebApi => start_webapi(&state, &config).await?,
+        ServiceKind::SurrealDb => {
+            if config.webapi.mode != WebApiMode::Local {
+                return Err(
+                    "Forge Host runs SurrealDB only in Local mode; Docker runs its own and an External API brings its own."
+                        .to_string(),
+                );
+            }
+            // Same credentials as the API, from the forge-webapi .env,
+            // passed as SURREAL_USER / SURREAL_PASS so they are neither
+            // stored in config.toml nor visible on the command line.
+            let folder = webapi_folder(&config, &config_dir(&state))?;
+            let env = read_api_env(&folder)?;
+            let credentials = vec![
+                (
+                    "SURREAL_USER".to_string(),
+                    env_value(&env, "SURREAL_USER")
+                        .unwrap_or("root")
+                        .to_string(),
+                ),
+                (
+                    "SURREAL_PASS".to_string(),
+                    env_value(&env, "SURREAL_PASSWORD")
+                        .unwrap_or_default()
+                        .to_string(),
+                ),
+            ];
+            let args = strip_credential_args(&config.surrealdb.args);
+            start_process(&state, kind, &config.surrealdb, &args, &credentials)?;
+        }
+        ServiceKind::Icom => start_process(&state, kind, &config.icom, &config.icom.args, &[])?,
+        ServiceKind::Arma => start_process(&state, kind, &config.arma, &config.arma.args, &[])?,
+    }
+
+    snapshot(&state).await
+}
+
+/// Starts a managed process, piping its output into the log panel. Does
+/// nothing when it is already running.
+fn start_process(
+    state: &AppState,
+    kind: ServiceKind,
+    service: &ServiceConfig,
+    args: &[String],
+    envs: &[(String, String)],
+) -> Result<(), String> {
     if !service.enabled {
         return Err(format!("{} is disabled in host config", kind.name()));
     }
@@ -261,17 +395,11 @@ fn start_service(name: String, state: tauri::State<AppState>) -> Result<HostSnap
         .lock()
         .map_err(|_| "Process lock poisoned".to_string())?;
     if process_slot(kind, &mut processes).is_some() {
-        drop(processes);
-        return get_snapshot(state);
+        return Ok(());
     }
 
-    let config_dir = state
-        .config_path
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let working_dir = resolve_optional_path(&config_dir, &service.working_dir);
-    let command_name = effective_service_command(kind, &service);
+    let working_dir = resolve_optional_path(&config_dir(state), &service.working_dir);
+    let command_name = effective_service_command(kind, service);
     let command_path = resolve_command(&working_dir, &command_name);
     validate_service_command(kind, &command_path)?;
 
@@ -281,37 +409,55 @@ fn start_service(name: String, state: tauri::State<AppState>) -> Result<HostSnap
             "[{}] starting: {} {}",
             kind.name(),
             command_path.display(),
-            service.args.join(" ")
+            args.join(" ")
         ),
     );
 
     let mut command = Command::new(&command_path);
     command
-        .args(&service.args)
+        .args(args)
         .current_dir(&working_dir)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    hide_child_console(&mut command);
-
-    let mut child = command
-        .spawn()
+        .envs(envs.iter().cloned());
+    let child = spawn_logged(kind, &mut command, &state.logs)
         .map_err(|error| format!("Failed to start {}: {}", kind.name(), error))?;
+    *process_slot(kind, &mut processes) = Some(ManagedProcess { child });
+    Ok(())
+}
 
+/// Spawns a command with stdout and stderr piped into the log panel.
+fn spawn_logged(
+    kind: ServiceKind,
+    command: &mut Command,
+    logs: &Arc<Mutex<VecDeque<String>>>,
+) -> std::io::Result<Child> {
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    hide_child_console(command);
+    let mut child = command.spawn()?;
     if let Some(stdout) = child.stdout.take() {
-        pipe_logs(kind, "out", stdout, Arc::clone(&state.logs));
+        pipe_logs(kind, "out", stdout, Arc::clone(logs));
     }
     if let Some(stderr) = child.stderr.take() {
-        pipe_logs(kind, "err", stderr, Arc::clone(&state.logs));
+        pipe_logs(kind, "err", stderr, Arc::clone(logs));
     }
-
-    *process_slot(kind, &mut processes) = Some(ManagedProcess { child });
-    drop(processes);
-    get_snapshot(state)
+    Ok(child)
 }
 
 #[tauri::command]
-fn stop_service(name: String, state: tauri::State<AppState>) -> Result<HostSnapshot, String> {
+async fn stop_service(
+    name: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<HostSnapshot, String> {
     let kind = ServiceKind::from_name(&name)?;
+    if matches!(kind, ServiceKind::WebApi) {
+        let config = current_config(&state)?;
+        stop_webapi(&state, &config).await?;
+    } else {
+        stop_process(&state, kind)?;
+    }
+    snapshot(&state).await
+}
+
+fn stop_process(state: &AppState, kind: ServiceKind) -> Result<(), String> {
     let mut processes = state
         .processes
         .lock()
@@ -324,12 +470,14 @@ fn stop_service(name: String, state: tauri::State<AppState>) -> Result<HostSnaps
             .map_err(|error| format!("Failed to stop {}: {}", kind.name(), error))?;
         let _ = managed.child.wait();
     }
-    drop(processes);
-    get_snapshot(state)
+    Ok(())
 }
 
 #[tauri::command]
-fn save_config(config: HostConfig, state: tauri::State<AppState>) -> Result<HostSnapshot, String> {
+async fn save_config(
+    config: HostConfig,
+    state: tauri::State<'_, AppState>,
+) -> Result<HostSnapshot, String> {
     let text = toml::to_string_pretty(&config)
         .map_err(|error| format!("Failed to serialize config: {error}"))?;
     fs::write(&state.config_path, text)
@@ -342,7 +490,7 @@ fn save_config(config: HostConfig, state: tauri::State<AppState>) -> Result<Host
         &state.logs,
         format!("[host] saved config to {}", state.config_path.display()),
     );
-    get_snapshot(state)
+    snapshot(&state).await
 }
 
 #[tauri::command]
@@ -696,19 +844,12 @@ fn arma_config_template(template: &str) -> Result<&'static str, String> {
     }
 }
 
-fn service_config(kind: ServiceKind, config: &HostConfig) -> ServiceConfig {
-    match kind {
-        ServiceKind::SurrealDb => config.surrealdb.clone(),
-        ServiceKind::Icom => config.icom.clone(),
-        ServiceKind::Arma => config.arma.clone(),
-    }
-}
-
 fn process_slot<'a>(
     kind: ServiceKind,
     processes: &'a mut Processes,
 ) -> &'a mut Option<ManagedProcess> {
     match kind {
+        ServiceKind::WebApi => &mut processes.webapi,
         ServiceKind::SurrealDb => &mut processes.surrealdb,
         ServiceKind::Icom => &mut processes.icom,
         ServiceKind::Arma => &mut processes.arma,
@@ -754,6 +895,8 @@ fn service_status(
         pid,
         command: effective_service_command(kind, config),
         health: format!("{}:{}", config.health_host, config.health_port),
+        managed: true,
+        detail: format!("{}:{}", config.health_host, config.health_port),
     }
 }
 
@@ -762,7 +905,427 @@ fn effective_service_command(kind: ServiceKind, config: &ServiceConfig) -> Strin
         ServiceKind::SurrealDb => find_surreal_executable()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "surreal".to_string()),
-        ServiceKind::Icom | ServiceKind::Arma => config.command.clone(),
+        ServiceKind::WebApi | ServiceKind::Icom | ServiceKind::Arma => config.command.clone(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// forge-webapi
+// ---------------------------------------------------------------------------
+
+/// What `GET <base_url>/health` said. The API answers 200 while it is up even
+/// when SurrealDB is down; `database` reports that separately.
+#[derive(Debug, Default)]
+struct ApiHealth {
+    reachable: bool,
+    ok: bool,
+    database: Option<String>,
+    ping_ms: Option<u32>,
+}
+
+async fn check_api_health(api: &ExtensionApiConfig) -> ApiHealth {
+    let url = format!("{}/health", api.base_url.trim().trim_end_matches('/'));
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(Duration::from_millis(1500))
+        .build()
+    else {
+        return ApiHealth::default();
+    };
+    let started = Instant::now();
+    let Ok(response) = client.get(&url).send().await else {
+        return ApiHealth::default();
+    };
+    let ping_ms = u32::try_from(started.elapsed().as_millis())
+        .unwrap_or(u32::MAX)
+        .max(1);
+    let success = response.status().is_success();
+    let body: serde_json::Value = response
+        .text()
+        .await
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    parse_api_health(success, &body, ping_ms)
+}
+
+fn parse_api_health(success: bool, body: &serde_json::Value, ping_ms: u32) -> ApiHealth {
+    ApiHealth {
+        reachable: true,
+        ok: success && body["status"].as_str() == Some("ok"),
+        database: body["database"].as_str().map(str::to_string),
+        ping_ms: Some(ping_ms),
+    }
+}
+
+fn api_health_detail(health: &ApiHealth) -> String {
+    if !health.reachable {
+        return "API not reachable".to_string();
+    }
+    format!(
+        "API {} · database {}",
+        if health.ok { "ok" } else { "error" },
+        health.database.as_deref().unwrap_or("unknown")
+    )
+}
+
+fn webapi_status(
+    config: &HostConfig,
+    config_dir: &Path,
+    processes: &mut Processes,
+    health: &ApiHealth,
+) -> ServiceStatus {
+    let slot = &mut processes.webapi;
+    let process_alive = match slot {
+        Some(managed) => match managed.child.try_wait() {
+            Ok(None) => true,
+            _ => {
+                *slot = None;
+                false
+            }
+        },
+        None => false,
+    };
+    let pid = slot.as_ref().map(|managed| managed.child.id());
+    let base_url = config.api.base_url.trim().trim_end_matches('/').to_string();
+    let problem = webapi_problem(config, config_dir);
+
+    let (managed, running, pid, command) = match config.webapi.mode {
+        WebApiMode::External => (false, health.reachable, None, base_url.clone()),
+        WebApiMode::Docker => (
+            true,
+            health.reachable,
+            None,
+            format!("docker compose · {}", display_folder(config, config_dir)),
+        ),
+        WebApiMode::Local => (
+            true,
+            process_alive,
+            pid,
+            webapi_folder(config, config_dir)
+                .map(|folder| {
+                    resolve_command(&folder, &config.webapi.api_command)
+                        .display()
+                        .to_string()
+                })
+                .unwrap_or_else(|_| config.webapi.api_command.clone()),
+        ),
+    };
+
+    let detail = match &problem {
+        Some(problem) if !running => problem.clone(),
+        _ => api_health_detail(health),
+    };
+
+    ServiceStatus {
+        name: ServiceKind::WebApi.name().to_string(),
+        enabled: true,
+        configured: problem.is_none(),
+        running,
+        healthy: health.ok,
+        ping_ms: health.ping_ms,
+        pid,
+        command,
+        health: format!("{base_url}/health"),
+        managed,
+        detail,
+    }
+}
+
+fn display_folder(config: &HostConfig, config_dir: &Path) -> String {
+    webapi_folder(config, config_dir)
+        .map(|folder| folder.display().to_string())
+        .unwrap_or_else(|_| "folder not set".to_string())
+}
+
+/// What stops the API from being started in the current mode, if anything.
+fn webapi_problem(config: &HostConfig, config_dir: &Path) -> Option<String> {
+    if config.api.base_url.trim().is_empty() {
+        return Some("Set the API URL".to_string());
+    }
+    if config.webapi.mode == WebApiMode::External {
+        return None;
+    }
+    let folder = match webapi_folder(config, config_dir) {
+        Ok(folder) => folder,
+        Err(error) => return Some(error),
+    };
+    if config.webapi.mode == WebApiMode::Docker {
+        if docker_executable().is_none() {
+            return Some("Docker not found".to_string());
+        }
+        if !folder.join("docker-compose.yml").is_file() {
+            return Some(format!("No docker-compose.yml in {}", folder.display()));
+        }
+    } else {
+        let command = resolve_command(&folder, &config.webapi.api_command);
+        let found = if command.components().count() > 1 {
+            command.is_file()
+        } else {
+            find_executable_on_path(&config.webapi.api_command).is_some()
+        };
+        if !found {
+            return Some(format!("forge-api not found: {}", command.display()));
+        }
+    }
+    read_api_env(&folder).err()
+}
+
+fn webapi_folder(config: &HostConfig, config_dir: &Path) -> Result<PathBuf, String> {
+    let folder = config.webapi.folder.trim();
+    if folder.is_empty() {
+        return Err("Set the forge-webapi folder".to_string());
+    }
+    let folder = resolve_optional_path(config_dir, folder);
+    if !folder.is_dir() {
+        return Err(format!(
+            "forge-webapi folder not found: {}",
+            folder.display()
+        ));
+    }
+    Ok(folder)
+}
+
+/// Reads `<folder>/.env`, which must set SURREAL_PASSWORD. The values are
+/// only passed to the processes Host starts; they are never stored or logged.
+fn read_api_env(folder: &Path) -> Result<Vec<(String, String)>, String> {
+    let path = folder.join(".env");
+    let text = fs::read_to_string(&path).map_err(|_| {
+        format!(
+            "No .env in {} (copy .env.example and set SURREAL_PASSWORD)",
+            folder.display()
+        )
+    })?;
+    let env = parse_env(&text);
+    match env_value(&env, "SURREAL_PASSWORD") {
+        Some(password) if !password.is_empty() && !password.starts_with("change-me") => Ok(env),
+        _ => Err("SURREAL_PASSWORD is not set in .env".to_string()),
+    }
+}
+
+/// `KEY=value` lines; blank lines and `#` comments are skipped and matching
+/// quotes around a value are removed.
+fn parse_env(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                return None;
+            }
+            let line = line.strip_prefix("export ").unwrap_or(line);
+            let (key, value) = line.split_once('=')?;
+            let value = value.trim();
+            let value = value
+                .strip_prefix('"')
+                .and_then(|value| value.strip_suffix('"'))
+                .or_else(|| {
+                    value
+                        .strip_prefix('\'')
+                        .and_then(|value| value.strip_suffix('\''))
+                })
+                .unwrap_or(value);
+            Some((key.trim().to_string(), value.to_string()))
+        })
+        .collect()
+}
+
+fn env_value<'a>(env: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    env.iter()
+        .rev()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value.as_str())
+}
+
+/// Drops `--user`/`--pass` (and `-u`/`-p`) with their values, so the
+/// credentials from .env are the ones SurrealDB uses.
+fn strip_credential_args(args: &[String]) -> Vec<String> {
+    let mut kept = Vec::new();
+    let mut skip_next = false;
+    for arg in args {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        match arg.as_str() {
+            "--user" | "--pass" | "-u" | "-p" => skip_next = true,
+            other if other.starts_with("--user=") || other.starts_with("--pass=") => {}
+            _ => kept.push(arg.clone()),
+        }
+    }
+    kept
+}
+
+/// The port in `[api] base_url`, so a Local API listens where the Arma
+/// extension looks for it.
+fn api_port(base_url: &str) -> u16 {
+    let trimmed = base_url.trim();
+    let (default_port, rest) = if let Some(rest) = trimmed.strip_prefix("https://") {
+        (443, rest)
+    } else {
+        (80, trimmed.strip_prefix("http://").unwrap_or(trimmed))
+    };
+    let authority = rest.split('/').next().unwrap_or_default();
+    authority
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse().ok())
+        .unwrap_or(default_port)
+}
+
+fn docker_executable() -> Option<PathBuf> {
+    find_executable_on_path(if cfg!(windows) {
+        "docker.exe"
+    } else {
+        "docker"
+    })
+}
+
+fn docker_compose(folder: &Path, args: &[&str]) -> Result<Command, String> {
+    let docker = docker_executable().ok_or_else(|| "Docker not found".to_string())?;
+    let mut command = Command::new(docker);
+    command.arg("compose").args(args).current_dir(folder);
+    Ok(command)
+}
+
+/// Runs a command to completion, logging its output; an error carries the
+/// last line it printed.
+fn run_logged(
+    mut command: Command,
+    label: &str,
+    logs: &Arc<Mutex<VecDeque<String>>>,
+) -> Result<(), String> {
+    hide_child_console(&mut command);
+    let output = command
+        .output()
+        .map_err(|error| format!("Failed to run {label}: {error}"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut last = String::new();
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        append_log(logs, format!("[{label}] {line}"));
+        last = line.trim().to_string();
+    }
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!("{label} failed: {last}"))
+    }
+}
+
+async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    let config_dir = config_dir(state);
+    if config.webapi.mode == WebApiMode::External {
+        return Err(
+            "The Forge API runs externally; Host only checks it. Start it where it is hosted."
+                .to_string(),
+        );
+    }
+    if let Some(problem) = webapi_problem(config, &config_dir) {
+        return Err(problem);
+    }
+    let folder = webapi_folder(config, &config_dir)?;
+
+    match config.webapi.mode {
+        WebApiMode::External => Ok(()),
+        WebApiMode::Docker => {
+            append_log(
+                &state.logs,
+                format!("[webapi] docker compose up -d in {}", folder.display()),
+            );
+            let command = docker_compose(&folder, &["up", "-d"])?;
+            let logs = Arc::clone(&state.logs);
+            tauri::async_runtime::spawn_blocking(move || {
+                run_logged(command, "webapi:compose", &logs)
+            })
+            .await
+            .map_err(|error| format!("docker compose did not finish: {error}"))??;
+
+            // Follow the API container's log in the log panel.
+            let mut processes = state
+                .processes
+                .lock()
+                .map_err(|_| "Process lock poisoned".to_string())?;
+            if let Some(mut previous) = processes.webapi.take() {
+                let _ = previous.child.kill();
+                let _ = previous.child.wait();
+            }
+            let mut follow = docker_compose(
+                &folder,
+                &["logs", "-f", "--no-color", "--tail", "20", "api"],
+            )?;
+            if let Ok(child) = spawn_logged(ServiceKind::WebApi, &mut follow, &state.logs) {
+                processes.webapi = Some(ManagedProcess { child });
+            }
+            Ok(())
+        }
+        WebApiMode::Local => {
+            let mut processes = state
+                .processes
+                .lock()
+                .map_err(|_| "Process lock poisoned".to_string())?;
+            if processes.webapi.is_some() {
+                return Ok(());
+            }
+            let env = read_api_env(&folder)?;
+            let command_path = resolve_command(&folder, &config.webapi.api_command);
+            let bind = format!("0.0.0.0:{}", api_port(&config.api.base_url));
+            let endpoint = format!(
+                "{}:{}",
+                config.surrealdb.health_host, config.surrealdb.health_port
+            );
+            append_log(
+                &state.logs,
+                format!(
+                    "[webapi] starting: {} (listening on {bind}, SurrealDB at {endpoint})",
+                    command_path.display()
+                ),
+            );
+            let mut command = Command::new(&command_path);
+            command
+                .current_dir(&folder)
+                .envs(env)
+                .env("SURREAL_ENDPOINT", endpoint)
+                .env("FORGE_API_BIND", bind);
+            let child = spawn_logged(ServiceKind::WebApi, &mut command, &state.logs)
+                .map_err(|error| format!("Failed to start forge-api: {error}"))?;
+            processes.webapi = Some(ManagedProcess { child });
+            Ok(())
+        }
+    }
+}
+
+async fn stop_webapi(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    match config.webapi.mode {
+        WebApiMode::External => {
+            Err("The Forge API runs externally; stop it where it is hosted.".to_string())
+        }
+        WebApiMode::Local => stop_process(state, ServiceKind::WebApi),
+        WebApiMode::Docker => {
+            // Stop following the log first, then take the stack down
+            // (killing a process would leave the containers running).
+            let follower = state
+                .processes
+                .lock()
+                .ok()
+                .and_then(|mut processes| processes.webapi.take());
+            if let Some(mut follower) = follower {
+                let _ = follower.child.kill();
+                let _ = follower.child.wait();
+            }
+            let folder = webapi_folder(config, &config_dir(state))?;
+            append_log(
+                &state.logs,
+                format!("[webapi] docker compose down in {}", folder.display()),
+            );
+            let command = docker_compose(&folder, &["down"])?;
+            let logs = Arc::clone(&state.logs);
+            tauri::async_runtime::spawn_blocking(move || {
+                run_logged(command, "webapi:compose", &logs)
+            })
+            .await
+            .map_err(|error| format!("docker compose did not finish: {error}"))?
+        }
     }
 }
 
@@ -929,6 +1492,7 @@ fn default_config() -> HostConfig {
     HostConfig {
         server: IcomServerConfig::default(),
         api: ExtensionApiConfig::default(),
+        webapi: WebApiConfig::default(),
         surrealdb: default_surrealdb_service(),
         icom: default_icom_service(),
         arma: default_arma_service(),
@@ -940,15 +1504,13 @@ fn default_surrealdb_service() -> ServiceConfig {
     ServiceConfig {
         enabled: true,
         command: "surreal".to_string(),
+        // No --user/--pass: Local mode passes the forge-webapi .env
+        // credentials as SURREAL_USER / SURREAL_PASS.
         args: vec![
             "start".to_string(),
-            "--user".to_string(),
-            "root".to_string(),
-            "--pass".to_string(),
-            "root".to_string(),
             "--bind".to_string(),
             "127.0.0.1:8000".to_string(),
-            "rocksdb://forge.db".to_string(),
+            "surrealkv://forge.db".to_string(),
         ],
         working_dir: "arma/server/surrealdb".to_string(),
         health_host: "127.0.0.1".to_string(),
@@ -1014,8 +1576,14 @@ note = "kept"
 
         let text = toml::to_string_pretty(&config).unwrap();
         let reloaded: toml::Table = toml::from_str(&text).unwrap();
-        assert_eq!(reloaded["api"]["base_url"].as_str(), Some("http://10.0.0.5:8080"));
-        assert_eq!(reloaded["surreal"]["endpoint"].as_str(), Some("127.0.0.1:8000"));
+        assert_eq!(
+            reloaded["api"]["base_url"].as_str(),
+            Some("http://10.0.0.5:8080")
+        );
+        assert_eq!(
+            reloaded["surreal"]["endpoint"].as_str(),
+            Some("127.0.0.1:8000")
+        );
         assert_eq!(reloaded["custom"]["note"].as_str(), Some("kept"));
     }
 
@@ -1034,7 +1602,8 @@ note = "kept"
 
     #[test]
     fn missing_api_section_gets_defaults() {
-        let config: HostConfig = toml::from_str("[server]\nhost = \"0.0.0.0\"\nport = 9090\n").unwrap();
+        let config: HostConfig =
+            toml::from_str("[server]\nhost = \"0.0.0.0\"\nport = 9090\n").unwrap();
         assert_eq!(config.api.base_url, "http://127.0.0.1:8080");
         let text = toml::to_string_pretty(&config).unwrap();
         assert!(text.contains("[api]"));
@@ -1045,5 +1614,100 @@ note = "kept"
         let text = include_str!("../../config.example.toml");
         let config: HostConfig = toml::from_str(text).unwrap();
         assert_eq!(config.api.base_url, "http://127.0.0.1:8080");
+    }
+
+    #[test]
+    fn webapi_section_defaults_to_docker_and_round_trips() {
+        let config: HostConfig = toml::from_str(LEGACY).unwrap();
+        assert_eq!(config.webapi.mode, WebApiMode::Docker);
+
+        let config: HostConfig =
+            toml::from_str("[webapi]\nmode = \"local\"\nfolder = \"../webapi-main\"\n").unwrap();
+        assert_eq!(config.webapi.mode, WebApiMode::Local);
+        assert_eq!(config.webapi.api_command, "target/release/forge-api.exe");
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(text.contains("mode = \"local\""));
+        assert!(text.contains("folder = \"../webapi-main\""));
+    }
+
+    #[test]
+    fn env_file_parsing() {
+        let env = parse_env(
+            "# comment\n\nSURREAL_USER=forge\nexport SURREAL_PASSWORD=\"a b=c\"\nEMPTY=\nQUOTED='x'\n",
+        );
+        assert_eq!(env_value(&env, "SURREAL_USER"), Some("forge"));
+        assert_eq!(env_value(&env, "SURREAL_PASSWORD"), Some("a b=c"));
+        assert_eq!(env_value(&env, "EMPTY"), Some(""));
+        assert_eq!(env_value(&env, "QUOTED"), Some("x"));
+        assert_eq!(env_value(&env, "MISSING"), None);
+    }
+
+    #[test]
+    fn credential_args_are_removed() {
+        let args: Vec<String> = [
+            "start",
+            "--user",
+            "root",
+            "--pass",
+            "root",
+            "--bind",
+            "127.0.0.1:8000",
+            "--pass=x",
+            "surrealkv://forge.db",
+        ]
+        .iter()
+        .map(|arg| arg.to_string())
+        .collect();
+        assert_eq!(
+            strip_credential_args(&args),
+            vec!["start", "--bind", "127.0.0.1:8000", "surrealkv://forge.db"]
+        );
+    }
+
+    #[test]
+    fn api_port_from_base_url() {
+        assert_eq!(api_port("http://127.0.0.1:8080"), 8080);
+        assert_eq!(api_port("http://10.0.0.5:9000/"), 9000);
+        assert_eq!(api_port("http://api.example.com"), 80);
+        assert_eq!(api_port("https://api.example.com/forge"), 443);
+    }
+
+    #[test]
+    fn health_body_is_read_separately_for_api_and_database() {
+        let body = serde_json::json!({"status": "ok", "database": "connected"});
+        let health = parse_api_health(true, &body, 4);
+        assert!(health.ok);
+        assert_eq!(health.database.as_deref(), Some("connected"));
+        assert_eq!(api_health_detail(&health), "API ok · database connected");
+
+        let down = parse_api_health(
+            true,
+            &serde_json::json!({"status": "ok", "database": "disconnected"}),
+            4,
+        );
+        assert_eq!(api_health_detail(&down), "API ok · database disconnected");
+        assert_eq!(
+            api_health_detail(&ApiHealth::default()),
+            "API not reachable"
+        );
+    }
+
+    #[test]
+    fn env_without_a_real_password_is_rejected() {
+        let dir = std::env::temp_dir().join(format!("forge-host-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert!(read_api_env(&dir).is_err());
+        fs::write(
+            dir.join(".env"),
+            "SURREAL_PASSWORD=change-me-to-a-long-random-password\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read_api_env(&dir).unwrap_err(),
+            "SURREAL_PASSWORD is not set in .env"
+        );
+        fs::write(dir.join(".env"), "SURREAL_PASSWORD=s3cret\n").unwrap();
+        assert!(read_api_env(&dir).is_ok());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

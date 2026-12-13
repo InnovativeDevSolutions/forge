@@ -1092,3 +1092,16 @@ button.icon-button {
         grid-template-columns: 1fr;
     }
 }
+
+/* Forge API page: the line under the mode explaining what it does. */
+.field-help {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+/* The API and SurrealDB panels stack on the Forge API page. */
+.settings-panel + .settings-panel {
+    margin-top: 18px;
+}

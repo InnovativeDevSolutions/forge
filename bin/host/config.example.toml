@@ -8,6 +8,7 @@
 # - [server], used by the standalone ICOM hub.
 # - [api], used by the Arma server extension to reach forge-webapi
 #   (see docs/forge-webapi-setup.md).
+# - [webapi], how Forge Host runs forge-webapi.
 # - [surrealdb], [icom], and [arma], used by Forge Host to manage processes.
 
 [server]
@@ -24,15 +25,33 @@ base_url = "http://127.0.0.1:8080"
 # Per-request timeout for API calls from the extension.
 timeout_ms = 10000
 
+[webapi]
+# How Forge Host runs forge-webapi:
+# - "external": it runs elsewhere; Host only checks GET <base_url>/health.
+# - "docker":   docker compose up -d / down in `folder`.
+# - "local":    Host runs `api_command` and the [surrealdb] service below.
+mode = "docker"
+
+# The forge-webapi folder, with docker-compose.yml and .env (docker and local).
+# Credentials are read from its .env and never stored here. Relative paths are
+# resolved from this config.toml's directory.
+folder = ""
+
+# Local mode: the forge-api executable, relative to `folder` or absolute.
+# Build it with `cargo build --release -p forge-api` in forge-webapi.
+api_command = "target/release/forge-api.exe"
+
 [surrealdb]
-# Managed SurrealDB process. Forge Host can install SurrealDB into the user's
-# local app data directory and will prefer that executable when available.
+# SurrealDB for the API in Local mode (unused in the other modes). Forge Host
+# can install SurrealDB into the user's local app data directory and prefers
+# that executable when available.
 enabled = true
 command = "surreal"
 
-# Optional local SurrealDB, separate from forge-webapi (which runs its own in
-# docker compose). The bind address must match health_host/health_port.
-args = ["start", "--user", "root", "--pass", "root", "--bind", "127.0.0.1:8000", "rocksdb://forge.db"]
+# No --user/--pass here: Host passes the forge-webapi .env credentials as
+# SURREAL_USER / SURREAL_PASS. The bind address must match
+# health_host/health_port; the API connects there.
+args = ["start", "--bind", "127.0.0.1:8000", "surrealkv://forge.db"]
 
 # Relative paths are resolved from the active config.toml directory.
 working_dir = "arma/server/surrealdb"
