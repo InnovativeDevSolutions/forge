@@ -9,12 +9,13 @@ const subtitles = {
     overview: "Start, stop, and check local Forge hosting services.",
     settings:
         "Edit process command, arguments, working directory, and health port.",
-    logs: "Recent stdout, stderr, and host supervisor events.",
+    logs: "Output from every service, the Arma RPT and the Forge extension logs.",
 };
 
 let snapshot = null;
 let refreshTimer = null;
 let lastRenderedLogText = "";
+let logFilter = localStorage.getItem("forgeHostLogFilter") || "all";
 let activeSettingsService = "webapi";
 let configDirty = false;
 let activeEditorPath = "";
@@ -443,17 +444,62 @@ function syncBulkActionsVisibility() {
     stopAllButton.disabled = !hasRunningService;
 }
 
+// Each log line starts with its source tag, such as "[icom:out]",
+// "[webapi:compose]" or "[arma:rpt]"; the filter matches the part before ":".
+function logLineService(line) {
+    const match = /^\[([a-z]+)/.exec(line);
+    return match ? match[1] : "host";
+}
+
 function renderLogs() {
     const output = document.getElementById("logOutput");
-    const nextLogText = snapshot.logs.length
-        ? snapshot.logs.join("\n")
-        : "No host logs yet.";
+    const lines =
+        logFilter === "all"
+            ? snapshot.logs
+            : snapshot.logs.filter((line) => logLineService(line) === logFilter);
+    const nextLogText = lines.length
+        ? lines.join("\n")
+        : logFilter === "all"
+          ? "No host logs yet."
+          : `No ${logFilterLabel()} logs yet.`;
+
+    document.querySelectorAll("[data-log-filter]").forEach((button) => {
+        const active = button.dataset.logFilter === logFilter;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+    document.getElementById("logCount").textContent =
+        `${lines.length} of ${snapshot.logs.length} lines`;
+
     if (nextLogText === lastRenderedLogText) return;
 
+    // Keep following new lines only when already at the bottom, so reading
+    // older output is not interrupted.
+    const atBottom =
+        lastRenderedLogText === "" ||
+        output.scrollHeight - output.scrollTop - output.clientHeight < 40;
     lastRenderedLogText = nextLogText;
     output.textContent = nextLogText;
-    output.scrollTop = output.scrollHeight;
+    if (atBottom) {
+        output.scrollTop = output.scrollHeight;
+    }
 }
+
+function logFilterLabel() {
+    const button = document.querySelector(
+        `[data-log-filter="${logFilter}"]`,
+    );
+    return button ? button.textContent : logFilter;
+}
+
+document.querySelectorAll("[data-log-filter]").forEach((button) => {
+    button.addEventListener("click", () => {
+        logFilter = button.dataset.logFilter;
+        localStorage.setItem("forgeHostLogFilter", logFilter);
+        lastRenderedLogText = "";
+        if (snapshot) renderLogs();
+    });
+});
 
 function renderError(error) {
     const message = String(error);

@@ -348,7 +348,7 @@ GVAR(Tablet) = createHashMapObject [[
             ["apps", _apps],
             ["activeApp", _self call ["getActiveApp", []]],
             ["player", if (isNull player) then { "" } else { name player }],
-            ["time", [daytime, "HH:MM"] call BFUNC(timeToString)],
+            ["time", [dayTime, "HH:MM"] call BFUNC(timeToString)],
             ["date", date select [0, 3]]
         ]
     }],

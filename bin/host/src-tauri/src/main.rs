@@ -1,19 +1,27 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-const LOG_LIMIT: usize = 500;
+/// Lines kept for the Logs tab, across all services.
+const LOG_LIMIT: usize = 5000;
+/// How often log files (Arma RPT, extension logs) are checked for new lines.
+const FILE_LOG_POLL: Duration = Duration::from_secs(1);
+/// Lines shown from a log file that already existed when Host started.
+const FILE_LOG_BACKLOG_LINES: usize = 20;
+/// Most bytes read from one log file per poll, so a flood cannot stall Host.
+const FILE_LOG_MAX_READ: u64 = 512 * 1024;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 const SURREAL_VERSION_URL: &str = "https://version.surrealdb.com";
@@ -200,9 +208,12 @@ struct Processes {
 
 struct AppState {
     config_path: PathBuf,
-    config: Mutex<HostConfig>,
+    config: Arc<Mutex<HostConfig>>,
     processes: Mutex<Processes>,
     logs: Arc<Mutex<VecDeque<String>>>,
+    /// Set while `docker compose down` runs, so the snapshot does not attach
+    /// a new log follower to containers that are going away.
+    webapi_stopping: AtomicBool,
 }
 
 fn main() {
@@ -242,11 +253,20 @@ impl AppState {
             );
         }
 
+        let config = Arc::new(Mutex::new(config));
+        let logs = Arc::new(Mutex::new(VecDeque::new()));
+        let config_dir = config_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+        spawn_file_log_follower(Arc::clone(&config), config_dir, Arc::clone(&logs));
+
         Self {
             config_path,
-            config: Mutex::new(config),
+            config,
             processes: Mutex::new(Processes::default()),
-            logs: Arc::new(Mutex::new(VecDeque::new())),
+            logs,
+            webapi_stopping: AtomicBool::new(false),
         }
     }
 }
@@ -273,12 +293,31 @@ async fn get_snapshot(state: tauri::State<'_, AppState>) -> Result<HostSnapshot,
 async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
     let config = current_config(state)?;
     let api_health = check_api_health(&config.api).await;
+    let config_dir = config_dir(state);
     let mut processes = state
         .processes
         .lock()
         .map_err(|_| "Process lock poisoned".to_string())?;
 
-    let config_dir = config_dir(state);
+    // Docker containers started outside Host (or before it opened) still get
+    // their logs followed once the API answers.
+    if config.webapi.mode == WebApiMode::Docker
+        && api_health.reachable
+        && !state.webapi_stopping.load(Ordering::SeqCst)
+        && webapi_problem(&config, &config_dir).is_none()
+    {
+        let follower_alive = processes
+            .webapi
+            .as_mut()
+            .is_some_and(|managed| matches!(managed.child.try_wait(), Ok(None)));
+        if !follower_alive {
+            processes.webapi = None;
+            if let Ok(folder) = webapi_folder(&config, &config_dir) {
+                processes.webapi = follow_docker_logs(&folder, &state.logs);
+            }
+        }
+    }
+
     let mut statuses = Vec::new();
     if config.webapi.mode == WebApiMode::Local {
         statuses.push(service_status(
@@ -1241,7 +1280,7 @@ async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), Strin
             .await
             .map_err(|error| format!("docker compose did not finish: {error}"))??;
 
-            // Follow the API container's log in the log panel.
+            // Follow the containers' logs in the log panel.
             let mut processes = state
                 .processes
                 .lock()
@@ -1250,13 +1289,7 @@ async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), Strin
                 let _ = previous.child.kill();
                 let _ = previous.child.wait();
             }
-            let mut follow = docker_compose(
-                &folder,
-                &["logs", "-f", "--no-color", "--tail", "20", "api"],
-            )?;
-            if let Ok(child) = spawn_logged(ServiceKind::WebApi, &mut follow, &state.logs) {
-                processes.webapi = Some(ManagedProcess { child });
-            }
+            processes.webapi = follow_docker_logs(&folder, &state.logs);
             Ok(())
         }
         WebApiMode::Local => {
@@ -1295,6 +1328,32 @@ async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), Strin
     }
 }
 
+/// `docker compose down`, after stopping the log follower (killing a process
+/// would leave the containers running).
+async fn stop_docker(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    // Stop following the log first, then take the stack down
+    // (killing a process would leave the containers running).
+    let follower = state
+        .processes
+        .lock()
+        .ok()
+        .and_then(|mut processes| processes.webapi.take());
+    if let Some(mut follower) = follower {
+        let _ = follower.child.kill();
+        let _ = follower.child.wait();
+    }
+    let folder = webapi_folder(config, &config_dir(state))?;
+    append_log(
+        &state.logs,
+        format!("[webapi] docker compose down in {}", folder.display()),
+    );
+    let command = docker_compose(&folder, &["down"])?;
+    let logs = Arc::clone(&state.logs);
+    tauri::async_runtime::spawn_blocking(move || run_logged(command, "webapi:compose", &logs))
+        .await
+        .map_err(|error| format!("docker compose did not finish: {error}"))?
+}
+
 async fn stop_webapi(state: &AppState, config: &HostConfig) -> Result<(), String> {
     match config.webapi.mode {
         WebApiMode::External => {
@@ -1302,31 +1361,239 @@ async fn stop_webapi(state: &AppState, config: &HostConfig) -> Result<(), String
         }
         WebApiMode::Local => stop_process(state, ServiceKind::WebApi),
         WebApiMode::Docker => {
-            // Stop following the log first, then take the stack down
-            // (killing a process would leave the containers running).
-            let follower = state
-                .processes
-                .lock()
-                .ok()
-                .and_then(|mut processes| processes.webapi.take());
-            if let Some(mut follower) = follower {
-                let _ = follower.child.kill();
-                let _ = follower.child.wait();
-            }
-            let folder = webapi_folder(config, &config_dir(state))?;
-            append_log(
-                &state.logs,
-                format!("[webapi] docker compose down in {}", folder.display()),
-            );
-            let command = docker_compose(&folder, &["down"])?;
-            let logs = Arc::clone(&state.logs);
-            tauri::async_runtime::spawn_blocking(move || {
-                run_logged(command, "webapi:compose", &logs)
-            })
-            .await
-            .map_err(|error| format!("docker compose did not finish: {error}"))?
+            state.webapi_stopping.store(true, Ordering::SeqCst);
+            let result = stop_docker(state, config).await;
+            state.webapi_stopping.store(false, Ordering::SeqCst);
+            result
         }
     }
+}
+
+/// Follows every container's log (`api` and `surrealdb`), starting with
+/// the last 20 lines. Lines keep compose's `service-1 |` prefix.
+fn follow_docker_logs(
+    folder: &Path,
+    logs: &Arc<Mutex<VecDeque<String>>>,
+) -> Option<ManagedProcess> {
+    let mut command = docker_compose(folder, &["logs", "-f", "--no-color", "--tail", "20"]).ok()?;
+    match spawn_logged(ServiceKind::WebApi, &mut command, logs) {
+        Ok(child) => Some(ManagedProcess { child }),
+        Err(error) => {
+            append_log(logs, format!("[webapi] cannot follow docker logs: {error}"));
+            None
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Log files: the Arma server RPT and the Forge extension logs
+// ---------------------------------------------------------------------------
+
+/// A group of log files to follow, tagged in the Logs tab.
+struct LogSource {
+    dir: PathBuf,
+    extension: &'static str,
+    /// Follow only the newest file (the RPT is new on every server start).
+    newest_only: bool,
+}
+
+/// Where the Arma server writes its logs, from `[arma]`: the RPT in the
+/// `-profiles=` folder (or `%LOCALAPPDATA%\Arma 3` without one), and the
+/// extension's `@forge_server\logs\*.log` under the Arma working directory.
+fn arma_log_sources(config: &HostConfig, config_dir: &Path) -> Vec<LogSource> {
+    let arma = &config.arma;
+    if !arma.enabled || arma.working_dir.trim().is_empty() {
+        return Vec::new();
+    }
+    let working_dir = resolve_optional_path(config_dir, &arma.working_dir);
+    let profiles = arma
+        .args
+        .iter()
+        .find_map(|arg| {
+            let lower = arg.to_ascii_lowercase();
+            lower
+                .starts_with("-profiles=")
+                .then(|| arg["-profiles=".len()..].trim_matches('"').to_string())
+        })
+        .map(|dir| resolve_optional_path(&working_dir, &dir))
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("Arma 3")));
+
+    let mut sources = Vec::new();
+    if let Some(dir) = profiles {
+        sources.push(LogSource {
+            dir,
+            extension: "rpt",
+            newest_only: true,
+        });
+    }
+    sources.push(LogSource {
+        dir: working_dir.join("@forge_server").join("logs"),
+        extension: "log",
+        newest_only: false,
+    });
+    sources
+}
+
+fn log_files(source: &LogSource) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(&source.dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case(source.extension))
+        })
+        .filter_map(|path| {
+            let modified = fs::metadata(&path).and_then(|meta| meta.modified()).ok()?;
+            Some((modified, path))
+        })
+        .collect();
+    if source.newest_only {
+        files.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+        files.truncate(1);
+    }
+    files.into_iter().map(|(_, path)| path).collect()
+}
+
+/// The Logs tab tag for a file: `arma:rpt` for the RPT, `arma:<category>`
+/// for an extension log such as `bank.log`.
+fn log_file_tag(path: &Path) -> String {
+    let is_rpt = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("rpt"));
+    if is_rpt {
+        return "arma:rpt".to_string();
+    }
+    let stem = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().to_string())
+        .unwrap_or_default();
+    format!("arma:{stem}")
+}
+
+/// Polls the Arma log files and appends new lines to the Logs tab. Files
+/// that existed when Host started show their last few lines; files that
+/// appear later (a new RPT after a restart) are read from the start.
+fn spawn_file_log_follower(
+    config: Arc<Mutex<HostConfig>>,
+    config_dir: PathBuf,
+    logs: Arc<Mutex<VecDeque<String>>>,
+) {
+    std::thread::spawn(move || {
+        let mut offsets: HashMap<PathBuf, u64> = HashMap::new();
+        let mut first_pass = true;
+        loop {
+            let sources = match config.lock() {
+                Ok(config) => arma_log_sources(&config, &config_dir),
+                Err(_) => return,
+            };
+            let mut seen = Vec::new();
+            for source in &sources {
+                for path in log_files(source) {
+                    let tag = log_file_tag(&path);
+                    let offset = match offsets.get(&path) {
+                        Some(offset) => *offset,
+                        None if first_pass => backlog_offset(&path),
+                        None => {
+                            if source.newest_only {
+                                append_log(&logs, format!("[{tag}] following {}", path.display()));
+                            }
+                            0
+                        }
+                    };
+                    let next = read_new_lines(&path, offset, |line| {
+                        append_log(&logs, format!("[{tag}] {line}"));
+                    });
+                    offsets.insert(path.clone(), next);
+                    seen.push(path);
+                }
+            }
+            // Forget files no longer followed (an older RPT), so they are
+            // read from the start if they come back.
+            offsets.retain(|path, _| seen.contains(path));
+            first_pass = false;
+            std::thread::sleep(FILE_LOG_POLL);
+        }
+    });
+}
+
+/// Where to start reading a file that existed before Host started: the
+/// start of its last few lines.
+fn backlog_offset(path: &Path) -> u64 {
+    let Ok(mut file) = fs::File::open(path) else {
+        return 0;
+    };
+    let Ok(len) = file.seek(SeekFrom::End(0)) else {
+        return 0;
+    };
+    let start = len.saturating_sub(16 * 1024);
+    let mut tail = Vec::new();
+    if file.seek(SeekFrom::Start(start)).is_err() || file.read_to_end(&mut tail).is_err() {
+        return len;
+    }
+    backlog_start(&tail, start, FILE_LOG_BACKLOG_LINES)
+}
+
+/// The file offset where the last `lines` complete lines of `tail` (which
+/// starts at file offset `start`) begin.
+fn backlog_start(tail: &[u8], start: u64, lines: usize) -> u64 {
+    let mut newlines = 0;
+    // Skip a trailing newline so it does not count as an empty line.
+    let end = tail
+        .len()
+        .saturating_sub(usize::from(tail.last() == Some(&b'\n')));
+    for index in (0..end).rev() {
+        if tail[index] == b'\n' {
+            newlines += 1;
+            if newlines == lines {
+                return start + index as u64 + 1;
+            }
+        }
+    }
+    start
+}
+
+/// Reads complete lines after `offset`, calling `emit` for each non-empty
+/// one, and returns the offset after the last complete line. A file that got
+/// shorter (truncated or replaced) is read again from the start.
+fn read_new_lines(path: &Path, offset: u64, mut emit: impl FnMut(&str)) -> u64 {
+    let Ok(mut file) = fs::File::open(path) else {
+        return offset;
+    };
+    let Ok(len) = file.seek(SeekFrom::End(0)) else {
+        return offset;
+    };
+    let offset = if len < offset { 0 } else { offset };
+    if len == offset || file.seek(SeekFrom::Start(offset)).is_err() {
+        return offset;
+    }
+    let mut buffer = Vec::new();
+    if file
+        .take(FILE_LOG_MAX_READ)
+        .read_to_end(&mut buffer)
+        .is_err()
+    {
+        return offset;
+    }
+    let Some(last_newline) = buffer.iter().rposition(|byte| *byte == b'\n') else {
+        // No complete line yet, unless one line is longer than a whole read.
+        if buffer.len() as u64 >= FILE_LOG_MAX_READ {
+            emit(String::from_utf8_lossy(&buffer).trim_end());
+            return offset + buffer.len() as u64;
+        }
+        return offset;
+    };
+    for line in String::from_utf8_lossy(&buffer[..last_newline]).lines() {
+        let line = line.trim_end();
+        if !line.is_empty() {
+            emit(line);
+        }
+    }
+    offset + last_newline as u64 + 1
 }
 
 fn check_health(host: &str, port: u16) -> (bool, Option<u32>) {
@@ -1709,5 +1976,69 @@ note = "kept"
         fs::write(dir.join(".env"), "SURREAL_PASSWORD=s3cret\n").unwrap();
         assert!(read_api_env(&dir).is_ok());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backlog_starts_at_the_last_lines() {
+        let tail = b"one\ntwo\nthree\nfour\n";
+        assert_eq!(backlog_start(tail, 100, 2), 100 + 8); // "three\nfour\n"
+        assert_eq!(backlog_start(tail, 100, 10), 100);
+        assert_eq!(backlog_start(b"no newline", 5, 2), 5);
+    }
+
+    #[test]
+    fn new_lines_are_read_once_and_partial_lines_wait() {
+        let dir = std::env::temp_dir().join(format!("forge-host-logs-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bank.log");
+        fs::write(&path, "first\n\nsecond\npart").unwrap();
+
+        let mut lines = Vec::new();
+        let offset = read_new_lines(&path, 0, |line| lines.push(line.to_string()));
+        assert_eq!(lines, ["first", "second"]);
+        assert_eq!(offset, 14);
+
+        lines.clear();
+        assert_eq!(
+            read_new_lines(&path, offset, |line| lines.push(line.to_string())),
+            14
+        );
+        assert!(lines.is_empty());
+
+        fs::write(&path, "first\n\nsecond\npartial done\n").unwrap();
+        let offset = read_new_lines(&path, offset, |line| lines.push(line.to_string()));
+        assert_eq!(lines, ["partial done"]);
+
+        // A replaced, shorter file is read from the start.
+        lines.clear();
+        fs::write(&path, "new\n").unwrap();
+        read_new_lines(&path, offset, |line| lines.push(line.to_string()));
+        assert_eq!(lines, ["new"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn arma_log_sources_follow_profiles_and_extension_logs() {
+        let mut config: HostConfig = toml::from_str(LEGACY).unwrap();
+        config.arma.enabled = true;
+        config.arma.working_dir = r"D:\Arma 3".to_string();
+        config.arma.args = vec![
+            "-port=2302".to_string(),
+            "-profiles=serverprofiles".to_string(),
+        ];
+        let sources = arma_log_sources(&config, Path::new(r"C:\config"));
+        assert_eq!(sources.len(), 2);
+        assert_eq!(sources[0].dir, Path::new(r"D:\Arma 3\serverprofiles"));
+        assert!(sources[0].newest_only);
+        assert_eq!(sources[1].dir, Path::new(r"D:\Arma 3\@forge_server\logs"));
+
+        config.arma.enabled = false;
+        assert!(arma_log_sources(&config, Path::new(r"C:\config")).is_empty());
+
+        assert_eq!(
+            log_file_tag(Path::new("x/arma3server_x64_2026.rpt")),
+            "arma:rpt"
+        );
+        assert_eq!(log_file_tag(Path::new("x/bank.log")), "arma:bank");
     }
 }
