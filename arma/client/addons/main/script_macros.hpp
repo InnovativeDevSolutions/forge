@@ -155,3 +155,13 @@
 #define TYPE_VEST 701
 #define TYPE_UNIFORM 801
 #define TYPE_BACKPACK 901
+
+// Tablet screen box (forge_client_tablet), in GUI coordinates. The screen is
+// a fixed 1280x800 px (16:10), centred, and scales down (keeping 16:10) only
+// when the window cannot fit it plus its 50 px frame in 95% of the window.
+// The tablet frame, home screen and every tablet app's controls use these,
+// so they always line up. Use them inside QUOTE(): x = QUOTE(TABLET_SCREEN_X);
+#define TABLET_SCREEN_W ((1280 * pixelW) min ((safeZoneW * 0.95) - (100 * pixelW)) min (((((safeZoneH * 0.95) / pixelH) - 100) * 1.6) * pixelW))
+#define TABLET_SCREEN_H ((TABLET_SCREEN_W / pixelW / 1.6) * pixelH)
+#define TABLET_SCREEN_X (safeZoneX + ((safeZoneW - TABLET_SCREEN_W) / 2))
+#define TABLET_SCREEN_Y (safeZoneY + ((safeZoneH - TABLET_SCREEN_H) / 2))

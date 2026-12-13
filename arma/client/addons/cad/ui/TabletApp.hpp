@@ -1,5 +1,13 @@
 // CAD as a tablet app: the app entry and the controls it adds to the tablet
 // display (forge_client_tablet). Positions are inside the tablet screen box.
+//
+// Sizes are in screen pixels (pixelW/pixelH), like the pages drawn inside
+// them, so the layout is the same at every Interface Size: a 56px top bar
+// (its control is 130px so dropdowns can open over the map), a 30px bottom
+// bar, and a side panel 24% of the screen wide, kept between 300 and 440px.
+// The screen box is TABLET_SCREEN_* (main/script_macros.hpp).
+
+#define CAD_SIDE_W (((TABLET_SCREEN_W * 0.24) max (300 * pixelW)) min (440 * pixelW))
 class CfgForgeTablet {
     class Apps {
         class cad {
@@ -17,10 +25,10 @@ class RscTablet {
     class controlsBackground {
         class CadMap: RscMapControl {
             idc = 1001;
-            x = "safeZoneX + (safeZoneW * 0.1)";  // 10% margin (80% width centered)
-            y = "safeZoneY + (safeZoneH * 0.1) + 0.10372";  // 10% margin + 56px visible top bar
-            w = "safeZoneW * 0.8";  // 80% width
-            h = "(safeZoneH * 0.8) - 0.10372 - 0.0556";  // 80% height minus visible top and bottom bars
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y + (56 * pixelH));  // Below the visible top bar
+            w = QUOTE(TABLET_SCREEN_W);
+            h = QUOTE(TABLET_SCREEN_H - (86 * pixelH));  // Minus the 56px top and 30px bottom bars
             
             // Map specific settings
             maxSatelliteAlpha = 0.85;
@@ -64,10 +72,10 @@ class RscTablet {
         class CadTopBar: RscText {
             type = 106;
             idc = 1002;
-            x = "safeZoneX + (safeZoneW * 0.1)";
-            y = "safeZoneY + (safeZoneH * 0.1)";
-            w = "safeZoneW * 0.8";
-            h = "0.24076";  // 130px, allows dropdowns to open over the map
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y);
+            w = QUOTE(TABLET_SCREEN_W);
+            h = "130 * pixelH";  // 56px bar plus room for dropdowns over the map
             colorBackground[] = {0, 0, 0, 0};
         };
         
@@ -75,10 +83,10 @@ class RscTablet {
         class CadBottomBar: RscText {
             type = 106;
             idc = 1003;
-            x = "safeZoneX + (safeZoneW * 0.1)";
-            y = "safeZoneY + (safeZoneH * 0.9) - 0.0556";
-            w = "safeZoneW * 0.8";
-            h = "0.0556";  // 30px
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y + TABLET_SCREEN_H - (30 * pixelH));
+            w = QUOTE(TABLET_SCREEN_W);
+            h = "30 * pixelH";
             colorBackground[] = {0, 0, 0, 0};
         };
         
@@ -86,20 +94,20 @@ class RscTablet {
         class CadSidePanel: RscText {
             type = 106;
             idc = 1005;
-            x = "safeZoneX + (safeZoneW * 0.1) + (safeZoneW * 0.8) - 0.5550";  // Right edge of 80% box minus panel width
-            y = "safeZoneY + (safeZoneH * 0.1) + 0.10372";  // Below visible top bar
-            w = "0.5550";  // Wider panel for four-tab operations layout
-            h = "(safeZoneH * 0.8) - 0.10372 - 0.0556";  // Full height minus visible bars
+            x = QUOTE(TABLET_SCREEN_X + TABLET_SCREEN_W - CAD_SIDE_W);  // Right edge of the screen minus the panel width
+            y = QUOTE(TABLET_SCREEN_Y + (56 * pixelH));  // Below the visible top bar
+            w = QUOTE(CAD_SIDE_W);  // 24% of the screen, 300-440px
+            h = QUOTE(TABLET_SCREEN_H - (86 * pixelH));  // Full height minus the bars
             colorBackground[] = {0, 0, 0, 0};
         };
 
         class CadDispatcher: RscText {
             type = 106;
             idc = 1006;
-            x = "safeZoneX + (safeZoneW * 0.1)";
-            y = "safeZoneY + (safeZoneH * 0.1) + 0.10372";
-            w = "safeZoneW * 0.8";
-            h = "(safeZoneH * 0.8) - 0.10372 - 0.0556";
+            x = QUOTE(TABLET_SCREEN_X);
+            y = QUOTE(TABLET_SCREEN_Y + (56 * pixelH));
+            w = QUOTE(TABLET_SCREEN_W);
+            h = QUOTE(TABLET_SCREEN_H - (86 * pixelH));
             colorBackground[] = {0, 0, 0, 0};
         };
     };

@@ -40,16 +40,27 @@ An app is a client addon that lists `forge_client_tablet` in
        };
    };
    ```
-2. Adds its controls to the tablet display, inside the screen box
-   (`safeZoneX + safeZoneW * 0.1`, `safeZoneY + safeZoneH * 0.1`,
-   `safeZoneW * 0.8` by `safeZoneH * 0.8`):
+2. Adds its controls to the tablet display, inside the screen box. The
+   screen is a fixed 1280x800 px (16:10), centred, scaled down (keeping
+   16:10) only when the window is too small to fit it with its frame. Use the
+   `TABLET_SCREEN_X/Y/W/H` macros from `main/script_macros.hpp` so the app
+   lines up with the tablet at every resolution:
    ```cpp
    class RscTablet {
        class controls {
-           class MyAppBrowser: RscText { type = 106; idc = 1501; ... };
+           class MyAppBrowser: RscText {
+               type = 106;
+               idc = 1501;
+               x = QUOTE(TABLET_SCREEN_X);
+               y = QUOTE(TABLET_SCREEN_Y);
+               w = QUOTE(TABLET_SCREEN_W);
+               h = QUOTE(TABLET_SCREEN_H);
+           };
        };
    };
    ```
+   Pages inside should fit 1280x800 and still work down to about 930x580
+   (a 1280x720 window).
    Use idcs that no other app uses. The tablet's own are 1007, 1100 and 1101;
    the CAD uses 1001–1006, the org app 1201, the chat 1301 and the mail 1401.
 3. Provides the handler, called as `[action, display]`:

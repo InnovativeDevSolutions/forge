@@ -9,13 +9,11 @@
     --accent: rgba(214, 227, 241, 0.98);
 
     /*
-     * Visible bar height. The TopBarBrowser control is 0.24076 units tall
-     * (extra room so dropdowns can open over the map) while the dialog only
-     * reserves 0.10372 units for the bar (see RscMapUI.hpp). 0.10372 / 0.24076
-     * = 43.08% of the control, at any resolution or UI scale. A fixed 60px
-     * overran that space and slid under the side panel.
+     * Visible bar height. The CadTopBar control is 130px tall (extra room so
+     * dropdowns can open over the map) while the map and side panel start
+     * 56px down (see ui/TabletApp.hpp). Keep the two in step.
      */
-    --bar-height: calc(100vh * 0.4308);
+    --bar-height: 56px;
 }
 
 html,
