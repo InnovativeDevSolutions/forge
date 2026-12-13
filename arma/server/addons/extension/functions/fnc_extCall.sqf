@@ -4,15 +4,23 @@
  * File: fnc_extCall.sqf
  * Author: IDSolutions
  * Date: 2026-01-03
- * Last Update: 2026-04-28
+ * Last Update: 2026-12-13
  * Public: No
  *
  * Description:
  *     Call Forge Server extension.
  *
+ *     With Async set and a script that can suspend (spawned, not an event
+ *     handler), the command runs on the extension's runtime instead of the
+ *     game thread (transport:invoke_async) and this script waits for the
+ *     result. Use it for commands that talk to forge-webapi, which otherwise
+ *     freeze the whole server for the length of the HTTP request. Where the
+ *     script cannot suspend, the call is made directly as before.
+ *
  * Parameter(s):
  *     0: Function name to call <STRING>
  *     1: Arguments to pass to function <ARRAY>
+ *     2: Async: run off the game thread when the script can suspend <BOOL> (default: false)
  *
  * Returns:
  *     Extension result <ARRAY>
@@ -20,9 +28,10 @@
  *
  * Example(s):
  *     ["icom:connect", ["127.0.0.1:9090", "server_1"]] call forge_x_component_fnc_extCall params ["_result", "_isSuccess"];
+ *     [] spawn { ["phone:emails:list", [_uid], true] call forge_server_extension_fnc_extCall };
  */
 
-params [["_function", "", [""]], ["_arguments", [], [[]]]];
+params [["_function", "", [""]], ["_arguments", [], [[]]], ["_async", false, [false]]];
 
 private _quietFunctionLogs = [
     "task:defuse:get",
@@ -38,6 +47,9 @@ private _chunkPrefix = "FORGE_TRANSPORT_CHUNK:";
 private _chunkPrefixLength = count toArray _chunkPrefix;
 private _unsupportedRoutePrefix = "Error: Unsupported transport route";
 private _requestChunkSize = 12000;
+// Longer than the extension's HTTP timeout (10 s by default), so a slow API
+// still answers before the wait gives up.
+private _asyncTimeout = 30;
 // Keep bootstrap create/update calls on the direct extension path by default.
 // Actor/bank initialization payloads are small enough for normal callExtension
 // usage, and their correctness depends on preserving the native argument shape
@@ -115,22 +127,18 @@ private _buildTransportArgumentsJson = {
         _rawArguments = [_rawArguments];
     };
 
+    // Every argument as a string, as a direct callExtension would pass it.
+    // No exitWith here: inside apply it ends the whole loop, which kept only
+    // the first argument.
     private _stringArguments = _rawArguments apply {
-        if (_x isEqualType "") exitWith { _x };
-        if (_x isEqualType true) exitWith { ["false", "true"] select _x };
-        str _x
+        switch (true) do {
+            case (_x isEqualType ""): { _x };
+            case (_x isEqualType true): { ["false", "true"] select _x };
+            default { str _x };
+        }
     };
 
-    if !(_stringArguments isEqualType []) then {
-        _stringArguments = [_stringArguments];
-    };
-
-    private _encodedArguments = [];
-    {
-        _encodedArguments pushBack (toJSON _x);
-    } forEach _stringArguments;
-
-    format ["[%1]", _encodedArguments joinString ","]
+    toJSON _stringArguments
 };
 
 if (_functionLower in ["status", "version"]) exitWith {
@@ -140,10 +148,11 @@ if (_functionLower in ["status", "version"]) exitWith {
 private _argumentsJson = _arguments call _buildTransportArgumentsJson;
 private _usesTransportResponse = _functionLower in _transportResponseFunctions;
 private _usesChunkedRequest = (count toArray _argumentsJson) > _requestChunkSize;
+private _isAsync = _async && { canSuspend };
 
-// Most calls should stay direct unless they either need chunked response
-// assembly or the request body is large enough to require staging.
-if !(_usesTransportResponse || { _usesChunkedRequest }) exitWith {
+// Most calls should stay direct unless they run async, need chunked response
+// assembly, or the request body is large enough to require staging.
+if !(_isAsync || { _usesTransportResponse } || { _usesChunkedRequest }) exitWith {
     [_function, _arguments] call _callExtensionCommand
 };
 
@@ -165,7 +174,47 @@ if (_usesChunkedRequest) then {
     _transportArguments = _stagedTransportArguments;
 };
 
+private _ticket = "";
+if (_isAsync) then {
+    // Taken in one unscheduled step, so two waiting scripts never share a ticket.
+    isNil {
+        if (isNil QGVAR(asyncPending)) then { GVAR(asyncPending) = createHashMap; };
+        if (isNil QGVAR(asyncResults)) then { GVAR(asyncResults) = createHashMap; };
+        GVAR(asyncTicket) = (missionNamespace getVariable [QGVAR(asyncTicket), 0]) + 1;
+        _ticket = format ["async_%1", GVAR(asyncTicket)];
+        GVAR(asyncPending) set [_ticket, diag_tickTime];
+    };
+    _transportCommand = _transportCommand + "_async";
+    _transportArguments = [_ticket] + _transportArguments;
+};
+
 [_transportCommand, _transportArguments] call _callExtensionCommand params ["_result", "_success"];
+
+// An extension without the async commands (or a rejected call): run it the
+// normal way instead.
+if (_isAsync && { !_success || { _result isNotEqualTo "OK" } }) exitWith {
+    GVAR(asyncPending) deleteAt _ticket;
+    ["WARNING", format ["Async %1 was refused (%2); calling it directly", _function, _result], nil, nil] call EFUNC(common,log);
+    [_function, _arguments, false] call FUNC(extCall)
+};
+
+if (_isAsync) then {
+
+    private _deadline = diag_tickTime + _asyncTimeout;
+    waitUntil { _ticket in GVAR(asyncResults) || { diag_tickTime > _deadline } };
+
+    private _asyncResult = GVAR(asyncResults) deleteAt _ticket;
+    if (isNil "_asyncResult") then {
+        // onAsync drops (and clears) a result that arrives after this.
+        GVAR(asyncPending) deleteAt _ticket;
+        ["WARNING", format ["%1 did not answer within %2 seconds", _function, _asyncTimeout], nil, nil] call EFUNC(common,log);
+        _result = format ["Error: %1 timed out", _function];
+        _success = false;
+    } else {
+        _result = _asyncResult;
+        _success = true;
+    };
+};
 
 if (
     _success

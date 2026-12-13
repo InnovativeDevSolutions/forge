@@ -23,6 +23,24 @@ routed through `transport:invoke` or staged transport requests.
 The wrapper falls back to direct calls if the transport route is unsupported and
 the request was not chunked.
 
+## Async Calls
+`[_function, _arguments, true] call EFUNC(extension,extCall)` runs the command
+on the extension's runtime (`transport:invoke_async`) and waits for the result
+without holding the game thread. Use it for commands that talk to forge-webapi
+(phone, cold org/actor/bank reads): a direct call freezes the whole server for
+the length of the HTTP request.
+
+- It only takes effect in a script that can suspend (`spawn`); in an event
+  handler or other unscheduled code the call is made directly as before.
+- The result comes back through `fnc_onAsync.sqf`, called by
+  `forge_server_main`'s `ExtensionCallback` handler. Large results use the
+  same chunked transport as `transport:invoke`.
+- A call with no answer after 30 seconds returns `Error: <function> timed
+  out`; a late answer is dropped.
+- An extension build without the async commands is called directly instead.
+- Calls run in parallel, so two async calls for the same player can finish
+  in either order.
+
 ## Notes
 Domain addons should call `EFUNC(extension,extCall)` instead of calling the
 extension directly. This keeps response handling, chunking, and error logging

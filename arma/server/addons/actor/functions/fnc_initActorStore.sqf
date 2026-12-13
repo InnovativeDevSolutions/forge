@@ -226,7 +226,11 @@ GVAR(ActorBaseStore) = compileFinal createHashMapFromArray [
 
         if (_uid isEqualTo "") exitWith { false };
 
-        _self call ["sendNewActorWelcomeComms", [_uid, _actor]];
+        // Phone setup and the welcome mail talk to forge-webapi: send them in
+        // the background so the join does not wait on the API.
+        [_uid, _actor] spawn {
+            GVAR(ActorStore) call ["sendNewActorWelcomeComms", _this];
+        };
 
         true
     }],

@@ -3,8 +3,17 @@
 //! This module provides a routed invoke path that accepts JSON-encoded string
 //! arguments, supports request staging for large payloads, and stores oversized
 //! responses in memory for chunked retrieval by SQF.
+//!
+//! `invoke_async` / `invoke_stored_async` run the same routed command on the
+//! runtime instead of the game thread. They return `OK` at once; when the
+//! command finishes the extension calls back into SQF
+//! (`forge_server_extension_fnc_onAsync`) with `[ticket, result]`, where
+//! `result` is what `invoke` would have returned (a chunk envelope when the
+//! response is large). Commands that talk to forge-webapi (phone, cold
+//! org/actor/bank reads) otherwise hold the whole server for the length of
+//! the HTTP request.
 
-use arma_rs::{CallContext, Group};
+use arma_rs::{CallContext, Context, Group};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,6 +25,12 @@ use routes::route_command;
 
 const CHUNK_PREFIX: &str = "FORGE_TRANSPORT_CHUNK:";
 const RESPONSE_CHUNK_SIZE: usize = 12_000;
+
+/// Callback name and SQF function async results are delivered to. The name
+/// is not `icom`, so `forge_server_main`'s `ExtensionCallback` handler calls
+/// the function with the parsed JSON array as its arguments.
+const ASYNC_CALLBACK_NAME: &str = "forge_server";
+const ASYNC_CALLBACK_FUNCTION: &str = "forge_server_extension_fnc_onAsync";
 
 static REQUEST_STORE: LazyLock<StdMutex<HashMap<String, String>>> =
     LazyLock::new(|| StdMutex::new(HashMap::new()));
@@ -35,6 +50,8 @@ pub fn group() -> Group {
     Group::new()
         .command("invoke", invoke)
         .command("invoke_stored", invoke_stored)
+        .command("invoke_async", invoke_async)
+        .command("invoke_stored_async", invoke_stored_async)
         .group(
             "request",
             Group::new()
@@ -94,6 +111,71 @@ fn invoke_stored(call_context: CallContext, function_name: String, transfer_id: 
     };
 
     invoke_internal(call_context, function_name, arguments_json)
+}
+
+/// `transport:invoke_async [ticket, function, argumentsJson]`.
+fn invoke_async(
+    ctx: Context,
+    call_context: CallContext,
+    ticket: String,
+    function_name: String,
+    arguments_json: String,
+) -> String {
+    spawn_invoke(ctx, call_context, ticket, function_name, arguments_json)
+}
+
+/// `transport:invoke_stored_async [ticket, function, transferId]` — like
+/// `invoke_async`, with arguments staged through `transport:request:append`.
+fn invoke_stored_async(
+    ctx: Context,
+    call_context: CallContext,
+    ticket: String,
+    function_name: String,
+    transfer_id: String,
+) -> String {
+    if ticket.trim().is_empty() {
+        return "Error: async invoke needs a ticket".to_string();
+    }
+    let Some(arguments_json) = REQUEST_STORE.lock().unwrap().remove(&transfer_id) else {
+        return format!("Error: Request transfer '{transfer_id}' was not found");
+    };
+
+    spawn_invoke(ctx, call_context, ticket, function_name, arguments_json)
+}
+
+/// Queue the routed command on the runtime and return `OK`, or `Error: ...`
+/// when the call is invalid (no callback is sent then).
+fn spawn_invoke(
+    ctx: Context,
+    call_context: CallContext,
+    ticket: String,
+    function_name: String,
+    arguments_json: String,
+) -> String {
+    let ticket = ticket.trim().to_string();
+    if ticket.is_empty() {
+        return "Error: async invoke needs a ticket".to_string();
+    }
+
+    crate::RUNTIME.spawn_blocking(move || {
+        let result = invoke_internal(call_context, function_name.clone(), arguments_json);
+        let payload = serde_json::json!([ticket, result]);
+        if let Err(error) = ctx.callback_data(
+            ASYNC_CALLBACK_NAME,
+            ASYNC_CALLBACK_FUNCTION,
+            payload.to_string(),
+        ) {
+            crate::log::log(
+                "transport",
+                "ERROR",
+                &format!(
+                    "Could not deliver the {function_name} result for ticket {ticket}: {error}"
+                ),
+            );
+        }
+    });
+
+    "OK".to_string()
 }
 
 fn invoke_internal(
@@ -193,4 +275,82 @@ fn split_string_chunks(input: &str, max_bytes: usize) -> Vec<String> {
 
     chunks.push(input[chunk_start..].to_string());
     chunks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arma_rs::Extension;
+    use std::time::Duration;
+
+    fn extension() -> arma_rs::testing::Extension {
+        Extension::build()
+            .group("transport", group())
+            .finish()
+            .testing()
+    }
+
+    #[test]
+    fn async_invoke_needs_a_ticket() {
+        let (result, _) = extension().call(
+            "transport:invoke_async",
+            Some(vec![
+                "\"\"".to_string(),
+                "\"phone:init\"".to_string(),
+                "\"[]\"".to_string(),
+            ]),
+        );
+        assert!(result.starts_with("Error:"), "{result}");
+    }
+
+    #[test]
+    fn async_invoke_returns_ok_then_calls_back_with_the_result() {
+        let ext = extension();
+        let (result, _) = ext.call(
+            "transport:invoke_async",
+            Some(vec![
+                "\"t1\"".to_string(),
+                "\"nope:missing\"".to_string(),
+                "\"[]\"".to_string(),
+            ]),
+        );
+        assert_eq!(result, "OK");
+
+        let delivered = ext.callback_handler(
+            |name, func, data| {
+                assert_eq!(name, ASYNC_CALLBACK_NAME);
+                assert_eq!(func, ASYNC_CALLBACK_FUNCTION);
+                let Some(arma_rs::Value::String(data)) = data else {
+                    return arma_rs::testing::Result::Err("no data".to_string());
+                };
+                arma_rs::testing::Result::Ok(data)
+            },
+            Duration::from_secs(5),
+        );
+        let arma_rs::testing::Result::Ok(data) = delivered else {
+            panic!("no async callback arrived");
+        };
+        let payload: serde_json::Value = serde_json::from_str(&data).unwrap();
+        assert_eq!(payload[0], "t1");
+        assert!(
+            payload[1]
+                .as_str()
+                .unwrap()
+                .starts_with("Error: Unsupported transport route"),
+            "{payload}"
+        );
+    }
+
+    #[test]
+    fn stored_async_invoke_reports_a_missing_transfer() {
+        let (result, _) = extension().call(
+            "transport:invoke_stored_async",
+            Some(vec![
+                "\"t2\"".to_string(),
+                "\"phone:init\"".to_string(),
+                "\"req_missing\"".to_string(),
+            ]),
+        );
+        assert!(result.contains("was not found"), "{result}");
+    }
 }
