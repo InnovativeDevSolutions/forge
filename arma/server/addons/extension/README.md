@@ -41,6 +41,29 @@ the length of the HTTP request.
 - Calls run in parallel, so two async calls for the same player can finish
   in either order.
 
+Commands that always make an HTTP request run async without the flag
+whenever the script can suspend: `actor:exists`, `actor:create`,
+`bank:exists`, `bank:create`, `org:exists`, `org:create`, `org:delete`,
+`org:hot:register`, `org:hot:disband`, `owned:garage:exists`,
+`owned:garage:hot:init`, `owned:locker:exists` and `owned:locker:hot:init`
+(`_apiCommands` in `fnc_extCall.sqf`). Hot-state calls stay direct: they are
+answered from memory once `preload` has loaded the player, and saves go
+through the background persistence queue.
+
+Where these run scheduled:
+
+- A store `init` waiting on `preload` runs in a spawned script
+  (`fnc_onPreload.sqf`), so a new player's `exists`/`create` calls don't stall
+  the server.
+- The org create and disband handlers run spawned, one at a time per player.
+- The phone's handlers run spawned (see the phone README).
+
+Money handlers (checkout, payroll, transfers, credit lines) stay unscheduled
+on purpose: they only touch hot state, and running them spawned would let two
+of them interleave between reading and writing a balance. Code that waits on
+an async call must not restore balances it read before the wait; the org
+registration fee, for example, is refunded by adding the amount back.
+
 ## Notes
 Domain addons should call `EFUNC(extension,extCall)` instead of calling the
 extension directly. This keeps response handling, chunking, and error logging

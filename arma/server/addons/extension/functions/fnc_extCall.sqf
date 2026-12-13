@@ -17,6 +17,10 @@
  *     freeze the whole server for the length of the HTTP request. Where the
  *     script cannot suspend, the call is made directly as before.
  *
+ *     Commands that always go to forge-webapi (creating, checking for and
+ *     deleting records; see _apiCommands) run async whenever the script can
+ *     suspend, without the flag.
+ *
  * Parameter(s):
  *     0: Function name to call <STRING>
  *     1: Arguments to pass to function <ARRAY>
@@ -148,7 +152,17 @@ if (_functionLower in ["status", "version"]) exitWith {
 private _argumentsJson = _arguments call _buildTransportArgumentsJson;
 private _usesTransportResponse = _functionLower in _transportResponseFunctions;
 private _usesChunkedRequest = (count toArray _argumentsJson) > _requestChunkSize;
-private _isAsync = _async && { canSuspend };
+// Commands that always make an HTTP request to forge-webapi. Hot-state reads
+// and writes are answered from memory (saves are queued), so they stay direct.
+private _apiCommands = [
+    "actor:exists", "actor:create",
+    "bank:exists", "bank:create",
+    "org:exists", "org:create", "org:delete",
+    "org:hot:register", "org:hot:disband",
+    "owned:garage:exists", "owned:garage:hot:init",
+    "owned:locker:exists", "owned:locker:hot:init"
+];
+private _isAsync = (_async || { _functionLower in _apiCommands }) && { canSuspend };
 
 // Most calls should stay direct unless they run async, need chunked response
 // assembly, or the request body is large enough to require staging.

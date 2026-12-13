@@ -24,15 +24,22 @@ Built and deployed, but not yet tried in Arma:
 - Chat: the new top bar and close button.
 - Phone: new emails and texts show the real date and time; opening a
   conversation clears its unread count and it stays cleared after a resync.
+- Async: a new player joining (fresh database), creating an organization
+  (and a double click on create), disbanding one, and the registration fee
+  refund when creation fails.
 
-## Async extension calls beyond the phone
+## Async extension calls: what is left
 
-Only the phone stores pass `true` to `extCall`, so only they wait off the
-game thread. Cold calls in other stores still block the server while
-forge-webapi answers, for example `actor:exists` and `actor:create` in
-`fnc_initActorStore.sqf`, and the bank and org existence, create and delete
-calls. Move them to async where the caller can suspend (spawned event
-handlers), the same way as the phone.
+Join (new players' create calls), org create and disband, and the virtual
+garage and arsenal setup now wait on forge-webapi off the game thread (see
+the extension README). Still direct:
+
+- The default org check at server start (`fnc_initOrgStore.sqf`), which runs
+  once in unscheduled code.
+- Bank `init` from the org payload builder and other unscheduled callers;
+  these are answered from memory when the player was preloaded.
+- A hot-state miss (data not preloaded, such as an org nobody online belongs
+  to) still loads from forge-webapi on the game thread.
 
 ## Extension lint
 
