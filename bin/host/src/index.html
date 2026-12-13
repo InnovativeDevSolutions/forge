@@ -129,6 +129,20 @@
                 </section>
 
                 <section id="logsView" class="view">
+                    <div
+                        id="logFilters"
+                        class="log-filters"
+                        role="group"
+                        aria-label="Show logs from"
+                    >
+                        <button type="button" data-log-filter="all">All</button>
+                        <button type="button" data-log-filter="host">Host</button>
+                        <button type="button" data-log-filter="webapi">Forge API</button>
+                        <button type="button" data-log-filter="surrealdb">SurrealDB</button>
+                        <button type="button" data-log-filter="icom">ICOM</button>
+                        <button type="button" data-log-filter="arma">Arma</button>
+                        <span id="logCount" class="log-count"></span>
+                    </div>
                     <div id="logOutput" class="log-output"></div>
                 </section>
             </section>

@@ -1105,3 +1105,46 @@ button.icon-button {
 .settings-panel + .settings-panel {
     margin-top: 18px;
 }
+
+/* Logs: one button per service above the output. */
+#logsView.active {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100vh;
+    box-sizing: border-box;
+}
+
+#logsView .log-output {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+}
+
+.log-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.log-filters button {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+    background: rgba(0, 0, 0, 0.45);
+    color: var(--text-secondary);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.log-filters button.active {
+    background: rgba(253, 230, 138, 0.16);
+    border-color: rgba(253, 230, 138, 0.58);
+    color: var(--text-primary, #fde68a);
+}
+
+.log-count {
+    margin-left: auto;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
