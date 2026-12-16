@@ -88,7 +88,8 @@ private _display = [
         ["weapons", _weaponRewards],
         ["vehicles", _vehicleRewards],
         ["special", _specialRewards]
-    ] + _taskChainParams)
+    ] + _taskChainParams),
+    _logic getVariable ["RequiredReputation", 0]
 ] call FUNC(startTask);
 
 deleteVehicle _logic;

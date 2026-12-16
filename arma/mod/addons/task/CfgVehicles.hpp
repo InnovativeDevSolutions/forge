@@ -72,6 +72,13 @@ class CfgVehicles {
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_Attack_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Attack_EndSuccess";
                 displayName = "End on Success";
@@ -352,6 +359,13 @@ class CfgVehicles {
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_Defend_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Defend_EndSuccess";
                 displayName = "End on Success";
@@ -456,6 +470,13 @@ class CfgVehicles {
                 property = "FORGE_Module_Defuse_RatingSuccess";
                 displayName = "Rating Gain";
                 tooltip = "Amount of rating gained on success";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_Defuse_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
@@ -570,6 +591,13 @@ class CfgVehicles {
                 property = "FORGE_Module_Destroy_RatingSuccess";
                 displayName = "Rating Gain";
                 tooltip = "Amount of rating gained on success";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_Destroy_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
@@ -691,6 +719,13 @@ class CfgVehicles {
                 property = "FORGE_Module_Hostage_RatingSuccess";
                 displayName = "Rating Gain";
                 tooltip = "Amount of rating gained on success";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_Hostage_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
@@ -840,6 +875,13 @@ class CfgVehicles {
                 property = "FORGE_Module_Delivery_RatingSuccess";
                 displayName = "Rating Gain";
                 tooltip = "Amount of rating gained on success";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_Delivery_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
@@ -996,6 +1038,13 @@ class CfgVehicles {
                 property = "FORGE_Module_HVT_RatingSuccess";
                 displayName = "Rating Gain";
                 tooltip = "Amount of rating gained on success";
+                typeName = "NUMBER";
+                defaultValue = 0;
+            };
+            class RequiredReputation: Edit {
+                property = "FORGE_Module_HVT_RequiredReputation";
+                displayName = "Required Reputation";
+                tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
             };

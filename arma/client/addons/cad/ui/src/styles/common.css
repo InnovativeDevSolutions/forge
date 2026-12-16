@@ -80,3 +80,40 @@ body {
     border-radius: 999px;
     border: 2px solid rgba(18, 36, 57, 0.03);
 }
+
+/* Contract reputation requirement */
+.rep-req {
+    display: inline-block;
+    padding: 1px 7px;
+    border: 1px solid rgba(39, 90, 140, 0.3);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.rep-req.is-locked {
+    border-color: rgba(163, 58, 58, 0.35);
+    background: rgba(163, 58, 58, 0.1);
+    color: var(--danger);
+}
+
+.task-card.is-locked {
+    opacity: 0.72;
+}
+
+.rep-lock-note {
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border-left: 3px solid var(--danger);
+    background: rgba(163, 58, 58, 0.08);
+    color: var(--danger);
+    font-size: 11px;
+}
+
+.dispatch-select option:disabled {
+    color: var(--muted2);
+}

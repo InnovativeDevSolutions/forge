@@ -18,6 +18,25 @@ window.mapUI = {
         const safePosition = Array.isArray(position) ? position : [0, 0, 0];
         return `X: ${this.formatGridCoordinate(safePosition[0])} Y: ${this.formatGridCoordinate(safePosition[1])}`;
     },
+    // Org reputation a contract asks for; 0 when anyone can take it.
+    requiredReputation(task) {
+        const value = Math.round(Number(task && task.requiredReputation) || 0);
+        return value > 0 ? value : 0;
+    },
+    meetsReputation(task, reputation) {
+        return this.requiredReputation(task) <= (Number(reputation) || 0);
+    },
+    // Badge for a contract card, or "" when the contract has no requirement.
+    // Pass the viewer's org reputation to mark it locked when short.
+    reputationBadge(task, reputation) {
+        const required = this.requiredReputation(task);
+        if (!required) {
+            return "";
+        }
+        const locked =
+            reputation !== undefined && !this.meetsReputation(task, reputation);
+        return `<span class="rep-req ${locked ? "is-locked" : ""}">${locked ? "Locked: " : ""}${required} rep</span>`;
+    },
     sendEvent(event, data) {
         A3API.SendAlert(JSON.stringify({ event: event, data: data }));
     },

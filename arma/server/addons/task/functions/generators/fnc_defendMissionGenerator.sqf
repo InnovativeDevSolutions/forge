@@ -339,7 +339,7 @@ GVAR(DefendMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["minBlufor", _minBlufor],
                 ["enemyTemplates", _enemyTemplates]
             ],
-            0,
+            [_defendConfig, _fundsReward, _rewardRange] call FUNC(getRequiredReputation),
             "",
             "mission_manager"
         ] call FUNC(startTask);

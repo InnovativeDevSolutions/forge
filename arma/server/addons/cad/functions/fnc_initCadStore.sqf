@@ -250,10 +250,12 @@ GVAR(CadStoreBaseClass) = compileFinal createHashMapFromArray [
         private _groupID = _groupRepository call ["getPlayerGroupId", [_uid]];
 
         private _permissionService = _self get "PermissionService";
+        private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_uid]];
 
         createHashMapFromArray [
             ["uid", _uid],
-            ["orgId", EGVAR(actor,ActorStore) call ["getOrganization", [_uid]]],
+            ["orgId", _orgID],
+            ["orgReputation", [_orgID] call FUNC(getOrgReputation)],
             ["isDispatcher", _permissionService call ["canDispatch", [_uid]]],
             ["dispatcherOnline", _permissionService call ["isDispatcherOnline", []]],
             ["groupId", _groupID],

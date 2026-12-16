@@ -606,7 +606,7 @@ GVAR(HostageMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["execution", true],
                 ["cbrn", false]
             ],
-            0,
+            [_hostageConfig, _fundsReward, _rewardRange] call FUNC(getRequiredReputation),
             "",
             "mission_manager"
         ] call FUNC(startTask);

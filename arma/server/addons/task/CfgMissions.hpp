@@ -26,6 +26,10 @@ class CfgMissions {
     // Seconds before a generated mission location can be reused.
     locationReuseCooldown = 900;
 
+    // 1 = generated contracts need the org reputation in each type's
+    // requiredReputation[]; 0 = every org can take every contract.
+    reputationGating = 1;
+
     // Enemy faction selection is ultimately exported to ENEMY_FACTION_STR and
     // ENEMY_SIDE for server-side generators.
     class EnemyFactionConfig {
@@ -57,6 +61,9 @@ class CfgMissions {
      *   may express these as min/max reputation hits, then the helper sorts the
      *   numeric roll range before generators use it.
      * - timeLimit[]: min/max task time limit in seconds.
+     * - requiredReputation[]: min/max org reputation needed to take the
+     *   contract. The better-paid rolls of a type ask for more; see
+     *   forge_server_task_fnc_getRequiredReputation.
      */
     class MissionTypes {
         // Search-and-destroy infantry engagement.
@@ -73,6 +80,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-8, -3};
+            requiredReputation[] = {0, 40};
             timeLimit[] = {900, 1800};
         };
 
@@ -94,6 +102,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-12, -4};
+            requiredReputation[] = {20, 80};
             timeLimit[] = {300, 1800};
         };
 
@@ -114,6 +123,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-16, -6};
+            requiredReputation[] = {80, 200};
             timeLimit[] = {600, 900};
         };
 
@@ -136,6 +146,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-14, -5};
+            requiredReputation[] = {40, 120};
             timeLimit[] = {900, 1800};
         };
 
@@ -157,6 +168,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-14, -5};
+            requiredReputation[] = {60, 150};
             timeLimit[] = {900, 1800};
         };
 
@@ -180,6 +192,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-9, -3};
+            requiredReputation[] = {0, 30};
             timeLimit[] = {600, 900};
         };
 
@@ -200,6 +213,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-6, -2};
+            requiredReputation[] = {0, 0};
             timeLimit[] = {0, 0};
         };
 
@@ -219,6 +233,7 @@ class CfgMissions {
                 special[] = {{"B_UAV_01_F", 0.05}, {"B_Heli_Light_01_F", 0.02}};
             };
             penalty[] = {-6, -2};
+            requiredReputation[] = {0, 20};
             timeLimit[] = {900, 1800};
         };
     };

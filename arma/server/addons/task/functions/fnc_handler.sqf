@@ -26,28 +26,34 @@ private _shouldStartTaskLogic = true;
 private _catalogEntry = createHashMap;
 private _source = "";
 
-if (_minRating > 0) then {
-    if (_requesterUid isEqualTo "") then {
-        ["WARNING", format ["Task %1 requires minimum reputation %2 but no requester UID was provided, skipping reputation gate.", _taskType, _minRating]] call EFUNC(common,log);
-    } else {
-        private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_requesterUid]];
-        private _org = EGVAR(org,OrgStore) call ["loadById", [_orgID]];
-        private _orgReputation = _org getOrDefault ["reputation", 0];
-        if (_orgReputation < _minRating) exitWith {
-            private _message = format ["Organization reputation of %1 does not meet the minimum required reputation of %2.", _orgReputation, _minRating];
-            ["WARNING", format ["Task %1 blocked: %2", _taskType, _message]] call EFUNC(common,log);
-
-            private _player = [_requesterUid] call EFUNC(common,getPlayer);
-            if (isNull _player) exitWith {};
-
-            [CRPC(notifications,recieveNotification), ["warning", "Tasks", _message], _player] call CFUNC(targetEvent);
-        };
-    };
-};
-
 if (_args isNotEqualTo [] && { (_args select 0) isEqualType "" }) then {
     _taskID = _args select 0;
 };
+
+// A requester named up front must already have the reputation. Contracts left
+// open for the CAD (no requester) are checked when a group is assigned,
+// accepts or claims them.
+if (_minRating > 0 && { _requesterUid isNotEqualTo "" }) then {
+    private _check = GVAR(TaskStore) call ["checkReputation", [_requesterUid, _minRating]];
+    if (_check getOrDefault ["success", true]) exitWith {};
+
+    _shouldStartTaskLogic = false;
+    private _message = _check getOrDefault ["message", "Organization reputation is too low for this contract."];
+    ["WARNING", format ["Task %1 (%2) blocked: %3", _taskID, _taskType, _message]] call EFUNC(common,log);
+
+    private _player = [_requesterUid] call EFUNC(common,getPlayer);
+    if !(isNull _player) then {
+        [CRPC(notifications,recieveNotification), ["warning", "Tasks", _message], _player] call CFUNC(targetEvent);
+    };
+
+    // Drop the contract startTask registered so it doesn't sit on the board
+    // with no task logic behind it.
+    if (_taskID isNotEqualTo "") then {
+        GVAR(TaskStore) call ["clearTask", [_taskID]];
+    };
+};
+
+if !(_shouldStartTaskLogic) exitWith {};
 
 if (_taskID isNotEqualTo "") then {
     _catalogEntry = GVAR(TaskStore) call ["getTaskCatalogEntry", [_taskID]];

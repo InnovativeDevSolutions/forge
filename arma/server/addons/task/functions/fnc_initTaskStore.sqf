@@ -175,6 +175,48 @@ GVAR(TaskStore) = createHashMapObject [[
     }],
     ["applyRatingOutcome", compileFinal {
         GVAR(TaskRewardService) call ["applyRatingOutcome", _this]
+    }],
+    ["getRequiredReputation", compileFinal {
+        params [["_taskID", "", [""]]];
+
+        private _required = (_self call ["getTaskCatalogEntry", [_taskID]]) getOrDefault ["requiredReputation", 0];
+        if !(_required isEqualType 0) exitWith { 0 };
+        _required
+    }],
+    ["checkReputation", compileFinal {
+        // Whether the org of _uid has the reputation _required asks for.
+        // Returns success, required, reputation, orgId and a message to show.
+        params [["_uid", "", [""]], ["_required", 0, [0]]];
+
+        private _result = createHashMapFromArray [
+            ["success", true],
+            ["required", _required],
+            ["reputation", 0],
+            ["orgId", ""],
+            ["message", ""]
+        ];
+        if (_required <= 0) exitWith { _result };
+
+        private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_uid]];
+        private _org = EGVAR(org,OrgStore) call ["loadById", [_orgID]];
+        private _reputation = _org getOrDefault ["reputation", 0];
+        if !(_reputation isEqualType 0) then { _reputation = 0; };
+
+        _result set ["reputation", _reputation];
+        _result set ["orgId", _orgID];
+        if (_reputation >= _required) exitWith { _result };
+
+        _result set ["success", false];
+        _result set ["message", format [
+            "This contract needs %1 reputation; your organization has %2.",
+            _required,
+            _reputation
+        ]];
+        _result
+    }],
+    ["checkTaskReputation", compileFinal {
+        params [["_taskID", "", [""]], ["_uid", "", [""]]];
+        _self call ["checkReputation", [_uid, _self call ["getRequiredReputation", [_taskID]]]]
     }]
 ]];
 
