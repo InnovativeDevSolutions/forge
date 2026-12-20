@@ -121,6 +121,7 @@ GVAR(GroupRepositoryBaseClass) = compileFinal createHashMapFromArray [
         private _leaderUid = getPlayerUID _leader;
         private _members = _self call ["getPlayerMembers", [_group]];
         private _task = _taskByGroup getOrDefault [_groupID, createHashMap];
+        private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_leaderUid]];
 
         createHashMapFromArray [
             ["groupId", _groupID],
@@ -138,7 +139,8 @@ GVAR(GroupRepositoryBaseClass) = compileFinal createHashMapFromArray [
                     ["position", getPosATL _x]
                 ]
             }],
-            ["orgId", EGVAR(actor,ActorStore) call ["getOrganization", [_leaderUid]]],
+            ["orgId", _orgID],
+            ["orgReputation", [_orgID] call FUNC(getOrgReputation)],
             ["role", _group getVariable [QGVAR(role), "infantry"]],
             ["status", _group getVariable [QGVAR(status), "available"]],
             ["position", getPosATL _leader],

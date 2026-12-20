@@ -78,6 +78,25 @@ Tasks are bound to an owner org when they are started through `fnc_handler.sqf`.
 
 Org rewards always go to the bound owner org. Player earnings still use per-player contribution.
 
+## Required Reputation
+A contract can ask for a minimum org reputation. `fnc_startTask.sqf` stores its
+argument `7` on the catalog entry as `requiredReputation`.
+
+- With a requester UID, the handler checks that requester's org before the task
+  starts. If the org is short, the requester is told why and the contract is
+  cleared.
+- Without one (Eden modules, generated contracts), the contract goes on the CAD
+  board. The CAD shows the requirement and won't assign, accept or claim the
+  contract for a group whose leader's org is short.
+- Generated contracts take theirs from `requiredReputation[]` on each
+  `CfgMissions >> MissionTypes` class. The range is spread over the type's money
+  range, so better-paid rolls ask for more (`fnc_getRequiredReputation.sqf`).
+  Set `CfgMissions >> reputationGating = 0` to turn this off.
+- Eden task modules have a **Required Reputation** attribute (0 = anyone).
+
+`TaskStore` exposes `getRequiredReputation [taskID]`,
+`checkReputation [uid, required]` and `checkTaskReputation [taskID, uid]`.
+
 ## Usage
 
 Task time limits use `0` for no limit on attack, destroy, delivery, hostage,
@@ -205,7 +224,8 @@ the map task tab or CAD.
 Arguments:
 - `0`: task type
 - `1`: task-specific argument array
-- `2`: minimum org reputation required to start the task
+- `2`: minimum org reputation required to start the task; a short org gets a
+  notification and the task is cleared
 - `3`: requester UID used for ownership binding
 
 ### Start Task Functions Directly

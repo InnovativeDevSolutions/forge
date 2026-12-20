@@ -467,7 +467,7 @@ GVAR(DefuseMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["iedTimer", _iedTimer],
                 ["defuseZone", _defuseZone]
             ],
-            0,
+            [_defuseConfig, _fundsReward, _rewardRange] call FUNC(getRequiredReputation),
             "",
             "mission_manager"
         ] call FUNC(startTask);

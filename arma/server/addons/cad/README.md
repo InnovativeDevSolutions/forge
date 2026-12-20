@@ -21,6 +21,12 @@ While no dispatcher is online, every player sees the open board and a group
 leader can claim one available contract for their group, which assigns and
 accepts it in one step. Claiming stops as soon as a dispatcher connects.
 
+A contract with a `requiredReputation` (see the task README) can only go to a
+group whose leader's organization has that much reputation. Assign, accept and
+claim all check it. Each group record and the session carry `orgReputation`, so
+the CAD can show the requirement, lock contracts the viewer's org can't take,
+and disable groups that are short in the dispatcher's assign list.
+
 ## Dependencies
 - `forge_server_main`, `forge_server_common`, `forge_server_actor`,
   `forge_server_org`, `forge_server_task`

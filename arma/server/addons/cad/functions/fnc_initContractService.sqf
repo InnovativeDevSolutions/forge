@@ -14,6 +14,10 @@
  *   available --assign (dispatcher)--> assigned --accept (group leader)--> active
  *                                      assigned --decline (group leader)--> available
  *
+ * A contract with a requiredReputation can only go to a group whose leader's
+ * organization has at least that much reputation. It is checked on assign,
+ * accept and claim, since reputation can drop while an offer is open.
+ *
  * Arguments:
  * None
  *
@@ -33,6 +37,21 @@ GVAR(ContractServiceBaseClass) = compileFinal createHashMapFromArray [
         private _player = [_uid] call EFUNC(common,getPlayer);
         if (isNull _player) exitWith { _fallback };
         name _player
+    }],
+    ["checkReputation", compileFinal {
+        // Empty string when the leader's org may take the contract, else why not.
+        params [["_taskID", "", [""]], ["_leaderUid", "", [""]], ["_who", "", [""]]];
+
+        private _check = EGVAR(task,TaskStore) call ["checkTaskReputation", [_taskID, _leaderUid]];
+        if (_check getOrDefault ["success", true]) exitWith { "" };
+
+        format [
+            "%1 needs %2 reputation; %3 has %4.",
+            (EGVAR(task,TaskStore) call ["getTaskCatalogEntry", [_taskID]]) getOrDefault ["title", "This contract"],
+            _check getOrDefault ["required", 0],
+            _who,
+            _check getOrDefault ["reputation", 0]
+        ]
     }],
     ["assign", compileFinal {
         params [
@@ -66,6 +85,12 @@ GVAR(ContractServiceBaseClass) = compileFinal createHashMapFromArray [
         };
 
         private _callsign = [groupId _group, _groupID] select ((groupId _group) isEqualTo "");
+        private _repError = _self call ["checkReputation", [_taskID, getPlayerUID _leader, format ["%1's organization", _callsign]]];
+        if (_repError isNotEqualTo "") exitWith {
+            _result set ["message", _repError];
+            _result
+        };
+
         _result = EGVAR(task,TaskStore) call ["assignTaskToGroup", [
             _taskID,
             _groupID,
@@ -102,6 +127,9 @@ GVAR(ContractServiceBaseClass) = compileFinal createHashMapFromArray [
             (_x getOrDefault ["assignedGroupId", ""]) isEqualTo _groupID
         };
         if (_busy >= 0) exitWith { "Your group already has a contract." call _fail };
+
+        private _repError = _self call ["checkReputation", [_taskID, _requesterUid, "your organization"]];
+        if (_repError isNotEqualTo "") exitWith { _repError call _fail };
 
         private _group = _groupRepository call ["findGroup", [_groupID]];
         private _callsign = [groupId _group, _groupID] select ((groupId _group) isEqualTo "");
@@ -141,6 +169,9 @@ GVAR(ContractServiceBaseClass) = compileFinal createHashMapFromArray [
         params [["_requesterUid", "", [""]], ["_taskID", "", [""]]];
 
         (_self call ["resolveAssignedGroup", [_requesterUid, _taskID, "accept"]]) params ["_entry", "_groupID", "_error"];
+        if (_error isEqualTo "") then {
+            _error = _self call ["checkReputation", [_taskID, _requesterUid, "your organization"]];
+        };
         if (_error isNotEqualTo "") exitWith {
             createHashMapFromArray [["success", false], ["message", _error]]
         };

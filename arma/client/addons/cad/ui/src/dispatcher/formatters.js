@@ -68,11 +68,18 @@ window.cadDispatcherFormatters = {
                 return (typeID || "request").replaceAll("_", " ");
         }
     },
-    buildGroupOptions(selectedGroupID) {
+    // requiredReputation > 0 disables groups whose organization is short.
+    buildGroupOptions(selectedGroupID, requiredReputation = 0) {
         return this.getSortedGroups()
             .map((group) => {
                 const groupID = group.groupId || "";
-                return `<option value="${groupID}" ${groupID === selectedGroupID ? "selected" : ""}>${group.callsign || groupID}</option>`;
+                const reputation = Number(group.orgReputation) || 0;
+                const short =
+                    requiredReputation > 0 && reputation < requiredReputation;
+                const label = short
+                    ? `${group.callsign || groupID} (${reputation} rep)`
+                    : group.callsign || groupID;
+                return `<option value="${groupID}" ${groupID === selectedGroupID ? "selected" : ""} ${short ? "disabled" : ""}>${label}</option>`;
             })
             .join("");
     },

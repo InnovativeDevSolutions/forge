@@ -49,7 +49,9 @@
  *                "waveCooldown"   <NUMBER> (default: 300)
  *                "minBlufor"      <NUMBER> (default: 1)
  *                "enemyTemplates" <ARRAY>  (default: [])
- * 7: Minimum org reputation required <NUMBER> (default: 0)
+ * 7: Minimum org reputation required <NUMBER> (default: 0) -- stored on the
+ *    contract as "requiredReputation"; CAD will not assign, accept or claim it
+ *    for an org below it
  * 8: Requester UID <STRING> (default: "")
  * 9: Source tag <STRING> (default: "eden") -- "eden"|"mission_manager"|"script"
  *
@@ -141,7 +143,8 @@ GVAR(TaskStore) call ["registerTaskCatalogEntry", [_taskID, createHashMapFromArr
     ["requesterUid", _requesterUid],
     ["orgID", "default"],
     ["source", _source],
-    ["prerequisiteTaskIds", _prerequisiteTaskIds]
+    ["prerequisiteTaskIds", _prerequisiteTaskIds],
+    ["requiredReputation", 0 max _minRating]
 ]]];
 
 // --- 3. Assemble type-specific handler args ---

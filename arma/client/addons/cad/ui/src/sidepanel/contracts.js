@@ -61,7 +61,7 @@ window.cadSidepanelContracts = {
                             </div>
                             <p class="task-description">${task.description || ""}</p>
                             <div class="task-meta">
-                                <span>${stateLabel}</span>
+                                <span>${stateLabel} ${window.mapUI.reputationBadge(task)}</span>
                                 <span>${window.mapUI.formatPosition(position)}</span>
                             </div>
                         </button>
@@ -122,10 +122,18 @@ window.cadSidepanelContracts = {
                             assignedGroupId === currentGroupId;
                         const isSelected =
                             taskId === this.selectedDispatchTaskId;
+                        const orgReputation = this.session.orgReputation || 0;
+                        const isLocked = !window.mapUI.meetsReputation(
+                            task,
+                            orgReputation,
+                        );
+                        const lockNote = isLocked
+                            ? `<p class="rep-lock-note">Needs ${window.mapUI.requiredReputation(task)} reputation; your organization has ${orgReputation}.</p>`
+                            : "";
 
                         return `
                     <div
-                        class="task-card dispatch-map-card ${isSelected ? "is-selected" : ""}"
+                        class="task-card dispatch-map-card ${isSelected ? "is-selected" : ""} ${isLocked ? "is-locked" : ""}"
                         data-task-id="${taskId}"
                         role="button"
                         tabindex="0"
@@ -138,19 +146,21 @@ window.cadSidepanelContracts = {
                         </div>
                         <p class="task-description">${task.description || ""}</p>
                         <div class="task-meta">
-                            <span>${this.describeAssignment(task)}</span>
+                            <span>${this.describeAssignment(task)} ${window.mapUI.reputationBadge(task, orgReputation)}</span>
                             <span>${window.mapUI.formatPosition(position)}</span>
                         </div>
+                        ${lockNote}
                         ${
                             isAssignedToLeader && assignmentState === "assigned"
                                 ? `<div class="task-action-row">
-                                    <button type="button" class="task-accept-btn" onclick="event.stopPropagation(); window.cadTasks.acceptTask('${taskId}')">Accept</button>
+                                    <button type="button" class="task-accept-btn" ${isLocked ? "disabled" : ""} onclick="event.stopPropagation(); window.cadTasks.acceptTask('${taskId}')">Accept</button>
                                     <button type="button" class="task-secondary-btn" onclick="event.stopPropagation(); window.cadTasks.declineTask('${taskId}')">Decline</button>
                                 </div>`
                                 : ""
                         }
                         ${
                             this.session.canClaim &&
+                            !isLocked &&
                             assignmentState === "unassigned"
                                 ? `<div class="task-action-row">
                                     <button type="button" class="task-accept-btn" onclick="event.stopPropagation(); window.cadTasks.claimTask('${taskId}')">Claim</button>

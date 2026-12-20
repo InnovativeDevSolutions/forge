@@ -329,7 +329,7 @@ GVAR(DeliveryMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["vehicles", _rewards get "vehicles"],
                 ["special", _rewards get "special"]
             ],
-            0,
+            [_deliveryConfig, _fundsReward, _rewardRange] call FUNC(getRequiredReputation),
             "",
             "mission_manager"
         ] call FUNC(startTask);

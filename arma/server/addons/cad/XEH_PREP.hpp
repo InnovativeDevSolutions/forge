@@ -1,3 +1,4 @@
+PREP(getOrgReputation);
 PREP(initCadStore);
 PREP(initContractService);
 PREP(initGroupRepository);
