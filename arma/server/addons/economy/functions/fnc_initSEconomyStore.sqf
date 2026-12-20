@@ -165,6 +165,7 @@ GVAR(SEconomyStore) = createHashMapObject [[
         if (isNull _target || { isNull _unit }) exitWith { false };
 
         private _repairCost = [_cost, _self call ["numberSetting", ["serviceRepairCost", GVAR(ServiceRepairCost)]]] select (_cost < 0);
+        _repairCost = [_unit, _repairCost] call EFUNC(org,standingPrice);
         private _charge = _self call ["chargeOrg", [_unit, _repairCost, "Repair"]];
         if !(_charge getOrDefault ["success", false]) exitWith {
             _self call ["notify", [_unit, "danger", "Repair", _charge getOrDefault ["message", "Organization funds cannot cover this repair."]]];
@@ -181,6 +182,7 @@ GVAR(SEconomyStore) = createHashMapObject [[
         if (isNull _target || { isNull _unit }) exitWith { false };
 
         private _rearmCost = [_cost, _self call ["numberSetting", ["serviceRearmCost", GVAR(ServiceRearmCost)]]] select (_cost < 0);
+        _rearmCost = [_unit, _rearmCost] call EFUNC(org,standingPrice);
         private _charge = _self call ["chargeOrg", [_unit, _rearmCost, "Rearm"]];
         if !(_charge getOrDefault ["success", false]) exitWith {
             _self call ["notify", [_unit, "danger", "Rearm", _charge getOrDefault ["message", "Organization funds cannot cover this rearm."]]];

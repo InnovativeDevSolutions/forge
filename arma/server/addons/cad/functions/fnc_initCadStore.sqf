@@ -256,6 +256,12 @@ GVAR(CadStoreBaseClass) = compileFinal createHashMapFromArray [
             ["uid", _uid],
             ["orgId", _orgID],
             ["orgReputation", [_orgID] call FUNC(getOrgReputation)],
+            ["orgStandings", [_orgID] call FUNC(getOrgStandings)],
+            // Contracts from an issuer the org's standing is below this are
+            // locked; -1e9 when standing is off.
+            ["minContractStanding", [-1e9, EGVAR(org,StandingService) call ["number", ["minContractStanding", -20]]] select (
+                !(isNil QEGVAR(org,StandingService)) && { EGVAR(org,StandingService) call ["isEnabled", []] }
+            )],
             ["isDispatcher", _permissionService call ["canDispatch", [_uid]]],
             ["dispatcherOnline", _permissionService call ["isDispatcherOnline", []]],
             ["groupId", _groupID],

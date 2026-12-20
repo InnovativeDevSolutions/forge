@@ -7,6 +7,47 @@
     const ui = OrgPortal.ui;
     const parts = (OrgPortal.portalParts = OrgPortal.portalParts || {});
 
+    // One row per faction: a bar from -100 to 100 around a neutral centre.
+    function standingRow(entry) {
+        const value = Math.max(-100, Math.min(100, Number(entry.value) || 0));
+        const tier = entry.tier || "Neutral";
+        const tone =
+            tier === "Trusted" || tier === "Friendly"
+                ? "is-ok"
+                : tier === "Hostile"
+                  ? "is-danger"
+                  : tier === "Unfriendly"
+                    ? "is-warn"
+                    : "";
+        const half = Math.abs(value) / 2;
+        return h(
+            "div",
+            { className: "org-row org-standing" },
+            h(
+                "span",
+                { className: "org-standing-name" },
+                entry.label || entry.faction,
+            ),
+            h(
+                "span",
+                { className: "org-standing-bar" },
+                h("span", {
+                    className: `org-standing-fill ${value < 0 ? "is-negative" : ""}`,
+                    style:
+                        value < 0
+                            ? { left: "", right: "50%", width: `${half}%` }
+                            : { left: "50%", right: "", width: `${half}%` },
+                }),
+            ),
+            h(
+                "span",
+                { className: "org-standing-value" },
+                (value > 0 ? "+" : "") + value,
+            ),
+            h("span", { className: `org-pill ${tone}` }, tier),
+        );
+    }
+
     function overviewTab() {
         const members = store.getMembers();
         const fleet = store.getFleet();
@@ -151,6 +192,20 @@
                     ),
                 ),
             ),
+            store.getStandings().length
+                ? ui.card(
+                      {
+                          title: "Faction standing",
+                          subtitle:
+                              "Changes with contracts and conduct; drifts back toward neutral over time",
+                      },
+                      h(
+                          "div",
+                          { className: "org-list" },
+                          ...store.getStandings().map(standingRow),
+                      ),
+                  )
+                : null,
         ];
     }
 

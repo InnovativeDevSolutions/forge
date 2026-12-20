@@ -324,6 +324,7 @@ GVAR(DefendMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
+                ["issuer", getText (_defendConfig >> "issuer")],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

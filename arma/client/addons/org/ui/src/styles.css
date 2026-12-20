@@ -696,3 +696,51 @@ svg.icon {
 .org-price strong {
     font-size: 26px;
 }
+
+/* Faction standing */
+.org-standing {
+    gap: 12px;
+}
+
+.org-standing-name {
+    width: 96px;
+    flex: none;
+    font-weight: 600;
+}
+
+.org-standing-bar {
+    position: relative;
+    flex: 1;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+}
+
+.org-standing-bar::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: var(--stroke);
+}
+
+.org-standing-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--ok);
+}
+
+.org-standing-fill.is-negative {
+    background: var(--danger);
+}
+
+.org-standing-value {
+    width: 40px;
+    flex: none;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

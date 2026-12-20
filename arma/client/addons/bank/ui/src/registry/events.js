@@ -120,7 +120,7 @@
         const amount = normalizeAmount(amountValue);
         const bridge = BankApp.bridge;
         if (!bridge || typeof bridge.requestDepositEarnings !== "function") {
-            showNotice("error", "Earnings bridge is unavailable.");
+            showNotice("error", "Timesheet bridge is unavailable.");
             return false;
         }
 
@@ -128,7 +128,7 @@
         const sent = bridge.requestDepositEarnings({ amount });
         if (!sent) {
             store.finishAction();
-            showNotice("error", "Earnings bridge is unavailable.");
+            showNotice("error", "Timesheet bridge is unavailable.");
             return false;
         }
 

@@ -278,6 +278,7 @@ pub(crate) fn org_to_api_body(
         "name": org.name,
         "funds": org.funds,
         "reputation": org.reputation,
+        "standings": org.standings,
         "creditLines": credit_lines,
         "assets": assets,
         "fleet": fleet,
@@ -320,6 +321,8 @@ pub(crate) fn org_from_api_record(record: JsonValue) -> Result<ApiOrgRecord, Str
             .get("reputation")
             .and_then(|value| value.as_i64())
             .unwrap_or_default(),
+        standings: serde_json::from_value(object_or_empty(record.get("standings")))
+            .map_err(decode_error)?,
         credit_lines,
     };
     org.normalize_credit_lines();

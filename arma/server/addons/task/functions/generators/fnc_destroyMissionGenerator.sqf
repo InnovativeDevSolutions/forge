@@ -409,6 +409,7 @@ GVAR(DestroyMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
+                ["issuer", getText (_destroyConfig >> "issuer")],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

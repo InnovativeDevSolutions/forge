@@ -59,6 +59,10 @@ pub struct Org {
     pub funds: f64,
     #[serde(default)]
     pub reputation: i64,
+    /// Standing with each faction (`WEST`, `EAST`, `GUER`, `CIV`),
+    /// -100..=100. Missing factions are neutral.
+    #[serde(default)]
+    pub standings: HashMap<String, i64>,
     #[serde(default)]
     pub credit_lines: HashMap<String, CreditLineSummary>,
 }
@@ -87,6 +91,8 @@ pub struct HotOrgRecord {
     pub name: String,
     pub funds: f64,
     pub reputation: i64,
+    #[serde(default)]
+    pub standings: HashMap<String, i64>,
     #[serde(default)]
     pub credit_lines: HashMap<String, CreditLineSummary>,
     #[serde(default)]
@@ -281,6 +287,7 @@ impl Org {
             name: name.into(),
             funds: 0.0,
             reputation: 0,
+            standings: HashMap::new(),
             credit_lines: HashMap::new(),
         };
 
@@ -375,6 +382,7 @@ impl HotOrgRecord {
             name: org.name,
             funds: org.funds,
             reputation: org.reputation,
+            standings: org.standings,
             credit_lines: org.credit_lines,
             assets,
             fleet,
@@ -393,6 +401,7 @@ impl HotOrgRecord {
             name: self.name,
             funds: self.funds,
             reputation: self.reputation,
+            standings: self.standings,
             credit_lines: self.credit_lines,
         };
         org.normalize_credit_lines();

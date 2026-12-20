@@ -2,7 +2,9 @@
 
 /*
  * Author: IDSolutions
- * Handles task completion rewards for organizations.
+ * Handles task completion rewards for organizations. Funds are adjusted for
+ * the org's standing with the contract's issuer and for civilian damage
+ * fines; the amount paid is written back to the reward data as "paidFunds".
  *
  * Arguments:
  * 0: Task ID <STRING>
@@ -75,6 +77,14 @@ if (_orgID isEqualTo "") exitWith {
 
 private _success = true;
 private _funds = _rewards getOrDefault ["funds", 0];
+private _fundsNote = "";
+if (_funds > 0 && { !(isNil QEGVAR(org,StandingService)) }) then {
+    private _issuer = (GVAR(TaskStore) call ["getTaskCatalogEntry", [_taskID]]) getOrDefault ["issuer", ""];
+    private _settlement = EGVAR(org,StandingService) call ["settleContractPay", [_taskID, _orgID, _issuer, _funds]];
+    _funds = _settlement get "paid";
+    _fundsNote = _settlement get "note";
+};
+_rewards set ["paidFunds", _funds];
 private _rewardMessages = [];
 private _failureMessages = [];
 
@@ -178,7 +188,9 @@ if (_funds > 0) then {
             };
 
             [_patch] call _syncOrgPatch;
-            _rewardMessages pushBack format ["$%1 org funds", [_funds] call EFUNC(common,formatNumber)];
+            private _fundsMessage = format ["$%1 org funds", [_funds] call EFUNC(common,formatNumber)];
+            if (_fundsNote isNotEqualTo "") then { _fundsMessage = format ["%1 (%2)", _fundsMessage, _fundsNote]; };
+            _rewardMessages pushBack _fundsMessage;
         };
     };
 };

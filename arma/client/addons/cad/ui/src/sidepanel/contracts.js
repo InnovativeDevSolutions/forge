@@ -61,7 +61,7 @@ window.cadSidepanelContracts = {
                             </div>
                             <p class="task-description">${task.description || ""}</p>
                             <div class="task-meta">
-                                <span>${stateLabel} ${window.mapUI.reputationBadge(task)}</span>
+                                <span>${stateLabel} ${window.mapUI.issuerTag(task)} ${window.mapUI.reputationBadge(task)}</span>
                                 <span>${window.mapUI.formatPosition(position)}</span>
                             </div>
                         </button>
@@ -123,12 +123,15 @@ window.cadSidepanelContracts = {
                         const isSelected =
                             taskId === this.selectedDispatchTaskId;
                         const orgReputation = this.session.orgReputation || 0;
-                        const isLocked = !window.mapUI.meetsReputation(
+                        const lockReason = window.mapUI.contractLockReason(
                             task,
                             orgReputation,
+                            this.session.orgStandings,
+                            this.session.minContractStanding,
                         );
+                        const isLocked = lockReason !== "";
                         const lockNote = isLocked
-                            ? `<p class="rep-lock-note">Needs ${window.mapUI.requiredReputation(task)} reputation; your organization has ${orgReputation}.</p>`
+                            ? `<p class="rep-lock-note">${lockReason}</p>`
                             : "";
 
                         return `
@@ -146,7 +149,7 @@ window.cadSidepanelContracts = {
                         </div>
                         <p class="task-description">${task.description || ""}</p>
                         <div class="task-meta">
-                            <span>${this.describeAssignment(task)} ${window.mapUI.reputationBadge(task, orgReputation)}</span>
+                            <span>${this.describeAssignment(task)} ${window.mapUI.issuerTag(task)} ${window.mapUI.reputationBadge(task, orgReputation)}</span>
                             <span>${window.mapUI.formatPosition(position)}</span>
                         </div>
                         ${lockNote}

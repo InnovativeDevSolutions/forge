@@ -79,6 +79,21 @@ class CfgVehicles {
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
+            class Issuer: Combo {
+                property = "FORGE_Module_Attack_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
+            };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Attack_EndSuccess";
                 displayName = "End on Success";
@@ -366,6 +381,21 @@ class CfgVehicles {
                 typeName = "NUMBER";
                 defaultValue = 0;
             };
+            class Issuer: Combo {
+                property = "FORGE_Module_Defend_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
+            };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Defend_EndSuccess";
                 displayName = "End on Success";
@@ -479,6 +509,21 @@ class CfgVehicles {
                 tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
+            };
+            class Issuer: Combo {
+                property = "FORGE_Module_Defuse_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
             };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Defuse_EndSuccess";
@@ -600,6 +645,21 @@ class CfgVehicles {
                 tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
+            };
+            class Issuer: Combo {
+                property = "FORGE_Module_Destroy_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
             };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Destroy_EndSuccess";
@@ -728,6 +788,21 @@ class CfgVehicles {
                 tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
+            };
+            class Issuer: Combo {
+                property = "FORGE_Module_Hostage_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
             };
             class CBRN: Combo {
                 property = "FORGE_Module_Hostage_CBRN";
@@ -884,6 +959,21 @@ class CfgVehicles {
                 tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
+            };
+            class Issuer: Combo {
+                property = "FORGE_Module_Delivery_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
             };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Delivery_EndSuccess";
@@ -1047,6 +1137,21 @@ class CfgVehicles {
                 tooltip = "Organization reputation needed before the CAD lets a group take this contract (0 = anyone)";
                 typeName = "NUMBER";
                 defaultValue = 0;
+            };
+            class Issuer: Combo {
+                property = "FORGE_Module_HVT_Issuer";
+                displayName = "Issuer";
+                tooltip = "Faction offering this contract. Its outcome changes the organization's standing with them, and organizations they dislike can't take it";
+                typeName = "STRING";
+                defaultValue = "''";
+
+                class Values {
+                    class Default { name = "Mission default"; value = ""; };
+                    class West { name = "BLUFOR"; value = "WEST"; };
+                    class East { name = "OPFOR"; value = "EAST"; };
+                    class Guer { name = "Independent"; value = "GUER"; };
+                    class Civ { name = "Civilians"; value = "CIV"; };
+                };
             };
             class CaptureHVT: Combo {
                 property = "FORGE_Module_HVT_CaptureHVT";

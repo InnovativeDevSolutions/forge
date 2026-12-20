@@ -128,6 +128,25 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
 
         _fleetList
     }],
+    ["buildStandingsList", compileFinal {
+        // [{faction, label, value, tier}] for WEST, EAST, GUER and CIV.
+        params [["_orgID", "", [""]]];
+
+        if (isNil QGVAR(StandingService)) exitWith { [] };
+        private _service = GVAR(StandingService);
+        if !(_service call ["isEnabled", []]) exitWith { [] };
+
+        private _standings = _service call ["getStandings", [_orgID]];
+        (_service get "factions") apply {
+            private _value = _standings getOrDefault [_x, 0];
+            createHashMapFromArray [
+                ["faction", _x],
+                ["label", _service call ["factionLabel", [_x]]],
+                ["value", _value],
+                ["tier", _service call ["tierName", [_value]]]
+            ]
+        }
+    }],
     ["buildCreditLinesList", compileFinal {
         params [["_creditLinesRaw", createHashMap, [createHashMap]]];
 
@@ -270,6 +289,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
                 ]],
                 ["funds", _funds],
                 ["reputation", _reputation],
+                ["standings", _self call ["buildStandingsList", [_id]]],
                 ["creditLines", _self call ["buildCreditLinesList", [_creditLinesRaw]]],
                 ["members", _memberShape getOrDefault ["members", []]],
                 ["pendingInvites", _self call ["buildPendingInvitesList", [_memberInvites]]],

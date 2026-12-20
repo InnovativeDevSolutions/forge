@@ -142,6 +142,20 @@ impl<R: OrgRepository> OrgService<R> {
                             return Err("Reputation must be an integer".to_string());
                         }
                     }
+                    "standings" => {
+                        if value.is_null() {
+                            updated_org.standings = HashMap::new();
+                        } else {
+                            updated_org.standings =
+                                serde_json::from_value::<HashMap<String, i64>>(value.clone())
+                                    .map_err(|e| {
+                                        format!(
+                                            "Standings must be an object of faction values: {}",
+                                            e
+                                        )
+                                    })?;
+                        }
+                    }
                     "credit_lines" => {
                         if value.is_null() {
                             updated_org.credit_lines = HashMap::new();

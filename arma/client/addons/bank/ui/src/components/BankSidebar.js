@@ -38,7 +38,7 @@
                     statCard("Bank", formatCurrency(account.bank), "accent"),
                     statCard("Cash", formatCurrency(account.cash)),
                     statCard(
-                        "Earnings",
+                        "Timesheet",
                         formatCurrency(account.earnings),
                         account.earnings > 0 ? "warning" : "",
                     ),

@@ -72,6 +72,7 @@
             ),
             funds: 0,
             reputation: 0,
+            standings: [],
             creditLines: [],
             members: [],
             pendingInvites: [],
@@ -119,6 +120,10 @@
             );
             this.portalData.funds = payload.portalData.funds || 0;
             this.portalData.reputation = payload.portalData.reputation || 0;
+            replaceArray(
+                this.portalData.standings,
+                normalizeCollection(payload.portalData.standings),
+            );
             replaceArray(
                 this.portalData.creditLines,
                 normalizeCollection(payload.portalData.creditLines),

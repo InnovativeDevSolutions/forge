@@ -325,6 +325,7 @@ GVAR(KillHvtMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
+                ["issuer", getText (_hvtConfig >> "issuer")],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

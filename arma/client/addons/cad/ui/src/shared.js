@@ -26,6 +26,41 @@ window.mapUI = {
     meetsReputation(task, reputation) {
         return this.requiredReputation(task) <= (Number(reputation) || 0);
     },
+    factionLabel(faction) {
+        return (
+            {
+                WEST: "BLUFOR",
+                EAST: "OPFOR",
+                GUER: "Independent",
+                CIV: "Civilians",
+            }[String(faction || "").toUpperCase()] || ""
+        );
+    },
+    // Whether an org with these standings may take a contract from its issuer.
+    meetsStanding(task, standings, minimum) {
+        const issuer = String((task && task.issuer) || "").toUpperCase();
+        const min = Number(minimum);
+        if (!issuer || !Number.isFinite(min)) {
+            return true;
+        }
+        return (Number((standings || {})[issuer]) || 0) >= min;
+    },
+    // Why an org can't take a contract, or "" when it can.
+    contractLockReason(task, reputation, standings, minimum) {
+        if (!this.meetsStanding(task, standings, minimum)) {
+            const issuer = String(task.issuer).toUpperCase();
+            const standing = Number((standings || {})[issuer]) || 0;
+            return `${this.factionLabel(issuer)} won't offer this contract: standing ${standing}, needs ${Number(minimum)}.`;
+        }
+        if (!this.meetsReputation(task, reputation)) {
+            return `Needs ${this.requiredReputation(task)} reputation; your organization has ${Number(reputation) || 0}.`;
+        }
+        return "";
+    },
+    issuerTag(task) {
+        const label = this.factionLabel(task && task.issuer);
+        return label ? `<span class="issuer-tag">${label}</span>` : "";
+    },
     // Badge for a contract card, or "" when the contract has no requirement.
     // Pass the viewer's org reputation to mark it locked when short.
     reputationBadge(task, reputation) {

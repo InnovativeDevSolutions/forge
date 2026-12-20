@@ -31,6 +31,9 @@
  *      "endSuccess"    <BOOL>   (default: false)
  *      "endFail"       <BOOL>   (default: false)
  *      "timeLimit"     <NUMBER> (default: 0, 0 = no limit)
+ *      "issuer"        <STRING> (default: CfgMissions contractIssuer) -- faction offering
+ *                      the contract: "WEST"|"EAST"|"GUER"|"CIV"
+ *      "target"        <STRING> (default: ENEMY_SIDE) -- side the contract is against
  *    Reward keys:
  *      "equipment" <ARRAY>, "supplies" <ARRAY>, "weapons" <ARRAY>,
  *      "vehicles"  <ARRAY>, "special"  <ARRAY>
@@ -129,6 +132,19 @@ private _prerequisiteTaskIds = _taskParams getOrDefault [
 ];
 private _displayType = _taskParams getOrDefault ["displayType", _taskType];
 
+// Who offered the contract and who it is against, for faction standing.
+private _issuer = _taskParams getOrDefault ["issuer", ""];
+if (_issuer isEqualTo "") then {
+    private _missionConfig = missionConfigFile >> "CfgMissions";
+    if !(isText (_missionConfig >> "contractIssuer")) then { _missionConfig = configFile >> "CfgMissions"; };
+    _issuer = [getText (_missionConfig >> "contractIssuer"), "WEST"] select !(isText (_missionConfig >> "contractIssuer"));
+};
+private _target = _taskParams getOrDefault ["target", ""];
+if (_target isEqualTo "") then {
+    private _enemySide = missionNamespace getVariable ["ENEMY_SIDE", east];
+    _target = [str east, str _enemySide] select (_enemySide isEqualType east);
+};
+
 // --- 2. Register catalog entry ---
 
 GVAR(TaskStore) call ["registerTaskCatalogEntry", [_taskID, createHashMapFromArray [
@@ -144,7 +160,9 @@ GVAR(TaskStore) call ["registerTaskCatalogEntry", [_taskID, createHashMapFromArr
     ["orgID", "default"],
     ["source", _source],
     ["prerequisiteTaskIds", _prerequisiteTaskIds],
-    ["requiredReputation", 0 max _minRating]
+    ["requiredReputation", 0 max _minRating],
+    ["issuer", toUpperANSI _issuer],
+    ["target", toUpperANSI _target]
 ]]];
 
 // --- 3. Assemble type-specific handler args ---

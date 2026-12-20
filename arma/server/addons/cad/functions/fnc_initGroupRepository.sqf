@@ -141,6 +141,7 @@ GVAR(GroupRepositoryBaseClass) = compileFinal createHashMapFromArray [
             }],
             ["orgId", _orgID],
             ["orgReputation", [_orgID] call FUNC(getOrgReputation)],
+            ["orgStandings", [_orgID] call FUNC(getOrgStandings)],
             ["role", _group getVariable [QGVAR(role), "infantry"]],
             ["status", _group getVariable [QGVAR(status), "available"]],
             ["position", getPosATL _leader],

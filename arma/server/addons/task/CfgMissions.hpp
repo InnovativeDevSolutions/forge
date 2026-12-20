@@ -30,6 +30,11 @@ class CfgMissions {
     // requiredReputation[]; 0 = every org can take every contract.
     reputationGating = 1;
 
+    // The faction that offers contracts (WEST, EAST, GUER or CIV). Their
+    // outcome changes the org's standing with it, and an org whose standing
+    // with it is too low can't take them. A mission type's issuer wins.
+    contractIssuer = "WEST";
+
     // Enemy faction selection is ultimately exported to ENEMY_FACTION_STR and
     // ENEMY_SIDE for server-side generators.
     class EnemyFactionConfig {
@@ -61,6 +66,7 @@ class CfgMissions {
      *   may express these as min/max reputation hits, then the helper sorts the
      *   numeric roll range before generators use it.
      * - timeLimit[]: min/max task time limit in seconds.
+     * - issuer: faction offering this type (default: contractIssuer).
      * - requiredReputation[]: min/max org reputation needed to take the
      *   contract. The better-paid rolls of a type ask for more; see
      *   forge_server_task_fnc_getRequiredReputation.
@@ -124,6 +130,7 @@ class CfgMissions {
             };
             penalty[] = {-16, -6};
             requiredReputation[] = {80, 200};
+            issuer = "CIV";
             timeLimit[] = {600, 900};
         };
 
@@ -193,6 +200,7 @@ class CfgMissions {
             };
             penalty[] = {-9, -3};
             requiredReputation[] = {0, 30};
+            issuer = "CIV";
             timeLimit[] = {600, 900};
         };
 
@@ -214,6 +222,7 @@ class CfgMissions {
             };
             penalty[] = {-6, -2};
             requiredReputation[] = {0, 0};
+            issuer = "CIV";
             timeLimit[] = {0, 0};
         };
 
