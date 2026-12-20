@@ -37,6 +37,7 @@ export default {
             name: "Org UI styles",
             output: "org-ui.css",
             sources: ["src/styles.css"],
+            theme: "light",
         },
     ],
     site: {

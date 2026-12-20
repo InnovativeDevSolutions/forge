@@ -36,6 +36,7 @@ switch (_event) do {
     case "tablet::launch": { GVAR(Tablet) call ["launch", [_data getOrDefault ["app", ""]]]; };
     case "tablet::home": { GVAR(Tablet) call ["showHome", []]; };
     case "tablet::close": { GVAR(Tablet) call ["close", []]; };
+    case "tablet::theme": { [_data getOrDefault ["mode", ""]] call EFUNC(common,setUIThemeMode); };
     default {
         diag_log format ["[FORGE:Client:Tablet] WARNING: Unhandled UI event: %1", _event];
     };

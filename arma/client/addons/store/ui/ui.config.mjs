@@ -27,7 +27,15 @@ export default {
         {
             name: "Store UI styles",
             output: "store-ui.css",
-            sources: ["src/styles.css"],
+            sources: [
+                "src/styles.css",
+                "src/styles/app-shell.css",
+                "src/styles/navbar.css",
+                "src/styles/cards.css",
+                "src/styles/cart.css",
+            ],
+            theme: "light",
+            themeOverrides: ["src/styles/theme-dark.css"],
         },
     ],
     site: {

@@ -26,6 +26,7 @@ export default {
             name: "Chat UI styles",
             output: "chat-ui.css",
             sources: ["src/styles.css"],
+            theme: "light",
         },
     ],
     site: {

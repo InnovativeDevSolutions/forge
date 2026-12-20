@@ -18,6 +18,11 @@
             render: () => BankApp.componentFns.BankPageHeader(),
         },
         {
+            id: "bank-page-copy-root",
+            preserveScroll: false,
+            render: () => BankApp.componentFns.BankPageCopy(),
+        },
+        {
             id: "bank-summary-section-root",
             preserveScroll: false,
             render: () => BankApp.componentFns.BankSummarySection(),

@@ -11,6 +11,7 @@
             outstandingPrincipal: 0,
         },
         mode: "bank",
+        online: false,
         orgFunds: 0,
         orgName: "",
         playerName: "",

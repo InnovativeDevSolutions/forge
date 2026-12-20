@@ -23,6 +23,9 @@
         requestLaunch(app) {
             return bridge.send("tablet::launch", { app });
         },
+        requestThemeMode(mode) {
+            return bridge.send("tablet::theme", { mode });
+        },
         sendEvent: bridge.send,
     };
 })();

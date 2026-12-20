@@ -145,7 +145,7 @@ GVAR(Tablet) = createHashMapObject [[
         {
             _x ctrlAddEventHandler ["JSDialog", {
                 params ["_control", "_isConfirmDialog", "_message"];
-                if ([_message] call EFUNC(common,handleUIPerf)) exitWith {};
+                if ([_message, _control] call EFUNC(common,handleUIMessage)) exitWith {};
                 [_control, _isConfirmDialog, _message] call FUNC(handleUIEvents);
             }];
         } forEach [_homeCtrl, _navCtrl];
@@ -349,7 +349,10 @@ GVAR(Tablet) = createHashMapObject [[
             ["activeApp", _self call ["getActiveApp", []]],
             ["player", if (isNull player) then { "" } else { name player }],
             ["time", [dayTime, "HH:MM"] call BFUNC(timeToString)],
-            ["date", date select [0, 3]]
+            ["date", date select [0, 3]],
+            // Screen theme setting ("phone", "light" or "dark") and the theme in use.
+            ["themeMode", missionNamespace getVariable [QEGVAR(common,uiTheme), "phone"]],
+            ["theme", call EFUNC(common,getUITheme)]
         ]
     }],
     ["pushState", compileFinal {

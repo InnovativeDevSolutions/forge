@@ -1,9 +1,11 @@
 # Forge Client Tablet
 
 ## Overview
-The tablet is the device the CAD, the org portal, the chat and the mail run on. It
-opens to a home screen with one tile per app. In the bottom bezel, F1 goes back to the home
-screen and the power key closes the tablet (F2 and F3 have no function yet).
+The tablet is the device the CAD, the org portal, the chat, the mail and online
+banking run on. It opens to a home screen with one tile per app, and a
+light/dark theme switch in its status bar (see "Themes" in the common
+README). In the bottom bezel, F1 goes back to the home screen and the power
+key closes the tablet (F2 and F3 have no function yet).
 Apps stay loaded while the tablet is open, so switching between them keeps
 their state.
 
@@ -62,7 +64,8 @@ An app is a client addon that lists `forge_client_tablet` in
    Pages inside should fit 1280x800 and still work down to about 930x580
    (a 1280x720 window).
    Use idcs that no other app uses. The tablet's own are 1007, 1100 and 1101;
-   the CAD uses 1001–1006, the org app 1201, the chat 1301 and the mail 1401.
+   the CAD uses 1001–1006, the org app 1201, the chat 1301, the mail 1401 and
+   the bank 1501.
 3. Provides the handler, called as `[action, display]`:
    - `"load"`: first launch while the tablet is open. Load pages and add
      `JSDialog` handlers here.
@@ -107,7 +110,8 @@ An app's close button should go home rather than close the dialog:
 | `tablet::launch` | `{ app }` | Open an app |
 | `tablet::home` | | Show the home screen |
 | `tablet::close` | | Close the tablet |
+| `tablet::theme` | `{ mode }` | Set the Screen theme: `phone`, `light` or `dark` |
 
-The tablet sends `{ apps, activeApp, player, time, date }` to the home screen
+The tablet sends `{ apps, activeApp, player, time, date, themeMode, theme }` to the home screen
 and keys as the `tablet::state` bridge event, on every change and every 15
 seconds for the clock.

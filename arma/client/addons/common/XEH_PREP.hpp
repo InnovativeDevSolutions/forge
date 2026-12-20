@@ -1,5 +1,9 @@
-
+PREP(applyUITheme);
+PREP(getUITheme);
+PREP(handleUIMessage);
 PREP(handleUIPerf);
 PREP(initWebUIBridge);
 PREP(redirectStep);
 PREP(redirectToServer);
+PREP(refreshUITheme);
+PREP(setUIThemeMode);

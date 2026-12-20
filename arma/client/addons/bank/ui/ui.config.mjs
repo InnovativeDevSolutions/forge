@@ -28,6 +28,8 @@ export default {
             name: "Bank UI styles",
             output: "bank-ui.css",
             sources: ["src/styles.css"],
+            theme: "light",
+            themeOverrides: ["src/theme-dark.css"],
         },
     ],
     site: {

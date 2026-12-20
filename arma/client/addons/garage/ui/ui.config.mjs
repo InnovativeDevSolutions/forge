@@ -29,6 +29,7 @@ export default {
             name: "Garage UI styles",
             output: "garage-ui.css",
             sources: ["src/styles.css"],
+            theme: "light",
         },
     ],
     site: {

@@ -1,0 +1,15 @@
+/* Dark theme fixes the generator cannot infer (see "Themes" in the common
+   README). The footer bar matches the navy title bar, so the page is framed
+   top and bottom. */
+:root[data-theme="dark"] [data-ui-store-app-shell] .store-footer-bar {
+    border-top: 1px solid rgb(33 73 120 / 1);
+    background: linear-gradient(180deg, #12325b 0%, #0d2643 100%);
+}
+
+:root[data-theme="dark"] [data-ui-store-app-shell] .store-footer .footer-title {
+    color: rgb(197 220 243 / 0.7);
+}
+
+:root[data-theme="dark"] [data-ui-store-app-shell] .store-footer .footer-copy {
+    color: #dbe7f3;
+}

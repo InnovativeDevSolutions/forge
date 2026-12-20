@@ -27,6 +27,7 @@ export default {
             name: "Mail UI styles",
             output: "mail-ui.css",
             sources: ["src/styles.css"],
+            theme: "light",
         },
     ],
     site: {

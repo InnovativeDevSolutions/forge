@@ -7,6 +7,7 @@ import { transform as transformCss } from "lightningcss";
 import postcss from "postcss";
 import postcssNested from "postcss-nested";
 import { minify as minifyJs } from "terser";
+import { forgeTheme } from "./theme-css.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -38,6 +39,7 @@ const commonJsBundles = [
             "bridge.js",
             "app.js",
             "windowTitleBar.js",
+            "theme.js",
             "index.js",
         ].map((relativePath) => resolveFromRoot(commonUiSrcDir, relativePath)),
     },
@@ -95,14 +97,36 @@ async function buildJsBundle({ name, output, sources }) {
     console.log(`Built ${output}`);
 }
 
-async function buildCssBundle({ name, output, sources }) {
+// A bundle with `theme` ("light" or "dark", the theme its sources are
+// written in) also gets the other theme, generated (see theme-css.mjs), then
+// its hand-written `themeOverrides`.
+async function buildCssBundle({
+    name,
+    output,
+    sources,
+    theme,
+    themeOverrides,
+    themeContext = [],
+}) {
     const chunks = await Promise.all(sources.map(readSource));
-    const nestedResult = await postcss([postcssNested]).process(
-        chunks.join("\n\n"),
-        {
-            from: undefined,
-        },
-    );
+    const plugins = [postcssNested];
+    if (theme) {
+        const context = (await Promise.all(themeContext.map(readSource))).map(
+            (css) => postcss.parse(css),
+        );
+        plugins.push(forgeTheme({ base: theme, context }));
+    }
+    const nestedResult = await postcss(plugins).process(chunks.join("\n\n"), {
+        from: undefined,
+    });
+    if (themeOverrides && themeOverrides.length) {
+        const overrides = await Promise.all(themeOverrides.map(readSource));
+        const overrideResult = await postcss([postcssNested]).process(
+            overrides.join("\n\n"),
+            { from: undefined },
+        );
+        nestedResult.css += "\n\n" + overrideResult.css;
+    }
     const result = transformCss({
         filename: output,
         code: Buffer.from(nestedResult.css),
@@ -313,7 +337,18 @@ async function loadUiConfig(absoluteConfigPath) {
         sources: (bundle.sources || []).map((source) =>
             resolveFromConfigDir(configDir, source),
         ),
+        theme: bundle.theme,
+        themeOverrides: (bundle.themeOverrides || []).map((source) =>
+            resolveFromConfigDir(configDir, source),
+        ),
     }));
+    // Every stylesheet of the app, for the theme's variable analysis.
+    const appCssSources = cssBundles.flatMap((bundle) => bundle.sources);
+    cssBundles.forEach((bundle) => {
+        bundle.themeContext = appCssSources.filter(
+            (source) => !bundle.sources.includes(source),
+        );
+    });
     const htmlPages = [];
     if (config.generateIndex !== false) {
         htmlPages.push({
