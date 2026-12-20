@@ -64,7 +64,10 @@ impl ApiOrgRepository {
     /// An org whose core differs from a freshly registered one: only
     /// those need a merged PUT after create.
     fn is_non_default(org: &Org) -> bool {
-        org.funds != 0.0 || org.reputation != 0 || !org.credit_lines.is_empty()
+        org.funds != 0.0
+            || org.reputation != 0
+            || !org.standings.is_empty()
+            || !org.credit_lines.is_empty()
     }
 
     /// A player's display name from the configured actor repository,

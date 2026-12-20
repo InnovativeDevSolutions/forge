@@ -117,3 +117,16 @@ body {
 .dispatch-select option:disabled {
     color: var(--muted2);
 }
+
+/* Faction that offered a contract */
+.issuer-tag {
+    display: inline-block;
+    padding: 1px 7px;
+    border: 1px solid var(--stroke);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}

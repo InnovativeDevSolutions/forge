@@ -88,6 +88,7 @@ fn test_hot_org() -> HotOrgRecord {
         name: "Test Org".to_string(),
         funds: 500.0,
         reputation: 0,
+        standings: HashMap::new(),
         credit_lines: HashMap::new(),
         assets: HashMap::new(),
         fleet: HashMap::new(),

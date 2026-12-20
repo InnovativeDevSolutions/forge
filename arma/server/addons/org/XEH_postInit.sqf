@@ -21,3 +21,14 @@ if (isNil QGVAR(SyncEventTokens)) then {
         EGVAR(common,EventBus) call ["on", ["org.sync.requested", _sendOrgSync, "org.sync"]]
     ];
 };
+
+// Faction standing: kills change it, and a slow loop drifts it and runs
+// civilian tips and ambushes.
+if (isNil QGVAR(StandingService)) then { call FUNC(initStandingService); };
+if (isNil QGVAR(standingKilledHandler)) then {
+    GVAR(standingKilledHandler) = addMissionEventHandler ["EntityKilled", {
+        params ["_unit", "_killer", "_instigator"];
+        GVAR(StandingService) call ["onEntityKilled", [_unit, _killer, _instigator]];
+    }];
+    [{ GVAR(StandingService) call ["tick", []]; }, 10] call CFUNC(addPerFrameHandler);
+};

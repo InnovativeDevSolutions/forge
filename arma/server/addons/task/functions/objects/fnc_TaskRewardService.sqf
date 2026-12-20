@@ -51,6 +51,34 @@ GVAR(TaskRewardService) = createHashMapObject [[
         _result set ["memberUids", _memberUids];
         _result
     }],
+    ["applyStandingOutcome", compileFinal {
+        // Changes the owning org's standing with the contract's issuer and
+        // target. Runs once, when the contract succeeds or fails.
+        params [["_taskID", "", [""]], ["_succeeded", false, [false]]];
+
+        if (_taskID isEqualTo "" || { isNil QEGVAR(org,StandingService) }) exitWith { false };
+
+        private _rewardContext = _self call ["resolveRewardContext", [_taskID]];
+        private _orgID = _rewardContext getOrDefault ["orgID", ""];
+        if (_orgID isEqualTo "") exitWith { false };
+
+        private _entry = GVAR(TaskStore) call ["getTaskCatalogEntry", [_taskID]];
+        private _notifyUids = (GVAR(TaskParticipantTracker) call ["getTaskParticipantUids", [_taskID]]) select {
+            !isNull ([_x] call EFUNC(common,getPlayer))
+        };
+
+        // Pay uses the standing from before this outcome.
+        EGVAR(org,StandingService) call ["lockContractPay", [_taskID, _orgID, _entry getOrDefault ["issuer", ""]]];
+
+        EGVAR(org,StandingService) call ["applyContractOutcome", [
+            _orgID,
+            _entry getOrDefault ["issuer", ""],
+            _entry getOrDefault ["target", ""],
+            _succeeded,
+            _notifyUids,
+            _entry getOrDefault ["title", _taskID]
+        ]]
+    }],
     ["applyRatingOutcome", compileFinal {
         params [["_taskID", "", [""]], ["_delta", 0, [0]]];
 

@@ -151,10 +151,7 @@ window.cadDispatcherRender = {
                     );
                     // Groups whose organization lacks the reputation are
                     // listed but can't be picked.
-                    const groupOptions = this.buildGroupOptions(
-                        "",
-                        window.mapUI.requiredReputation(task),
-                    );
+                    const groupOptions = this.buildGroupOptions("", task);
 
                     return `
                     <article class="dispatch-card">
@@ -164,7 +161,7 @@ window.cadDispatcherRender = {
                         </header>
                         <p class="dispatch-description">${task.description || ""}</p>
                         <div class="dispatch-meta">
-                            <span>${this.describeOpenContract(task)} ${window.mapUI.reputationBadge(task)}</span>
+                            <span>${this.describeOpenContract(task)} ${window.mapUI.issuerTag(task)} ${window.mapUI.reputationBadge(task)}</span>
                             <span>${window.mapUI.formatPosition(position)}</span>
                         </div>
                         <div class="dispatch-meta">
@@ -222,7 +219,7 @@ window.cadDispatcherRender = {
                         </header>
                         <p class="dispatch-description">${task.description || ""}</p>
                         <div class="dispatch-meta">
-                            <span>Group: ${assignedGroup ? assignedGroup.callsign : task.assignedGroupId || "Unknown"} ${window.mapUI.reputationBadge(task)}</span>
+                            <span>Group: ${assignedGroup ? assignedGroup.callsign : task.assignedGroupId || "Unknown"} ${window.mapUI.issuerTag(task)} ${window.mapUI.reputationBadge(task)}</span>
                             <span>Type: ${this.formatTypeLabel(task)}</span>
                         </div>
                         <div class="dispatch-meta">

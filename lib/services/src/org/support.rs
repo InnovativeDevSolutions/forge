@@ -41,6 +41,7 @@ pub(super) fn current_org_field_value(org: &HotOrgRecord, field: &str) -> Result
         "name" => Ok(json!(org.name)),
         "funds" => Ok(json!(org.funds)),
         "reputation" => Ok(json!(org.reputation)),
+        "standings" => Ok(json!(org.standings)),
         "credit_lines" => serde_json::to_value(&org.credit_lines)
             .map_err(|error| format!("Failed to serialize org credit lines: {}", error)),
         "assets" => serde_json::to_value(&org.assets)

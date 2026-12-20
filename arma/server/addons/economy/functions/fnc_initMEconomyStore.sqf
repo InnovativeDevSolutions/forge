@@ -236,6 +236,7 @@ GVAR(MEconomyStore) = createHashMapObject [[
         params [["_unit", objNull, [objNull]]];
 
         private _healCost = _self call ["numberSetting", ["medicalHealCost", 100]];
+        _healCost = [_unit, _healCost] call EFUNC(org,standingPrice);
         if !(_self call ["chargeMedicalService", [_unit, _healCost, "Medical service", true]]) exitWith {};
 
         [CRPC(actor,onActorHealed), [], _unit] call CFUNC(targetEvent);
@@ -253,6 +254,7 @@ GVAR(MEconomyStore) = createHashMapObject [[
 
         private _player = [_uid] call EFUNC(common,getPlayer);
         private _spawnCost = _self call ["numberSetting", ["medicalSpawnCost", GVAR(SpawnCost)]];
+        _spawnCost = [_player, _spawnCost] call EFUNC(org,standingPrice);
         _self call ["chargeMedicalService", [_player, _spawnCost, "Medical spawn", false]];
         [CRPC(actor,onActorRespawn), [_loadout, _medSpawnPos, _medSpawnDir], _player] call CFUNC(targetEvent);
     }],

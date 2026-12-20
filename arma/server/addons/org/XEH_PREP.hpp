@@ -1,6 +1,8 @@
 PREP(initPayloadBuilder);
 PREP(initOrgModel);
 PREP(initOrgStore);
+PREP(initStandingService);
+PREP(standingPrice);
 
 PREP_SUBDIR(store,orgStoreAssets);
 PREP_SUBDIR(store,orgStoreCredit);

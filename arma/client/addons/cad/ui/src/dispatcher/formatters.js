@@ -68,20 +68,31 @@ window.cadDispatcherFormatters = {
                 return (typeID || "request").replaceAll("_", " ");
         }
     },
-    // requiredReputation > 0 disables groups whose organization is short.
-    buildGroupOptions(selectedGroupID, requiredReputation = 0) {
+    // With a contract, groups whose organization can't take it (reputation
+    // or standing with its issuer too low) are listed but disabled.
+    buildGroupOptions(selectedGroupID, task = null) {
         return this.getSortedGroups()
             .map((group) => {
                 const groupID = group.groupId || "";
-                const reputation = Number(group.orgReputation) || 0;
-                const short =
-                    requiredReputation > 0 && reputation < requiredReputation;
-                const label = short
-                    ? `${group.callsign || groupID} (${reputation} rep)`
+                const reason = task ? this.groupLockLabel(group, task) : "";
+                const label = reason
+                    ? `${group.callsign || groupID} (${reason})`
                     : group.callsign || groupID;
-                return `<option value="${groupID}" ${groupID === selectedGroupID ? "selected" : ""} ${short ? "disabled" : ""}>${label}</option>`;
+                return `<option value="${groupID}" ${groupID === selectedGroupID ? "selected" : ""} ${reason ? "disabled" : ""}>${label}</option>`;
             })
             .join("");
+    },
+    groupLockLabel(group, task) {
+        const mapUI = window.mapUI;
+        const minimum = this.session && this.session.minContractStanding;
+        if (!mapUI.meetsStanding(task, group.orgStandings, minimum)) {
+            const issuer = String(task.issuer).toUpperCase();
+            return `${mapUI.factionLabel(issuer)} ${Number((group.orgStandings || {})[issuer]) || 0}`;
+        }
+        if (!mapUI.meetsReputation(task, group.orgReputation)) {
+            return `${Number(group.orgReputation) || 0} rep`;
+        }
+        return "";
     },
     buildTaskTypeOptions(selectedTaskType) {
         return this.taskTypes

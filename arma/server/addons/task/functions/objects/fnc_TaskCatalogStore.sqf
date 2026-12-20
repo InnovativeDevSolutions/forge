@@ -450,6 +450,10 @@ GVAR(TaskCatalogStore) = createHashMapObject [[
             _self call ["unlockDependentTasks", [_taskID]];
         };
 
+        if (_status in ["succeeded", "failed"]) then {
+            GVAR(TaskRewardService) call ["applyStandingOutcome", [_taskID, _status isEqualTo "succeeded"]];
+        };
+
         if (_status isEqualTo "active") then {
             _self call ["ensureBisTaskCreated", [_taskID]];
         };

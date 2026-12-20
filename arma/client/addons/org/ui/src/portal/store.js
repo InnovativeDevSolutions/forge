@@ -48,6 +48,9 @@
             [this.getReputation, this.setReputation] = createSignal(
                 portalData.reputation,
             );
+            [this.getStandings, this.setStandings] = createSignal([
+                ...portalData.standings,
+            ]);
             [this.getMembers, this.setMembers] = createSignal([
                 ...portalData.members,
             ]);
@@ -82,6 +85,9 @@
 
             this.setFunds(nextPortalData.funds || 0);
             this.setReputation(nextPortalData.reputation || 0);
+            this.setStandings([
+                ...normalizeCollection(nextPortalData.standings),
+            ]);
             this.setMembers([...normalizeCollection(nextPortalData.members)]);
             this.setPendingInvites([
                 ...normalizeCollection(nextPortalData.pendingInvites),
