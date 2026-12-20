@@ -31,7 +31,7 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self set ["events", []];
         _self set ["worldClocks", []];
         _self set ["alarms", []];
-        _self set ["isDark", true];
+        _self set ["darkMode", true];
         _self set ["isLoaded", false];
         _self set ["lastSave", time];
 
@@ -48,7 +48,7 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self set ["events", +(profileNamespace getVariable ["FORGE_Phone_Events", []])];
         _self set ["worldClocks", +(profileNamespace getVariable ["FORGE_Phone_WorldClocks", []])];
         _self set ["alarms", +(profileNamespace getVariable ["FORGE_Phone_Alarms", []])];
-        _self set ["isDark", profileNamespace getVariable ["FORGE_Phone_isDark", true]];
+        _self set ["darkMode", profileNamespace getVariable ["FORGE_Phone_isDark", true]];
 
         private _settings = _self get "settings";
         {
@@ -80,7 +80,7 @@ GVAR(PhoneRepository) = createHashMapObject [[
         profileNamespace setVariable ["FORGE_Phone_Events", _self get "events"];
         profileNamespace setVariable ["FORGE_Phone_WorldClocks", _self get "worldClocks"];
         profileNamespace setVariable ["FORGE_Phone_Alarms", _self get "alarms"];
-        profileNamespace setVariable ["FORGE_Phone_isDark", _self get "isDark"];
+        profileNamespace setVariable ["FORGE_Phone_isDark", _self get "darkMode"];
         profileNamespace setVariable ["FORGE_Phone_Settings", _self get "settings"];
 
         if (_sync) then { saveProfileNamespace; };
@@ -196,13 +196,13 @@ GVAR(PhoneRepository) = createHashMapObject [[
     // Theme
     ["isDark", {
         _self call ["ensureLoaded", []];
-        _self get "isDark"
+        _self get "darkMode"
     }],
     ["setDark", {
         params [["_isDark", true, [false]]];
 
         _self call ["ensureLoaded", []];
-        _self set ["isDark", _isDark];
+        _self set ["darkMode", _isDark];
         _self call ["save", []];
         true
     }],
