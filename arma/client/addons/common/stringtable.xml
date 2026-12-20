@@ -4,5 +4,23 @@
         <Key ID="STR_forge_client_common_displayName">
             <English>Common</English>
         </Key>
+        <Key ID="STR_forge_client_common_interface">
+            <English>Interface</English>
+        </Key>
+        <Key ID="STR_forge_client_common_uiTheme">
+            <English>Screen theme</English>
+        </Key>
+        <Key ID="STR_forge_client_common_uiThemeDark">
+            <English>Dark</English>
+        </Key>
+        <Key ID="STR_forge_client_common_uiThemeLight">
+            <English>Light</English>
+        </Key>
+        <Key ID="STR_forge_client_common_uiThemePhone">
+            <English>Follow phone</English>
+        </Key>
+        <Key ID="STR_forge_client_common_uiThemeTooltip">
+            <English>Light or dark for the tablet apps and the bank, ATM, garage and store screens. Follow phone uses the phone's own theme setting.</English>
+        </Key>
     </Package>
 </Project>

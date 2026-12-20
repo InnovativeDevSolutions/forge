@@ -68,11 +68,9 @@
                                           h("div", {
                                               id: "bank-page-header-root",
                                           }),
-                                          h(
-                                              "p",
-                                              { className: "bank-page-copy" },
-                                              "Manage deposits, withdrawals, transfers, and timesheets from the same shared financial console.",
-                                          ),
+                                          h("div", {
+                                              id: "bank-page-copy-root",
+                                          }),
                                           h("div", {
                                               className: "bank-page-divider",
                                           }),

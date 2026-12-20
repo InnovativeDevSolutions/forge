@@ -110,73 +110,93 @@
         return h(
             "div",
             { className: "bank-action-sections" },
-            h(
-                "section",
-                { className: "bank-page-section" },
-                h(
-                    "div",
-                    { className: "bank-section-header" },
-                    h(
-                        "div",
-                        null,
-                        h("span", { className: "bank-eyebrow" }, "Movement"),
-                        h(
-                            "h2",
-                            { className: "bank-section-title" },
-                            "Deposit / Withdraw",
-                        ),
-                    ),
-                ),
-                h(
-                    "div",
-                    { className: "bank-form-stack" },
-                    h("input", {
-                        id: "bank-amount-input",
-                        className: "bank-input",
-                        type: "number",
-                        min: "1",
-                        placeholder: "Enter amount",
-                    }),
-                    h(
-                        "div",
-                        { className: "bank-action-row" },
-                        h(
-                            "button",
-                            {
-                                type: "button",
-                                className: "bank-btn bank-btn-primary",
-                                disabled: pending("deposit"),
-                                onClick: () => {
-                                    const sent = actions.requestDeposit(
-                                        readInputValue("bank-amount-input"),
-                                    );
-                                    if (sent) {
-                                        clearInputValue("bank-amount-input");
-                                    }
-                                },
-                            },
-                            pending("deposit") ? "Depositing..." : "Deposit",
-                        ),
-                        h(
-                            "button",
-                            {
-                                type: "button",
-                                className: "bank-btn bank-btn-secondary",
-                                disabled: pending("withdraw"),
-                                onClick: () => {
-                                    const sent = actions.requestWithdraw(
-                                        readInputValue("bank-amount-input"),
-                                    );
-                                    if (sent) {
-                                        clearInputValue("bank-amount-input");
-                                    }
-                                },
-                            },
-                            pending("withdraw") ? "Withdrawing..." : "Withdraw",
-                        ),
-                    ),
-                ),
-            ),
+            // Cash moves only at a bank or ATM: the tablet's online banking
+            // (session.online) leaves this card out.
+            session.online
+                ? null
+                : h(
+                      "section",
+                      { className: "bank-page-section" },
+                      h(
+                          "div",
+                          { className: "bank-section-header" },
+                          h(
+                              "div",
+                              null,
+                              h(
+                                  "span",
+                                  { className: "bank-eyebrow" },
+                                  "Movement",
+                              ),
+                              h(
+                                  "h2",
+                                  { className: "bank-section-title" },
+                                  "Deposit / Withdraw",
+                              ),
+                          ),
+                      ),
+                      h(
+                          "div",
+                          { className: "bank-form-stack" },
+                          h("input", {
+                              id: "bank-amount-input",
+                              className: "bank-input",
+                              type: "number",
+                              min: "1",
+                              placeholder: "Enter amount",
+                          }),
+                          h(
+                              "div",
+                              { className: "bank-action-row" },
+                              h(
+                                  "button",
+                                  {
+                                      type: "button",
+                                      className: "bank-btn bank-btn-primary",
+                                      disabled: pending("deposit"),
+                                      onClick: () => {
+                                          const sent = actions.requestDeposit(
+                                              readInputValue(
+                                                  "bank-amount-input",
+                                              ),
+                                          );
+                                          if (sent) {
+                                              clearInputValue(
+                                                  "bank-amount-input",
+                                              );
+                                          }
+                                      },
+                                  },
+                                  pending("deposit")
+                                      ? "Depositing..."
+                                      : "Deposit",
+                              ),
+                              h(
+                                  "button",
+                                  {
+                                      type: "button",
+                                      className: "bank-btn bank-btn-secondary",
+                                      disabled: pending("withdraw"),
+                                      onClick: () => {
+                                          const sent = actions.requestWithdraw(
+                                              readInputValue(
+                                                  "bank-amount-input",
+                                              ),
+                                          );
+                                          if (sent) {
+                                              clearInputValue(
+                                                  "bank-amount-input",
+                                              );
+                                          }
+                                      },
+                                  },
+                                  pending("withdraw")
+                                      ? "Withdrawing..."
+                                      : "Withdraw",
+                              ),
+                          ),
+                      ),
+                  ),
             h(
                 "section",
                 { className: "bank-page-section" },
@@ -448,7 +468,20 @@
         );
     }
 
+    function pageCopy() {
+        trackSession();
+
+        return h(
+            "p",
+            { className: "bank-page-copy" },
+            session.online
+                ? "Online banking: transfers, credit repayments and timesheets. Cash deposits and withdrawals need a bank or an ATM."
+                : "Manage deposits, withdrawals, transfers, and timesheets from the same shared financial console.",
+        );
+    }
+
     BankApp.componentFns = BankApp.componentFns || {};
+    BankApp.componentFns.BankPageCopy = pageCopy;
     BankApp.componentFns.BankPageHeader = pageHeader;
     BankApp.componentFns.BankSummarySection = summarySection;
     BankApp.componentFns.BankActionSections = actionSections;

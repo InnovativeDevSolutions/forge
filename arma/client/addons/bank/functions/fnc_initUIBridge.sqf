@@ -33,6 +33,13 @@ GVAR(BankUIBridgeBaseClass) = compileFinal ([
         true
     }],
     ["getActiveBrowserControl", compileFinal {
+        // Online banking runs in the tablet; bank and ATM in the RscBank dialog.
+        if (_self call ["isOnline", []]) exitWith {
+            private _control = uiNamespace getVariable [QGVAR(TabletCtrl), controlNull];
+            _self call ["setActiveBrowserControl", [_control]];
+            _control
+        };
+
         private _display = uiNamespace getVariable ["RscBank", displayNull];
         if (isNull _display) exitWith {
             _self call ["setActiveBrowserControl", [controlNull]];
@@ -45,6 +52,9 @@ GVAR(BankUIBridgeBaseClass) = compileFinal ([
     }],
     ["getMode", compileFinal {
         _self getOrDefault ["mode", "bank"]
+    }],
+    ["isOnline", compileFinal {
+        (_self getOrDefault ["mode", "bank"]) isEqualTo "online"
     }],
     ["hasOpenScreen", compileFinal {
         private _screen = _self call ["getScreen", []];
@@ -88,6 +98,13 @@ GVAR(BankUIBridgeBaseClass) = compileFinal ([
         params [["_data", createHashMap, [createHashMap]], ["_event", "bank::hydrate", [""]]];
 
         if !(_self call ["hasOpenScreen", []]) exitWith { false };
+
+        // The server knows bank and ATM sessions only; the page learns it is
+        // online banking from this flag.
+        private _session = _data getOrDefault ["session", createHashMap];
+        if (_session isEqualType createHashMap) then {
+            _session set ["online", _self call ["isOnline", []]];
+        };
 
         _self call ["sendEvent", [_event, _data, _self call ["getActiveBrowserControl", []]]]
     }],
@@ -147,7 +164,10 @@ GVAR(BankUIBridgeBaseClass) = compileFinal ([
 
         if !(_self call ["hasOpenScreen", []]) exitWith { false };
 
-        [SRPC(bank,requestHydrateBank), [getPlayerUID player, _self call ["getMode", []], _resetAuthorization]] call CFUNC(serverEvent);
+        private _mode = _self call ["getMode", []];
+        if (_mode isEqualTo "online") then { _mode = "bank"; };
+
+        [SRPC(bank,requestHydrateBank), [getPlayerUID player, _mode, _resetAuthorization]] call CFUNC(serverEvent);
         true
     }],
     ["sendNotice", compileFinal {
@@ -164,7 +184,7 @@ GVAR(BankUIBridgeBaseClass) = compileFinal ([
         params [["_mode", "bank", [""]]];
 
         private _finalMode = toLowerANSI _mode;
-        if !(_finalMode in ["bank", "atm"]) then { _finalMode = "bank"; };
+        if !(_finalMode in ["bank", "atm", "online"]) then { _finalMode = "bank"; };
 
         _self set ["mode", _finalMode];
         _finalMode

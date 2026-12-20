@@ -1,0 +1,10 @@
+/* Dark theme fixes the generator cannot infer (see "Themes" in the common
+   README). The highlighted balance card keeps a faint blue on zinc. */
+:root[data-theme="dark"] .bank-stat-card.is-accent,
+:root[data-theme="dark"] .bank-metric-card.is-accent {
+    background: linear-gradient(
+        180deg,
+        rgba(30, 58, 95, 0.55) 0%,
+        rgba(23, 37, 64, 0.55) 100%
+    );
+}

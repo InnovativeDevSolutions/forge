@@ -11,6 +11,7 @@
             [this.getPlayer, this.setPlayer] = createSignal("");
             [this.getApps, this.setApps] = createSignal([]);
             [this.getActiveApp, this.setActiveApp] = createSignal("");
+            [this.getThemeMode, this.setThemeMode] = createSignal("phone");
             this.appsKey = "";
         }
 
@@ -20,6 +21,7 @@
                 this.setDate(Array.isArray(state.date) ? state.date : []);
                 this.setPlayer(state.player || "");
                 this.setActiveApp(state.activeApp || "");
+                this.setThemeMode(state.themeMode || "phone");
 
                 // The clock is resent every few seconds; only redraw the
                 // apps when they change.

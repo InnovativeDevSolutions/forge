@@ -38,6 +38,7 @@ export default {
             name: "Tablet home screen styles",
             output: "tablet-home.css",
             sources: ["src/styles/home.css"],
+            theme: "light",
         },
         {
             name: "Tablet bezel key styles",

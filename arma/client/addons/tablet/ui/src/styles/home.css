@@ -89,6 +89,35 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
+/* Screen theme switch: follow phone, light, dark. */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(197, 220, 243, 0.22);
+    border-radius: 8px;
+    background: rgba(5, 16, 31, 0.3);
+    color: var(--on-navy);
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: rgba(5, 16, 31, 0.5);
+}
+
+.theme-toggle svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 /* ------------------------------------------------------------------ main */
 
 .home-main {

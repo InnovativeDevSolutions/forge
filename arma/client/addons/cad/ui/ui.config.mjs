@@ -8,7 +8,9 @@ export default {
         {
             name: "CAD shared bridge/runtime",
             output: "cad-shared.js",
-            sources: ["src/shared.js"],
+            // The shared theme switch (ForgeWebUI.setTheme); the CAD pages do
+            // not load the rest of the shared runtime.
+            sources: ["../../common/ui/src/theme.js", "src/shared.js"],
         },
         {
             name: "CAD topbar app",
@@ -50,6 +52,7 @@ export default {
             name: "CAD common styles",
             output: "cad-common.css",
             sources: ["src/styles/common.css"],
+            theme: "light",
         },
         {
             name: "CAD topbar styles",
@@ -60,16 +63,19 @@ export default {
             name: "CAD sidepanel styles",
             output: "cad-sidepanel.css",
             sources: ["src/styles/sidepanel.css"],
+            theme: "light",
         },
         {
             name: "CAD dispatcher styles",
             output: "cad-dispatcher.css",
             sources: ["src/styles/dispatcher.css"],
+            theme: "light",
         },
         {
             name: "CAD bottombar styles",
             output: "cad-bottombar.css",
             sources: ["src/styles/bottombar.css"],
+            theme: "light",
         },
     ],
     htmlTemplates: [

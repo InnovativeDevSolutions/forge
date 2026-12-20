@@ -32,6 +32,12 @@ diag_log format ["[FORGE:Client:Bank] Handling UI event: %1 with data: %2", _eve
 
 switch (_event) do {
     case "bank::close": {
+        // In the tablet, close goes back to the home screen and the page
+        // stays loaded.
+        if (!(isNil QGVAR(BankUIBridge)) && { GVAR(BankUIBridge) call ["isOnline", []] }) exitWith {
+            EGVAR(tablet,Tablet) call ["showHome", []];
+        };
+
         if !(isNil QGVAR(BankUIBridge)) then {
             GVAR(BankUIBridge) call ["handleClose", []];
         };
