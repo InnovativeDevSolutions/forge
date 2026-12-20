@@ -71,7 +71,7 @@
                                           h(
                                               "p",
                                               { className: "bank-page-copy" },
-                                              "Manage deposits, withdrawals, transfers, and earnings sweeps from the same shared financial console.",
+                                              "Manage deposits, withdrawals, transfers, and timesheets from the same shared financial console.",
                                           ),
                                           h("div", {
                                               className: "bank-page-divider",

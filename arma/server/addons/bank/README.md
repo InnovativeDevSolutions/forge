@@ -44,3 +44,21 @@ Account syncs and notifications route through the event bus:
 - `notification.requested` - alerts and transaction notifications
 
 These events are emitted and listened to by the notifications addon.
+
+## Timesheet (rating pay)
+A player's `earnings` field is their timesheet: unpaid pay. Their engine
+rating mirrors it.
+- The client's `HandleRating` handler cancels the engine's own kill rating
+  and sends it to the server (`requestAddRating`). `BankStore addRating`
+  adds `rating x payPerRating` to earnings, capped at `maxRatingPerEvent`
+  per event, and syncs the account. The client then sets the rating to match.
+- Contract rewards (`ratingSuccess`) already add to earnings, so they show up
+  in the rating too.
+- The rating is kept above -2000, so a player never turns renegade.
+- "Submit Timesheet" in the bank app and phone wallet is the existing
+  deposit-earnings action: it pays earnings into the bank balance, and the
+  rating goes back to 0.
+- Earnings save with the bank on autosave, so the rating comes back after a
+  respawn or reconnect.
+
+Settings are in `CfgForgeTimesheet.hpp`; a mission can override them.

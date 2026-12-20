@@ -26,6 +26,62 @@ GVAR(sendPhoneBankEvent) = {
     true
 };
 
+// Timesheet: the bank's `earnings` field is the player's unpaid pay, and
+// their engine rating mirrors it. Engine kill rating is cancelled here and
+// sent to the server, which adds it to earnings and syncs the account
+// back; the mirror then sets the rating. Kept above -2000 so a player can
+// never turn renegade. See the server bank addon's CfgForgeTimesheet.
+GVAR(timesheetEarnings) = 0;
+GVAR(applyingRating) = false;
+
+GVAR(applyTimesheetRating) = {
+    private _unit = player;
+    if (isNull _unit || { !alive _unit }) exitWith {};
+
+    private _target = round (GVAR(timesheetEarnings) max -1999);
+    private _change = _target - rating _unit;
+    if (_change isEqualTo 0) exitWith {};
+
+    GVAR(applyingRating) = true;
+    _unit addRating _change;
+    GVAR(applyingRating) = false;
+};
+
+GVAR(updateTimesheet) = {
+    params [["_data", createHashMap, [createHashMap]]];
+
+    private _earnings = _data getOrDefault ["earnings", nil];
+    if (isNil "_earnings" || { !(_earnings isEqualType 0) }) exitWith {};
+
+    GVAR(timesheetEarnings) = _earnings;
+    call GVAR(applyTimesheetRating);
+};
+
+GVAR(attachTimesheetHandler) = {
+    params [["_unit", objNull, [objNull]]];
+
+    if (isNull _unit) exitWith {};
+    if (_unit getVariable [QGVAR(ratingHandler), -1] < 0) then {
+        _unit setVariable [QGVAR(ratingHandler), _unit addEventHandler ["HandleRating", {
+            params ["_unit", "_rating"];
+
+            // Our own mirror update: let it through unchanged.
+            if (GVAR(applyingRating)) exitWith {};
+
+            if (_rating isNotEqualTo 0 && { _unit isEqualTo player }) then {
+                [SRPC(bank,requestAddRating), [getPlayerUID player, _rating]] call CFUNC(serverEvent);
+            };
+            0
+        }]];
+    };
+    call GVAR(applyTimesheetRating);
+};
+
+["unit", {
+    params ["_newUnit"];
+    [_newUnit] call GVAR(attachTimesheetHandler);
+}, true] call CFUNC(addPlayerEventHandler);
+
 [QGVAR(initBank), {
     GVAR(BankRepository) call ["init", []];
 }] call CFUNC(addEventHandler);
@@ -34,6 +90,7 @@ GVAR(sendPhoneBankEvent) = {
     params [["_data", createHashMap, [createHashMap]]];
 
     GVAR(BankRepository) call ["markLoaded", []];
+    [_data] call GVAR(updateTimesheet);
     if !(isNil QGVAR(BankUIBridge)) then {
         GVAR(BankUIBridge) call ["handleAccountSyncResponse", [_data]];
     };
@@ -44,6 +101,7 @@ GVAR(sendPhoneBankEvent) = {
     params [["_data", createHashMap, [createHashMap]], ["_jip", false, [false]]];
 
     GVAR(BankRepository) call ["markLoaded", []];
+    [_data] call GVAR(updateTimesheet);
     if !(isNil QGVAR(BankUIBridge)) then {
         GVAR(BankUIBridge) call ["handleAccountSyncResponse", [_data]];
     };

@@ -108,7 +108,7 @@ function requestMobileBankDepositEarnings() {
     const availableEarnings = normalizeMobileBankAmount(state.account.earnings);
 
     if (availableEarnings <= 0) {
-        showMobileBankNotice('error', 'No earnings are available to deposit.');
+        showMobileBankNotice('error', 'Your timesheet has nothing to pay out.');
         return false;
     }
 
@@ -298,7 +298,7 @@ function initializeMobileBankApp(container) {
             <strong>${formatMobileBankCurrency(account.cash)}</strong>
         </div>
         <div class="wallet-metric">
-            <span>Earnings</span>
+            <span>Timesheet</span>
             <strong>${formatMobileBankCurrency(account.earnings)}</strong>
         </div>
     `;
@@ -317,16 +317,16 @@ function initializeMobileBankApp(container) {
     const earningsSummary = document.createElement('div');
     earningsSummary.className = 'wallet-action-summary';
     earningsSummary.innerHTML = `
-        <span>Deposit Earnings</span>
-        <strong>${formatMobileBankCurrency(account.earnings)} available</strong>
-        <small>Move mission earnings into your bank balance.</small>
+        <span>Submit Timesheet</span>
+        <strong>${formatMobileBankCurrency(account.earnings)} unpaid</strong>
+        <small>Your rating is your pay. Submit to be paid and reset it.</small>
     `;
 
     const earningsButton = document.createElement('button');
     earningsButton.className = 'wallet-secondary-button wallet-full-button';
     earningsButton.type = 'button';
     earningsButton.disabled = pendingAction !== '' || normalizeMobileBankAmount(account.earnings) <= 0;
-    earningsButton.textContent = pendingAction === 'depositearnings' ? 'Depositing...' : 'Deposit Earnings';
+    earningsButton.textContent = pendingAction === 'depositearnings' ? 'Submitting...' : 'Submit Timesheet';
     earningsButton.addEventListener('click', () => {
         requestMobileBankDepositEarnings();
     });

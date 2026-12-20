@@ -571,6 +571,35 @@ GVAR(BankBaseStore) = ["BankBaseStore", EGVAR(common,BaseStore), [
             ]
         ]
     }],
+    ["timesheetSetting", compileFinal {
+        params [["_name", "", [""]], ["_default", 0, [0]]];
+
+        private _mission = missionConfigFile >> "CfgForgeTimesheet" >> _name;
+        if (isNumber _mission) exitWith { getNumber _mission };
+        private _addon = configFile >> "CfgForgeTimesheet" >> _name;
+        if (isNumber _addon) exitWith { getNumber _addon };
+        _default
+    }],
+    ["addRating", compileFinal {
+        params [["_uid", "", [""]], ["_rating", 0, [0]]];
+
+        if (_uid isEqualTo "" || { _rating isEqualTo 0 } || { !(finite _rating) }) exitWith { createHashMap };
+
+        private _cap = _self call ["timesheetSetting", ["maxRatingPerEvent", 2000]];
+        private _rate = _self call ["timesheetSetting", ["payPerRating", 1]];
+        private _amount = round ((((_rating max -_cap) min _cap)) * _rate);
+        if (_amount isEqualTo 0) exitWith { createHashMap };
+
+        private _account = _self call ["get", [_uid, ""]];
+        if (_account isEqualTo createHashMap) exitWith { createHashMap };
+
+        private _earnings = _account getOrDefault ["earnings", 0];
+        private _patch = _self call ["mset", [_uid, createHashMapFromArray [["earnings", _earnings + _amount]], false]];
+        if (_patch isEqualType createHashMap && { _patch isNotEqualTo createHashMap }) then {
+            GVAR(BankMessenger) call ["sendAccountSync", [_uid, _patch]];
+        };
+        _patch
+    }],
     ["depositEarnings", compileFinal {
         params [["_uid", "", [""]], ["_amount", 0, [0]]];
 
@@ -581,7 +610,7 @@ GVAR(BankBaseStore) = ["BankBaseStore", EGVAR(common,BaseStore), [
                 "bank:hot:deposit_earnings",
                 [_uid, str _amount, toJSON (GVAR(BankPayloadBuilder) call ["buildOperationContext", [_uid]])],
                 false,
-                format ["Deposited $%1 from earnings", [_amount] call EFUNC(common,formatNumber)]
+                format ["Timesheet paid: $%1", [_amount] call EFUNC(common,formatNumber)]
             ]
         ]
     }]

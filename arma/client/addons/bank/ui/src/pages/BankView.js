@@ -79,9 +79,9 @@
                     "Funds currently carried by the player.",
                 ),
                 metricCard(
-                    "Pending Earnings",
+                    "Timesheet",
                     formatCurrency(account.earnings),
-                    "Ready to sweep into the main account ledger.",
+                    "Unpaid pay from your rating: kills and contracts.",
                     account.earnings > 0 ? "warning" : "",
                 ),
                 metricCard(
@@ -329,14 +329,14 @@
                         h(
                             "h2",
                             { className: "bank-section-title" },
-                            "Deposit Earnings",
+                            "Submit Timesheet",
                         ),
                     ),
                 ),
                 h(
                     "p",
                     { className: "bank-card-copy" },
-                    "Sweep pending earnings into the primary account when you want them reflected in the main balance.",
+                    "Your rating is your unpaid pay. Kills and contract rewards add to it; friendly and civilian kills take from it. Submit your timesheet to be paid and reset your rating to zero.",
                 ),
                 h(
                     "button",
@@ -350,8 +350,8 @@
                             actions.requestDepositEarnings(account.earnings),
                     },
                     pending("depositearnings")
-                        ? "Depositing..."
-                        : "Deposit Earnings",
+                        ? "Submitting..."
+                        : "Submit Timesheet",
                 ),
             ),
             h(
