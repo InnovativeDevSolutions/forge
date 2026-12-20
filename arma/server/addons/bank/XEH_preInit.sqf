@@ -61,6 +61,14 @@ PREP_RECOMPILE_END;
     GVAR(BankStore) call ["depositEarnings", [_uid, _amount]];
 }] call CFUNC(addEventHandler);
 
+// Engine kill rating reported by a client's HandleRating handler; it is
+// added to the player's timesheet (bank `earnings`). See CfgForgeTimesheet.
+[QGVAR(requestAddRating), {
+    params [["_uid", "", [""]], ["_rating", 0, [0]]];
+
+    GVAR(BankStore) call ["addRating", [_uid, _rating]];
+}] call CFUNC(addEventHandler);
+
 [QGVAR(requestRepayCreditLine), {
     params [["_uid", "", [""]], ["_amount", 0, [0]]];
 

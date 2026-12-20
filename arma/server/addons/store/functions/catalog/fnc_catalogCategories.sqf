@@ -103,6 +103,18 @@ createHashMapFromArray [
 
         private _items = _self call ["buildCategoryItems", [_categoryKey]];
         _items = _self call ["applyPlayerSideFilter", [_categoryKey, _items, _player]];
+
+        // Show the price this player pays after faction standing.
+        private _multiplier = _self call ["standingMultiplier", [_player]];
+        if (_multiplier isNotEqualTo 1) then {
+            _items = _items apply {
+                private _item = +_x;
+                private _priceValue = _self call ["applyStandingPrice", [_item getOrDefault ["priceValue", 0], _multiplier]];
+                _item set ["priceValue", _priceValue];
+                _item set ["price", _self call ["formatCurrency", [_priceValue]]];
+                _item
+            };
+        };
         _response set ["items", _items];
         _response
     }]

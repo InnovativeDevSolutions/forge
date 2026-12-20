@@ -171,6 +171,9 @@ GVAR(TaskStore) = createHashMapObject [[
         GVAR(TaskCatalogStore) call ["clearRuntimeTask", [_taskID]];
         GVAR(TaskStateGateway) call ["callTaskState", ["task:clear", [_taskID], false]];
         _self call ["clearTaskEntities", [_taskID]];
+        if !(isNil QEGVAR(org,StandingService)) then {
+            EGVAR(org,StandingService) call ["forgetContract", [_taskID]];
+        };
         true
     }],
     ["applyRatingOutcome", compileFinal {
@@ -217,6 +220,46 @@ GVAR(TaskStore) = createHashMapObject [[
     ["checkTaskReputation", compileFinal {
         params [["_taskID", "", [""]], ["_uid", "", [""]]];
         _self call ["checkReputation", [_uid, _self call ["getRequiredReputation", [_taskID]]]]
+    }],
+    ["checkTaskStanding", compileFinal {
+        // Whether the org of _uid stands well enough with the faction that
+        // offered the contract. Returns success, issuer, standing, minimum
+        // and a message to show.
+        params [["_taskID", "", [""]], ["_uid", "", [""]]];
+
+        private _result = createHashMapFromArray [
+            ["success", true],
+            ["issuer", ""],
+            ["standing", 0],
+            ["minimum", 0],
+            ["message", ""]
+        ];
+        if (isNil QEGVAR(org,StandingService)) exitWith { _result };
+
+        private _standingService = EGVAR(org,StandingService);
+        if !(_standingService call ["isEnabled", []]) exitWith { _result };
+
+        private _issuer = _standingService call ["normalizeFaction", [
+            (_self call ["getTaskCatalogEntry", [_taskID]]) getOrDefault ["issuer", ""]
+        ]];
+        if (_issuer isEqualTo "") exitWith { _result };
+
+        private _minimum = _standingService call ["number", ["minContractStanding", -20]];
+        private _standing = _standingService call ["get", [_standingService call ["orgIdForUid", [_uid]], _issuer]];
+        _result set ["issuer", _issuer];
+        _result set ["standing", _standing];
+        _result set ["minimum", _minimum];
+        if (_standing >= _minimum) exitWith { _result };
+
+        _result set ["success", false];
+        _result set ["message", format [
+            "%1 won't offer this contract: standing %2 (%3), needs %4.",
+            _standingService call ["factionLabel", [_issuer]],
+            _standing,
+            _standingService call ["tierName", [_standing]],
+            _minimum
+        ]];
+        _result
     }]
 ]];
 

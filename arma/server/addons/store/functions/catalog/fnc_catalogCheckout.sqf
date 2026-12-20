@@ -24,6 +24,28 @@
 
 #pragma hemtt ignore_variables ["_self"]
 createHashMapFromArray [
+    ["standingMultiplier", compileFinal {
+        // Price factor from the player's org standing with the faction
+        // running the nearest store: its forge_faction variable, else
+        // CfgForgeStandings storeFaction.
+        params [["_player", objNull, [objNull]]];
+
+        if (isNull _player || { isNil QEGVAR(org,StandingService) }) exitWith { 1 };
+
+        private _store = GVAR(StorefrontStore) call ["getClosestStoreObject", [_player]];
+        private _faction = if (isNull _store) then { "" } else { _store getVariable ["forge_faction", ""] };
+        if (_faction isEqualTo "") then {
+            _faction = EGVAR(org,StandingService) call ["text", ["storeFaction", "CIV"]];
+        };
+
+        EGVAR(org,StandingService) call ["priceMultiplier", [getPlayerUID _player, _faction]]
+    }],
+    ["applyStandingPrice", compileFinal {
+        params [["_priceValue", 0, [0]], ["_multiplier", 1, [0]]];
+
+        if (_multiplier isEqualTo 1 || { _priceValue <= 0 }) exitWith { _priceValue };
+        1 max round (_priceValue * _multiplier)
+    }],
     ["resolveCheckoutCategories", compileFinal {
         params [["_entry", createHashMap, [createHashMap]]];
 
@@ -68,6 +90,7 @@ createHashMapFromArray [
         ];
         private _total = 0;
         private _message = "";
+        private _multiplier = _self call ["standingMultiplier", [_player]];
         private _resolvedItems = [];
         private _resolvedVehicles = [];
         private _resolvedUnits = [];
@@ -85,7 +108,7 @@ createHashMapFromArray [
                     if (_catalogEntry isEqualTo createHashMap) then {
                         _message = format ["Unsupported store item: %1", _className];
                     } else {
-                        private _priceValue = _catalogEntry getOrDefault ["priceValue", 0];
+                        private _priceValue = _self call ["applyStandingPrice", [_catalogEntry getOrDefault ["priceValue", 0], _multiplier]];
                         _total = _total + (_priceValue * _quantity);
                         _resolvedItems pushBack (createHashMapFromArray [
                             ["classname", _className],
@@ -109,7 +132,7 @@ createHashMapFromArray [
                     if (_catalogEntry isEqualTo createHashMap) then {
                         _message = format ["Unsupported store vehicle: %1", _className];
                     } else {
-                        private _priceValue = _catalogEntry getOrDefault ["priceValue", 0];
+                        private _priceValue = _self call ["applyStandingPrice", [_catalogEntry getOrDefault ["priceValue", 0], _multiplier]];
                         _total = _total + _priceValue;
                         _resolvedVehicles pushBack (createHashMapFromArray [
                             ["classname", _className],
@@ -138,7 +161,7 @@ createHashMapFromArray [
                     };
 
                     if (_message isEqualTo "") then {
-                        private _priceValue = _catalogEntry getOrDefault ["priceValue", 0];
+                        private _priceValue = _self call ["applyStandingPrice", [_catalogEntry getOrDefault ["priceValue", 0], _multiplier]];
                         _total = _total + _priceValue;
                         _resolvedUnits pushBack (createHashMapFromArray [
                             ["classname", _className],

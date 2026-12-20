@@ -320,6 +320,7 @@ GVAR(DeliveryMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
+                ["issuer", getText (_deliveryConfig >> "issuer")],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

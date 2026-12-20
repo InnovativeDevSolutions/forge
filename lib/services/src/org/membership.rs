@@ -28,6 +28,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             name: context.org_name,
             funds: 0.0,
             reputation: 0,
+            standings: HashMap::new(),
             credit_lines: HashMap::new(),
         };
         org.validate()

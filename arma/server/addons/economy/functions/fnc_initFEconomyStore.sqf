@@ -117,6 +117,7 @@ GVAR(FEconomyStore) = createHashMapObject [[
 
         private _totalLiters = _missingFuel * _fuelCapacity;
         private _totalCost = _totalLiters * (_self call ["numberSetting", ["fuelCost", GVAR(FuelCost)]]);
+        _totalCost = [_unit, _totalCost] call EFUNC(org,standingPrice);
         private _chargeResult = GVAR(SEconomyStore) call ["chargeOrg", [_unit, _totalCost, "Refueling"]];
         if !(_chargeResult getOrDefault ["success", false]) exitWith {
             _self call ["notify", [_unit, "danger", "Refueling", _chargeResult getOrDefault ["message", "Organization funds cannot cover this refuel. Refueling was not completed."]]];
@@ -147,6 +148,7 @@ GVAR(FEconomyStore) = createHashMapObject [[
 
         private _totalLiters = GETVAR(_target,liters,0);
         private _totalCost = _totalLiters * (_self call ["numberSetting", ["fuelCost", GVAR(FuelCost)]]);
+        _totalCost = [_player, _totalCost] call EFUNC(org,standingPrice);
         private _formattedTotalCost = [_totalCost] call EFUNC(common,formatNumber);
         private _formattedTotalLiters = _totalLiters toFixed 2;
 

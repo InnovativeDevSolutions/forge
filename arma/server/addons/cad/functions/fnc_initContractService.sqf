@@ -15,8 +15,10 @@
  *                                      assigned --decline (group leader)--> available
  *
  * A contract with a requiredReputation can only go to a group whose leader's
- * organization has at least that much reputation. It is checked on assign,
- * accept and claim, since reputation can drop while an offer is open.
+ * organization has at least that much reputation, and whose standing with
+ * the contract's issuer is at least minContractStanding (CfgForgeStandings).
+ * Both are checked on assign, accept and claim, since either can drop while
+ * an offer is open.
  *
  * Arguments:
  * None
@@ -41,6 +43,11 @@ GVAR(ContractServiceBaseClass) = compileFinal createHashMapFromArray [
     ["checkReputation", compileFinal {
         // Empty string when the leader's org may take the contract, else why not.
         params [["_taskID", "", [""]], ["_leaderUid", "", [""]], ["_who", "", [""]]];
+
+        private _standing = EGVAR(task,TaskStore) call ["checkTaskStanding", [_taskID, _leaderUid]];
+        if !(_standing getOrDefault ["success", true]) exitWith {
+            _standing getOrDefault ["message", "The issuing faction won't offer this contract."]
+        };
 
         private _check = EGVAR(task,TaskStore) call ["checkTaskReputation", [_taskID, _leaderUid]];
         if (_check getOrDefault ["success", true]) exitWith { "" };
