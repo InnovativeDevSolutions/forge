@@ -32,7 +32,7 @@
 class CfgStore {
     mode = "dynamic";
     modMode = "allowlist";
-    mods[] = {"a3", "rf", "ws", "ace3"};
+    mods[] = {"a3", "rf", "ws", "ace3", "atak"};
 
     class ModSources {
         class a3 {
@@ -48,6 +48,14 @@ class CfgStore {
             addons[] = {"ace_"};
             prefixes[] = {"ace_", "ace3_"};
             contains[] = {"ace_", "ace3_"};
+            dlcs[] = {};
+        };
+
+        class atak {
+            patches[] = {"comspec_atak_native_main"};
+            addons[] = {};
+            prefixes[] = {"comspec_atak_"};
+            contains[] = {};
             dlcs[] = {};
         };
 
@@ -129,5 +137,53 @@ class CfgStore {
             description = "Approved PMC service rifle.";
         };
         */
+
+        // Modern ATAK (COMSPEC Overwatch). Without a price here, small items would cost the $50 minimum.
+        class COMSPEC_ATAK_Phone { price = 800; };
+        class COMSPEC_ATAK_Phone_S7_OD { price = 800; };
+        class COMSPEC_ATAK_Phone_S7_Black { price = 800; };
+        class COMSPEC_ATAK_Phone_S23 { price = 1000; };
+        class COMSPEC_ATAK_Phone_iPhone { price = 1000; };
+        class COMSPEC_ATAK_Phone_IP17 { price = 1200; };
+        class COMSPEC_ATAK_Phone_Rugged { price = 1000; };
+        class COMSPEC_ATAK_Phone_Sonim { price = 1000; };
+        class COMSPEC_ATAK_Phone_Tablet { price = 1500; };
+        class COMSPEC_ATAK_GarminWatch { price = 400; };
+        class COMSPEC_ATAK_GarminWatchItem { price = 400; };
+        class COMSPEC_ATAK_GarminWatch_Coyote { price = 400; };
+        class COMSPEC_ATAK_GarminWatchItem_Coyote { price = 400; };
+        class COMSPEC_ATAK_GarminWatch_FreeCandy { price = 400; };
+        class COMSPEC_ATAK_GarminWatchItem_FreeCandy { price = 400; };
+        class COMSPEC_ATAK_GarminWatch_USA { price = 400; };
+        class COMSPEC_ATAK_GarminWatchItem_USA { price = 400; };
+        class COMSPEC_ATAK_WristGps { price = 300; };
+        class COMSPEC_ATAK_WristGpsItem { price = 300; };
+        class COMSPEC_ATAK_MPU5 { price = 2000; };
+        class COMSPEC_ATAK_KeyLoader {
+            price = 500;
+            displayName = "Key Loader (ATAK)";
+            description = "Loads mesh network keys into an MPU5 radio.";
+        };
+        class COMSPEC_ATAK_Goniometer {
+            price = 1500;
+            displayName = "Portable Direction Finder (ATAK)";
+            description = "Gives an approximate direction to active transmitters on a channel.";
+        };
+        class COMSPEC_ATAK_Battery { price = 50; };
+        class COMSPEC_ATAK_RadioBattery { price = 100; };
+        class COMSPEC_ATAK_PowerBank { price = 150; };
+        class COMSPEC_ATAK_EudCable { price = 50; };
+        class COMSPEC_ATAK_DataCable { price = 200; };
+        class COMSPEC_ATAK_Antenna_Stub { price = 100; };
+        class COMSPEC_ATAK_Antenna_Whip { price = 200; };
+        class COMSPEC_ATAK_Antenna_Patch { price = 300; };
+        class COMSPEC_ATAK_NvgFilter { price = 50; };
+        class COMSPEC_ATAK_Camera { price = 400; };
+        class COMSPEC_ATAK_RepairKit { price = 250; };
+        class COMSPEC_ATAK_NetDetonator { price = 750; };
+        class COMSPEC_ATAK_DockKit { price = 1000; };
+        class COMSPEC_ATAK_BuildingAntennaKit { price = 1000; };
+        class COMSPEC_ATAK_SatAntennaKit { price = 3000; };
+        class COMSPEC_ATAK_MastAntennaKit { price = 2500; };
     };
 };
