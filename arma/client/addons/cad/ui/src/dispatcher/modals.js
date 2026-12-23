@@ -102,13 +102,13 @@ window.cadDispatcherModals = {
                   .map(
                       ([fieldID, value]) => `
                         <div class="dispatch-detail-row">
-                            <span class="dispatch-detail-label">${this.formatRequestFieldLabel(fieldID)}</span>
-                            <span class="dispatch-detail-value">${this.formatRequestFieldValue(value)}</span>
+                            <span class="dispatch-detail-label">${this.text(this.formatRequestFieldLabel(fieldID))}</span>
+                            <span class="dispatch-detail-value">${this.text(this.formatRequestFieldValue(value))}</span>
                         </div>
                     `,
                   )
                   .join("")
-            : '<div class="placeholder-message"><p>No submitted fields.</p></div>';
+            : '<div class="dispatch-empty">No submitted fields.</div>';
 
         document.getElementById("dispatcherRequestTitle").textContent =
             request.title || request.requestId || "Support Request";

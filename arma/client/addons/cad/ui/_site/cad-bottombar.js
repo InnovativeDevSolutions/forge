@@ -1,1 +1,1 @@
-window.CADBottombar=window.CADBottombar||{init:()=>!0},window.CADBottombar.init();
+window.CADBottombar=window.CADBottombar||{init:()=>(window.mapUI.sendEvent("cad::bottombar::ready",{}),!0)},window.CADBottombar.init();

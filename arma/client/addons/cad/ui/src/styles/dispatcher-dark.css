@@ -1,0 +1,20 @@
+/* Dark colours for the dispatch board that the generated theme gets wrong:
+   its green and amber tints come out nearly black. */
+:root[data-theme="dark"] {
+    --ok: #86efac;
+    --ok-soft: rgba(134, 239, 172, 0.13);
+    --warn: #fdba74;
+    --warn-soft: rgba(253, 186, 116, 0.13);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.13);
+}
+
+:root[data-theme="dark"] .dispatch-alert.is-warning,
+:root[data-theme="dark"] .metric-card.is-warning {
+    border-color: rgba(253, 186, 116, 0.35);
+}
+
+:root[data-theme="dark"] .dispatch-alert.is-danger,
+:root[data-theme="dark"] .metric-card.is-danger {
+    border-color: rgba(248, 113, 113, 0.4);
+}

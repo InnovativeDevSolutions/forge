@@ -70,12 +70,12 @@ export default {
             output: "cad-dispatcher.css",
             sources: ["src/styles/dispatcher.css"],
             theme: "light",
+            themeOverrides: ["src/styles/dispatcher-dark.css"],
         },
         {
             name: "CAD bottombar styles",
             output: "cad-bottombar.css",
             sources: ["src/styles/bottombar.css"],
-            theme: "light",
         },
     ],
     htmlTemplates: [

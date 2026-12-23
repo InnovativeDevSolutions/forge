@@ -63,14 +63,18 @@ Map focus behavior:
 
 Dispatch workflow:
 
-![CAD dispatch board](images/player/cad_dispatch_board.jpg)
+![CAD dispatch overview](images/player/cad_dispatch_board.jpg)
 
 1. Open CAD with a dispatcher-enabled slot or permission.
-2. Use dispatch mode to review groups, open contracts, assigned contracts, and
-   support requests.
-3. Assign available contracts to active groups.
+2. Use dispatch mode. The Overview tab lists what needs attention: groups in
+   danger, support requests, and contracts without a group.
+3. Assign available contracts to active groups in the Contracts tab. The group
+   list shows each group's status. A group is greyed out when its organization's
+   reputation or standing is too low for the contract.
 4. Send dispatch orders or close completed orders as needed (requires the dispatch addon).
-5. Track group status and recent CAD activity.
+5. Track group status in the Groups tab and recent CAD activity in Overview.
+
+![CAD dispatch contracts](images/player/cad_dispatch_contracts.jpg)
 
 Dispatch access:
 

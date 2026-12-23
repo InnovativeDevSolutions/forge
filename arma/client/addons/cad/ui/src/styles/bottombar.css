@@ -65,3 +65,22 @@ body > * {
 .footer-version {
     color: rgba(245, 248, 255, 0.62);
 }
+
+/* Dark theme, as in topbar.css. common.css's dark colours come first, so the
+   variables and the page background are set again here. */
+:root[data-theme="dark"] {
+    --accent: #fde68a;
+}
+
+:root[data-theme="dark"] body {
+    background: transparent;
+}
+
+:root[data-theme="dark"] body::before {
+    background: #09090b;
+    border-top-color: rgba(253, 230, 138, 0.22);
+}
+
+:root[data-theme="dark"] .footer-version {
+    color: #a1a1aa;
+}

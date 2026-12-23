@@ -38,6 +38,7 @@ switch (_event) do {
     case "cad::ready": {
         GVAR(CADUIBridge) call ["handleReady", [_control, _data]];
     };
+    case "cad::bottombar::ready": {};
     case "cad::dispatcher::ready": {
         GVAR(CADUIBridge) call ["handleDispatcherReady", []];
     };

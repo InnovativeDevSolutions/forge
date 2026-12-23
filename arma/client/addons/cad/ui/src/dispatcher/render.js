@@ -1,364 +1,443 @@
 window.cadDispatcherRender = {
-    updateDangerAlert() {
-        const alertEl = document.getElementById("dispatcherDangerAlert");
+    setAlert(elementID, message) {
+        const alertEl = document.getElementById(elementID);
         if (!alertEl) {
             return;
         }
 
-        const dangerGroups = this.getDangerGroups();
-        if (!dangerGroups.length) {
-            alertEl.textContent = "";
-            alertEl.classList.add("is-hidden");
-            return;
-        }
-
-        const callsigns = dangerGroups.map(
+        alertEl.textContent = message;
+        alertEl.classList.toggle("is-hidden", !message);
+    },
+    // Shown above the other tabs, so an alert is not missed there. The
+    // overview has the same ones at the top of "Needs attention".
+    renderAlerts() {
+        const isOverview = this.activeTab === "overview";
+        const callsigns = this.getDangerGroups().map(
             (group) => group.callsign || group.groupId || "Unknown Group",
         );
-        alertEl.textContent = `Danger alert active: ${callsigns.join(", ")}`;
-        alertEl.classList.remove("is-hidden");
+        this.setAlert(
+            "dispatcherDangerAlert",
+            callsigns.length && !isOverview
+                ? `Group in danger: ${callsigns.join(", ")}`
+                : "",
+        );
+        this.setAlert(
+            "dispatcherRequestAlert",
+            this.dispatchEnabled && !isOverview
+                ? this.buildSupportAlertMessage()
+                : "",
+        );
     },
-    updateRequestAlert() {
-        const alertEl = document.getElementById("dispatcherRequestAlert");
-        if (!alertEl) {
-            return;
+    renderTabs() {
+        // Requests come from the optional dispatch addon.
+        if (!this.dispatchEnabled && this.activeTab === "requests") {
+            this.activeTab = "overview";
         }
 
-        const alertMessage = this.buildSupportAlertMessage();
-        if (!alertMessage) {
-            alertEl.textContent = "";
-            alertEl.classList.add("is-hidden");
-            return;
-        }
+        document.querySelectorAll("[data-tab]").forEach((element) => {
+            const tab = element.dataset.tab;
+            element.classList.toggle("is-on", tab === this.activeTab);
+            element.classList.toggle(
+                "is-hidden",
+                tab === "requests" && !this.dispatchEnabled,
+            );
+        });
+        document.querySelectorAll("[data-page]").forEach((element) => {
+            element.classList.toggle(
+                "is-hidden",
+                element.dataset.page !== this.activeTab,
+            );
+        });
 
-        alertEl.textContent = alertMessage;
-        alertEl.classList.remove("is-hidden");
+        document.getElementById("tabCountContracts").textContent =
+            this.getOpenContracts().length;
+        document.getElementById("tabCountGroups").textContent =
+            this.groups.length;
+        document.getElementById("tabCountRequests").textContent =
+            this.requests.length;
     },
-    buildGroupEditorButton(groupID) {
-        return `
-            <button
-                type="button"
-                class="dispatch-icon-btn"
-                onclick="window.cadDispatcher.openGroupModal('${groupID}')"
-                aria-label="Edit group"
-                title="Edit group"
-            >
-                &#9881;
-            </button>
-        `;
+    empty(message) {
+        return `<div class="dispatch-empty">${message}</div>`;
     },
-    buildCloseOrderButton(taskID) {
-        return `
-            <button
-                type="button"
-                class="dispatch-btn dispatch-btn-secondary"
-                onclick="window.cadDispatcher.closeDispatchOrder('${taskID}')"
-            >
-                Close
-            </button>
-        `;
+    pill(label, state = "") {
+        return `<span class="dispatch-pill ${state}">${label}</span>`;
     },
-    buildCloseRequestButton(requestID) {
-        return `
-            <button
-                type="button"
-                class="dispatch-btn dispatch-btn-secondary"
-                onclick="event.stopPropagation(); window.cadDispatcher.closeSupportRequest('${requestID}')"
-            >
-                Close
-            </button>
-        `;
+    priorityPill(priority) {
+        const value = priority || "priority";
+        return this.pill(
+            this.words(value),
+            value === "emergency" ? "is-danger" : "is-muted",
+        );
     },
-    buildConvertRequestButton(requestID) {
-        return `
-            <button
-                type="button"
-                class="dispatch-btn"
-                onclick="event.stopPropagation(); window.cadDispatcher.convertRequestToOrder('${requestID}')"
-            >
-                Convert to Order
-            </button>
-        `;
+    statusPill(status) {
+        const states = {
+            available: "is-ok",
+            danger: "is-danger",
+            holding: "is-warning",
+            unavailable: "is-muted",
+        };
+        return this.pill(
+            this.words(status || "unknown"),
+            states[status || ""] || "",
+        );
+    },
+    actionButton(action, id, label, modifier = "") {
+        return `<button type="button" class="dispatch-btn ${modifier}" data-action="${action}" data-id="${this.text(id)}">${label}</button>`;
     },
     renderMetrics() {
-        const assignedContracts = this.contracts.filter(
-            (entry) => (entry.assignmentState || "unassigned") !== "unassigned",
-        );
-        const openContracts = this.contracts.filter(
-            (entry) => (entry.assignmentState || "unassigned") === "unassigned",
-        );
-        const openRequests = this.requests.length;
-        const supportAlertRequests = this.getSupportAlertRequests();
-        const dangerGroups = this.groups.filter(
-            (group) => (group.status || "") === "danger",
-        );
+        const danger = this.getDangerGroups().length;
+        const metrics = [
+            {
+                label: "Open contracts",
+                value: this.getOpenContracts().length,
+                action: "show-contracts",
+                id: "open",
+            },
+            {
+                label: "Assigned contracts",
+                value: this.getAssignedContracts().length,
+                action: "show-contracts",
+                id: "assigned",
+            },
+            {
+                label: "Active groups",
+                value: this.groups.length,
+                action: "show-tab",
+                id: "groups",
+            },
+            {
+                label: "Groups in danger",
+                value: danger,
+                action: "show-tab",
+                id: "groups",
+                state: danger ? "is-danger" : "",
+            },
+        ];
+        if (this.dispatchEnabled) {
+            metrics.push({
+                label: "Open requests",
+                value: this.requests.length,
+                action: "show-tab",
+                id: "requests",
+                state: this.getSupportAlertRequests().length
+                    ? "is-warning"
+                    : "",
+            });
+        }
 
-        document.getElementById("metricOpenContracts").textContent =
-            openContracts.length;
-        document.getElementById("metricAssignedContracts").textContent =
-            assignedContracts.length;
-        document.getElementById("metricActiveGroups").textContent =
-            this.groups.length;
-        document.getElementById("metricOpenRequests").textContent =
-            openRequests;
-        document.getElementById("metricDangerGroups").textContent =
-            dangerGroups.length;
-
-        const dangerMetricCard = document.getElementById(
-            "metricDangerGroupsCard",
+        window.mapUI.setHTML(
+            document.getElementById("dispatcherMetrics"),
+            metrics
+                .map(
+                    (metric) => `
+                    <button type="button" class="metric-card ${metric.state || ""}" data-action="${metric.action}" data-id="${metric.id}">
+                        <span>${metric.label}</span>
+                        <strong>${metric.value}</strong>
+                    </button>
+                `,
+                )
+                .join(""),
         );
-        if (dangerMetricCard) {
-            dangerMetricCard.classList.toggle(
+    },
+    attentionRow(state, title, detail, button) {
+        return `
+            <div class="dispatch-row">
+                <i class="dispatch-dot ${state}"></i>
+                <div class="dispatch-row-main">
+                    <strong>${title}</strong>
+                    <p>${detail}</p>
+                </div>
+                ${button}
+            </div>
+        `;
+    },
+    renderAttention() {
+        const rows = this.getDangerGroups().map((group) =>
+            this.attentionRow(
                 "is-danger",
-                dangerGroups.length > 0,
-            );
-        }
-
-        const requestMetricCard = document.getElementById(
-            "metricOpenRequestsCard",
-        );
-        if (requestMetricCard) {
-            requestMetricCard.classList.toggle(
-                "is-warning",
-                supportAlertRequests.length > 0,
-            );
-        }
-    },
-    renderOpenContracts() {
-        const container = document.getElementById("dispatcherOpenContracts");
-        const openContracts = this.contracts.filter(
-            (entry) => (entry.assignmentState || "unassigned") === "unassigned",
+                `${this.text(group.callsign || group.groupId)} is in danger`,
+                `Leader: ${this.text(group.leaderName || "Unknown")}`,
+                this.actionButton("edit-group", group.groupId, "Manage"),
+            ),
         );
 
-        if (!openContracts.length) {
-            window.mapUI.setHTML(
-                container,
-                '<div class="placeholder-message"><p>No open contracts.</p></div>',
+        if (this.dispatchEnabled) {
+            const urgent = this.getSupportAlertRequests();
+            this.getSortedRequests().forEach((request) => {
+                rows.push(
+                    this.attentionRow(
+                        urgent.includes(request) ? "is-warning" : "",
+                        this.text(
+                            request.title ||
+                                this.getRequestTypeLabel(request.type),
+                        ),
+                        `Requested by ${this.text(request.groupCallsign || request.groupId || "Unknown")}`,
+                        this.actionButton(
+                            "view-request",
+                            request.requestId,
+                            "Open",
+                        ),
+                    ),
+                );
+            });
+        }
+
+        const open = this.getOpenContracts();
+        open.filter((task) => task.lastDeclinedGroupCallsign).forEach(
+            (task) => {
+                rows.push(
+                    this.attentionRow(
+                        "",
+                        this.text(task.title || task.taskId),
+                        this.text(this.describeOpenContract(task)),
+                        this.actionButton("show-contracts", "open", "Reassign"),
+                    ),
+                );
+            },
+        );
+        const waiting = open.filter((task) => !task.lastDeclinedGroupCallsign);
+        if (waiting.length) {
+            rows.push(
+                this.attentionRow(
+                    "",
+                    waiting.length === 1
+                        ? "1 contract needs a group"
+                        : `${waiting.length} contracts need a group`,
+                    waiting
+                        .slice(0, 3)
+                        .map((task) => this.text(task.title || task.taskId))
+                        .join(", ") + (waiting.length > 3 ? ", ..." : ""),
+                    this.actionButton("show-contracts", "open", "Assign"),
+                ),
             );
-            return;
         }
 
         window.mapUI.setHTML(
-            container,
-            openContracts
-                .map((task) => {
-                    const taskId = task.taskId || task.taskID || "";
-                    const position = Array.isArray(task.position)
-                        ? task.position
-                        : [0, 0, 0];
-                    const targetGroup = this.groups.find(
-                        (group) => group.groupId === (task.targetGroupId || ""),
-                    );
-                    // Groups whose organization lacks the reputation are
-                    // listed but can't be picked.
-                    const groupOptions = this.buildGroupOptions("", task);
-
-                    return `
-                    <article class="dispatch-card">
-                        <header class="dispatch-card-header">
-                            <strong>${task.title || taskId}</strong>
-                            <span class="dispatch-badge">${this.formatTypeLabel(task)}</span>
-                        </header>
-                        <p class="dispatch-description">${task.description || ""}</p>
-                        <div class="dispatch-meta">
-                            <span>${this.describeOpenContract(task)} ${window.mapUI.issuerTag(task)} ${window.mapUI.reputationBadge(task)}</span>
-                            <span>${window.mapUI.formatPosition(position)}</span>
-                        </div>
-                        <div class="dispatch-meta">
-                            <span>Target: ${targetGroup ? targetGroup.callsign : task.targetGroupCallsign || "None"}</span>
-                            <span>Priority: ${(task.priority || "priority").replaceAll("_", " ")}</span>
-                        </div>
-                        <div class="dispatch-actions">
-                            <select id="dispatcher-assign-group-${taskId}" class="dispatch-select">
-                                <option value="">Assign to group</option>
-                                ${groupOptions}
-                            </select>
-                            <button type="button" class="dispatch-btn" onclick="window.cadDispatcher.assignTask('${taskId}')">Assign</button>
-                        </div>
-                    </article>
-                `;
-                })
-                .join(""),
-        );
-    },
-    renderAssignedContracts() {
-        const container = document.getElementById(
-            "dispatcherAssignedContracts",
-        );
-        const assignedContracts = this.contracts.filter(
-            (entry) => (entry.assignmentState || "unassigned") !== "unassigned",
-        );
-
-        if (!assignedContracts.length) {
-            window.mapUI.setHTML(
-                container,
-                '<div class="placeholder-message"><p>No assigned contracts.</p></div>',
-            );
-            return;
-        }
-
-        window.mapUI.setHTML(
-            container,
-            assignedContracts
-                .map((task) => {
-                    const taskId = task.taskId || task.taskID || "";
-                    const assignedGroup = this.groups.find(
-                        (group) =>
-                            group.groupId === (task.assignedGroupId || ""),
-                    );
-                    const targetGroup = this.groups.find(
-                        (group) => group.groupId === (task.targetGroupId || ""),
-                    );
-                    const isDispatchOrder = this.isDispatchOrder(task);
-
-                    return `
-                    <article class="dispatch-card">
-                        <header class="dispatch-card-header">
-                            <strong>${task.title || taskId}</strong>
-                            <span class="dispatch-badge">${task.assignmentState || "assigned"}</span>
-                        </header>
-                        <p class="dispatch-description">${task.description || ""}</p>
-                        <div class="dispatch-meta">
-                            <span>Group: ${assignedGroup ? assignedGroup.callsign : task.assignedGroupId || "Unknown"} ${window.mapUI.issuerTag(task)} ${window.mapUI.reputationBadge(task)}</span>
-                            <span>Type: ${this.formatTypeLabel(task)}</span>
-                        </div>
-                        <div class="dispatch-meta">
-                            <span>Target: ${targetGroup ? targetGroup.callsign : task.targetGroupCallsign || "None"}</span>
-                            <span>Priority: ${(task.priority || "priority").replaceAll("_", " ")}</span>
-                        </div>
-                        ${isDispatchOrder ? `<div class="dispatch-actions dispatch-actions-split">${this.buildCloseOrderButton(taskId)}</div>` : ""}
-                    </article>
-                `;
-                })
-                .join(""),
-        );
-    },
-    renderGroups() {
-        const container = document.getElementById("dispatcherGroups");
-        if (!this.groups.length) {
-            window.mapUI.setHTML(
-                container,
-                '<div class="placeholder-message"><p>No active groups available.</p></div>',
-            );
-            return;
-        }
-
-        window.mapUI.setHTML(
-            container,
-            this.getSortedGroups()
-                .map((group) => {
-                    const isDanger = (group.status || "") === "danger";
-                    return `
-                    <article class="dispatch-card dispatch-card-group ${isDanger ? "is-danger" : ""}">
-                        <header class="dispatch-card-header">
-                            <div class="dispatch-card-header-main">
-                                <strong>${group.callsign || group.groupId}</strong>
-                                <span class="dispatch-badge">${group.role || "group"}</span>
-                                ${isDanger ? '<span class="dispatch-alert-badge">Danger</span>' : ""}
-                            </div>
-                            <div class="dispatch-card-header-actions">
-                                ${this.buildGroupEditorButton(group.groupId)}
-                            </div>
-                        </header>
-                        <div class="dispatch-meta">
-                            <span>Leader: ${group.leaderName || "Unknown"}</span>
-                            <span>Status: ${group.status || "unknown"}</span>
-                        </div>
-                        <div class="dispatch-meta">
-                            <span>Org: ${group.orgId || "default"}</span>
-                            <span>Task: ${group.currentTaskTitle || group.currentTaskId || "None"}</span>
-                        </div>
-                    </article>
-                `;
-                })
-                .join(""),
+            document.getElementById("dispatcherAttention"),
+            rows.join("") || this.empty("Nothing needs attention."),
         );
     },
     renderActivity() {
-        const container = document.getElementById("dispatcherActivity");
-        const requestsHTML = this.requests.length
-            ? this.requests
-                  .map(
-                      (request) => `
-                        <article class="dispatch-card dispatch-card-interactive ${["medevac_9line", "fire_support", "air_support"].includes(request.type || "") ? "is-warning" : ""}" onclick="window.cadDispatcher.openRequestModal('${request.requestId || ""}')">
-                            <header class="dispatch-card-header">
-                                <strong>${request.title || request.requestId || "Support Request"}</strong>
-                                <span class="dispatch-badge">${(request.priority || "priority").replaceAll("_", " ")}</span>
-                            </header>
-                            <p class="dispatch-description">${request.summary || ""}</p>
-                            <div class="dispatch-meta">
-                                <span>Group: ${request.groupCallsign || request.groupId || "Unknown"}</span>
-                                <span>${this.getRequestTypeLabel(request.type || "request")}</span>
-                            </div>
-                            <div class="dispatch-actions dispatch-actions-split">
-                                ${this.buildConvertRequestButton(request.requestId || "")}
-                                ${this.buildCloseRequestButton(request.requestId || "")}
-                            </div>
-                        </article>
-                    `,
-                  )
-                  .join("")
-            : '<div class="placeholder-message"><p>No active support requests.</p></div>';
-
-        const activityHTML = this.activity.length
-            ? this.activity
-                  .slice()
-                  .reverse()
-                  .slice(0, 8)
-                  .map(
-                      (entry) => `
-                        <article class="dispatch-card">
-                            <header class="dispatch-card-header">
-                                <strong>${entry.type || "activity"}</strong>
-                                <span class="dispatch-badge">${Math.round(entry.timestamp || 0)}s</span>
-                            </header>
-                            <p class="dispatch-description">${entry.message || ""}</p>
-                        </article>
-                    `,
-                  )
-                  .join("")
-            : '<div class="placeholder-message"><p>No recent activity.</p></div>';
+        document
+            .getElementById("dispatcherActivityPanel")
+            .classList.toggle("is-hidden", !this.dispatchEnabled);
 
         window.mapUI.setHTML(
+            document.getElementById("dispatcherActivity"),
+            this.activity
+                .slice()
+                .reverse()
+                .slice(0, 20)
+                .map(
+                    (entry) => `
+                    <div class="dispatch-row">
+                        <span class="dispatch-time" title="Server uptime">${this.formatUptime(entry.timestamp)}</span>
+                        <div class="dispatch-row-main">
+                            <p>${this.text(entry.message || entry.type || "Activity")}</p>
+                        </div>
+                    </div>
+                `,
+                )
+                .join("") || this.empty("No recent activity."),
+        );
+    },
+    renderFilter() {
+        const filters = [
+            ["open", "Open", this.getOpenContracts().length],
+            ["assigned", "Assigned", this.getAssignedContracts().length],
+        ];
+        window.mapUI.setHTML(
+            document.getElementById("dispatcherFilter"),
+            filters
+                .map(
+                    ([id, label, count]) =>
+                        `<button type="button" class="${id === this.contractFilter ? "is-on" : ""}" data-action="show-contracts" data-id="${id}">${label} (${count})</button>`,
+                )
+                .join(""),
+        );
+    },
+    contractRow(task) {
+        const mapUI = window.mapUI;
+        const taskID = task.taskId || task.taskID || "";
+        const isOpen = this.isOpenContract(task);
+        const isOrder = this.isDispatchOrder(task);
+        const target = this.getGroupName(
+            task.targetGroupId,
+            task.targetGroupCallsign,
+        );
+        const facts = [
+            isOpen && task.lastDeclinedGroupCallsign
+                ? this.text(this.describeOpenContract(task))
+                : "",
+            isOpen
+                ? ""
+                : `Group: ${this.text(this.getGroupName(task.assignedGroupId, "Unknown"))}`,
+            target ? `Target: ${this.text(target)}` : "",
+            Array.isArray(task.position)
+                ? mapUI.formatPosition(task.position)
+                : "",
+        ].filter(Boolean);
+
+        let actions = "";
+        if (isOpen) {
+            // Groups whose organization can't take the contract are listed
+            // but can't be picked.
+            actions = `
+                <select class="dispatch-select" data-assign="${this.text(taskID)}">
+                    <option value="">Assign to group</option>
+                    ${this.buildGroupOptions("", task)}
+                </select>
+                ${this.actionButton("assign", taskID, "Assign", "is-primary")}
+            `;
+        } else {
+            actions =
+                this.pill(
+                    this.words(task.assignmentState || "assigned"),
+                    task.assignmentState === "assigned"
+                        ? "is-warning"
+                        : "is-ok",
+                ) +
+                (isOrder
+                    ? this.actionButton("close-order", taskID, "Close")
+                    : "");
+        }
+
+        return `
+            <article class="dispatch-row">
+                <div class="dispatch-row-main">
+                    <div class="dispatch-row-title">
+                        <strong>${this.text(task.title || taskID)}</strong>
+                        ${this.pill(this.text(this.formatTypeLabel(task)))}
+                        ${this.priorityPill(task.priority)}
+                        ${mapUI.issuerTag(task)}
+                        ${mapUI.reputationBadge(task)}
+                    </div>
+                    <p>${this.text(task.description)}</p>
+                    <p class="dispatch-facts">${facts.map((fact) => `<span>${fact}</span>`).join("")}</p>
+                </div>
+                <div class="dispatch-row-actions">${actions}</div>
+            </article>
+        `;
+    },
+    renderContracts() {
+        const container = document.getElementById("dispatcherContracts");
+        const isOpen = this.contractFilter === "open";
+        const contracts = isOpen
+            ? this.getOpenContracts()
+            : this.getAssignedContracts();
+
+        // A sync can redraw the list while a group is picked but not yet
+        // assigned; keep the pick.
+        const picks = Array.from(
+            container.querySelectorAll("[data-assign]"),
+        ).filter((element) => element.value);
+        const changed = window.mapUI.setHTML(
             container,
+            contracts.map((task) => this.contractRow(task)).join("") ||
+                this.empty(
+                    isOpen ? "No open contracts." : "No assigned contracts.",
+                ),
+        );
+        if (!changed) {
+            return;
+        }
+        const selects = Array.from(container.querySelectorAll("[data-assign]"));
+        picks.forEach((pick) => {
+            const select = selects.find(
+                (element) => element.dataset.assign === pick.dataset.assign,
+            );
+            const option =
+                select &&
+                Array.from(select.options).find(
+                    (entry) => entry.value === pick.value && !entry.disabled,
+                );
+            if (option) {
+                select.value = option.value;
+            }
+        });
+    },
+    renderGroups() {
+        const rows = this.getSortedGroups().map(
+            (group) => `
+                <div class="dispatch-row dispatch-group-row ${group.status === "danger" ? "is-danger" : ""}">
+                    <div class="dispatch-row-title">
+                        <strong>${this.text(group.callsign || group.groupId)}</strong>
+                        ${this.pill(this.words(group.role || "group"))}
+                    </div>
+                    <span>${this.text(group.leaderName || "Unknown")}</span>
+                    <span>${this.text(group.orgId || "default")}</span>
+                    <span>${this.text(group.currentTaskTitle || group.currentTaskId || "None")}</span>
+                    <span>${this.statusPill(group.status)}</span>
+                    ${this.actionButton("edit-group", group.groupId, "Manage")}
+                </div>
+            `,
+        );
+
+        window.mapUI.setHTML(
+            document.getElementById("dispatcherGroups"),
+            rows.length
+                ? `
+                <div class="dispatch-row dispatch-group-row is-head">
+                    <span>Group</span><span>Leader</span><span>Organization</span><span>Current task</span><span>Status</span><span></span>
+                </div>
+                ${rows.join("")}
             `
-            <div class="dispatch-inline-section">
-                <div class="dispatch-inline-header">Support Requests</div>
-                ${requestsHTML}
-            </div>
-            <div class="dispatch-inline-section">
-                <div class="dispatch-inline-header">Recent Activity</div>
-                ${activityHTML}
-            </div>
-        `,
+                : this.empty("No active groups."),
+        );
+    },
+    renderRequests() {
+        const urgent = this.getSupportAlertRequests();
+        window.mapUI.setHTML(
+            document.getElementById("dispatcherRequests"),
+            this.getSortedRequests()
+                .map((request) => {
+                    const id = request.requestId || "";
+                    return `
+                    <article class="dispatch-row ${urgent.includes(request) ? "is-warning" : ""}">
+                        <div class="dispatch-row-main">
+                            <div class="dispatch-row-title">
+                                <strong>${this.text(request.title || id || "Support Request")}</strong>
+                                ${this.pill(this.text(this.getRequestTypeLabel(request.type)))}
+                                ${this.priorityPill(request.priority)}
+                            </div>
+                            <p>${this.text(request.summary)}</p>
+                            <p class="dispatch-facts"><span>Group: ${this.text(request.groupCallsign || request.groupId || "Unknown")}</span></p>
+                        </div>
+                        <div class="dispatch-row-actions">
+                            ${this.actionButton("view-request", id, "Details")}
+                            ${this.actionButton("close-request", id, "Close")}
+                            ${this.actionButton("convert-request", id, "Convert to order", "is-primary")}
+                        </div>
+                    </article>
+                `;
+                })
+                .join("") || this.empty("No active support requests."),
         );
     },
     // Orders, generated tasks, requests and activity come from the optional
     // dispatch addon; hide their controls when the server does not run it.
     applyDispatchGating() {
-        const display = this.dispatchEnabled ? "" : "none";
-        [
-            document.getElementById("dispatcherRequestTaskBtn"),
-            document.getElementById("dispatcherCreateOrderBtn"),
-            document.getElementById("metricOpenRequestsCard"),
-            document.querySelector(".dispatch-panel-activity"),
-        ]
-            .filter(Boolean)
-            .forEach((element) => {
-                element.style.display = display;
-            });
+        ["dispatcherRequestTaskBtn", "dispatcherCreateOrderBtn"].forEach(
+            (id) => {
+                document
+                    .getElementById(id)
+                    .classList.toggle("is-hidden", !this.dispatchEnabled);
+            },
+        );
     },
     render() {
         // TEMPORARY timing; see window.mapUI.perf in shared.js.
         window.mapUI.perf.time("dispatcher", () => {
             this.applyDispatchGating();
-            this.updateDangerAlert();
-            this.updateRequestAlert();
+            this.renderTabs();
+            this.renderAlerts();
             this.renderMetrics();
-            this.renderOpenContracts();
-            this.renderAssignedContracts();
-            this.renderGroups();
+            this.renderAttention();
             this.renderActivity();
+            this.renderFilter();
+            this.renderContracts();
+            this.renderGroups();
+            this.renderRequests();
         });
     },
 };

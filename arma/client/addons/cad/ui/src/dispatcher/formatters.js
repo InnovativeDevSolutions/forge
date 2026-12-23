@@ -1,4 +1,43 @@
 window.cadDispatcherFormatters = {
+    // Text from the game, safe to put in HTML. Task descriptions may carry
+    // markup meant for the Arma map, which is dropped.
+    text(value) {
+        return String(value ?? "")
+            .replace(/<br\s*\/?>/gi, " ")
+            .replace(/<\/?[a-z][^>]*>/gi, "")
+            .replace(
+                /[&<>"']/g,
+                (character) => `&#${character.charCodeAt(0)};`,
+            );
+    },
+    words(value) {
+        return this.text(value).replaceAll("_", " ");
+    },
+    isOpenContract(task) {
+        return (task.assignmentState || "unassigned") === "unassigned";
+    },
+    getOpenContracts() {
+        return this.contracts.filter((task) => this.isOpenContract(task));
+    },
+    getAssignedContracts() {
+        return this.contracts.filter((task) => !this.isOpenContract(task));
+    },
+    getGroupName(groupID, fallback = "") {
+        const group = this.groups.find(
+            (entry) => entry.groupId === (groupID || ""),
+        );
+        return (group && group.callsign) || fallback || groupID || "";
+    },
+    // Server uptime in seconds as h:mm:ss, or m:ss in the first hour.
+    formatUptime(value) {
+        const total = Math.max(0, Math.round(Number(value) || 0));
+        const pad = (number) => String(number).padStart(2, "0");
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        return hours
+            ? `${hours}:${pad(minutes)}:${pad(total % 60)}`
+            : `${minutes}:${pad(total % 60)}`;
+    },
     getDangerGroups() {
         return this.groups.filter((group) => (group.status || "") === "danger");
     },
@@ -7,6 +46,13 @@ window.cadDispatcherFormatters = {
             ["medevac_9line", "fire_support", "air_support"].includes(
                 request.type || "",
             ),
+        );
+    },
+    // Urgent requests first.
+    getSortedRequests() {
+        const urgent = this.getSupportAlertRequests();
+        return urgent.concat(
+            this.requests.filter((request) => !urgent.includes(request)),
         );
     },
     buildSupportAlertMessage() {
@@ -69,16 +115,18 @@ window.cadDispatcherFormatters = {
         }
     },
     // With a contract, groups whose organization can't take it (reputation
-    // or standing with its issuer too low) are listed but disabled.
+    // or standing with its issuer too low) are listed but disabled, and the
+    // others show their status.
     buildGroupOptions(selectedGroupID, task = null) {
         return this.getSortedGroups()
             .map((group) => {
                 const groupID = group.groupId || "";
                 const reason = task ? this.groupLockLabel(group, task) : "";
-                const label = reason
-                    ? `${group.callsign || groupID} (${reason})`
-                    : group.callsign || groupID;
-                return `<option value="${groupID}" ${groupID === selectedGroupID ? "selected" : ""} ${reason ? "disabled" : ""}>${label}</option>`;
+                const note =
+                    reason || (task ? this.words(group.status || "") : "");
+                const name = this.text(group.callsign || groupID);
+                const label = note ? `${name} (${note})` : name;
+                return `<option value="${this.text(groupID)}" ${groupID === selectedGroupID ? "selected" : ""} ${reason ? "disabled" : ""}>${label}</option>`;
             })
             .join("");
     },
