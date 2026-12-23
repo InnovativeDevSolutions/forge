@@ -73,7 +73,7 @@ private _ctrl = _display displayCtrl 1001;
 _ctrl ctrlAddEventHandler ["JSDialog", {
     params ["_control", "_isConfirmDialog", "_message"];
 
-    if ([_message] call EFUNC(common,handleUIPerf)) exitWith {};
+    if ([_message, _control] call EFUNC(common,handleUIMessage)) exitWith {};
 
     [_control, _isConfirmDialog, _message] call FUNC(handleUIEvents);
 }];

@@ -243,3 +243,61 @@ body {
         max-width: calc(100vw - 16px);
     }
 }
+
+/* Dark theme: zinc with the launcher's gold (#fde68a). Info takes the gold, so
+   warnings move to orange to stay easy to tell apart. */
+:root[data-theme="dark"] {
+    --header-bg: linear-gradient(
+        180deg,
+        rgba(24, 24, 27, 0.98) 0%,
+        rgba(9, 9, 11, 0.98) 100%
+    );
+    --body-bg: rgba(24, 24, 27, 0.97);
+    --panel-edge: rgba(255, 255, 255, 0.1);
+    --panel-shadow: 0 14px 24px rgba(0, 0, 0, 0.5);
+    --header-text: #fde68a;
+    --header-muted: #a1a1aa;
+    --body-text: #e4e4e7;
+    --body-muted: #a1a1aa;
+    --body-faint: #a1a1aa;
+    --success: #6ee7b7;
+    --success-soft: rgba(110, 231, 183, 0.12);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.12);
+    --warning: #fb923c;
+    --warning-soft: rgba(251, 146, 60, 0.12);
+    --info: #fde68a;
+    --info-soft: rgba(253, 230, 138, 0.12);
+}
+
+:root[data-theme="dark"] .notification-header {
+    border-bottom-color: rgba(253, 230, 138, 0.16);
+}
+
+:root[data-theme="dark"] .notification-badge {
+    color: var(--type-color);
+}
+
+:root[data-theme="dark"] .notification-progress {
+    background: #27272a;
+}
+
+:root[data-theme="dark"] .notification.success {
+    --type-color: var(--success);
+    border-color: rgba(110, 231, 183, 0.35);
+}
+
+:root[data-theme="dark"] .notification.danger {
+    --type-color: var(--danger);
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+:root[data-theme="dark"] .notification.warning {
+    --type-color: var(--warning);
+    border-color: rgba(251, 146, 60, 0.4);
+}
+
+:root[data-theme="dark"] .notification.info {
+    --type-color: var(--info);
+    border-color: rgba(253, 230, 138, 0.35);
+}

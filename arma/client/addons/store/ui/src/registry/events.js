@@ -4,7 +4,11 @@
     const getters = StorefrontApp.getters;
     const { storeConfig, session } = StorefrontApp.data;
 
+    // A category the server never answers for must not hold up the rest.
+    const CATEGORY_TIMEOUT_MS = 30000;
+
     let noticeTimer = null;
+    let categoryTimer = null;
 
     function showNotice(type, text) {
         store.setNotice({ type, text });
@@ -82,14 +86,91 @@
         return payload;
     }
 
-    function applySearchQuery(value) {
-        store.setSearchQuery(String(value || "").trim());
+    // Load what the page shows: the open department, or every department in
+    // scope while a search or filter is on.
+    function loadVisibleCategories() {
+        const state = getters.getStoreState(store);
+        store.queueCategories(
+            getters.isShowingItems(state) ? getters.getScopeKeys(state) : [],
+        );
+        requestNextCategory();
+    }
+
+    function refreshResults() {
         store.resetCatalogPage();
+        scrollCatalogToTop();
+        loadVisibleCategories();
+    }
+
+    function applySearchQuery(value) {
+        const query = String(value || "").trim();
+        store.setSearchDraft(query);
+        store.setSearchQuery(query);
+        refreshResults();
     }
 
     function clearSearch() {
+        applySearchQuery("");
+    }
+
+    function setTypeFilter(type) {
+        store.setTypeFilter(String(type || ""));
+        refreshResults();
+    }
+
+    function setAffordableOnly(enabled) {
+        store.setAffordableOnly(Boolean(enabled));
+        refreshResults();
+    }
+
+    function setSortOrder(order) {
+        store.setSortOrder(order);
+        refreshResults();
+    }
+
+    function resetItemFilters() {
+        store.setSearchDraft("");
         store.setSearchQuery("");
-        store.resetCatalogPage();
+        store.setTypeFilter("");
+        store.setAffordableOnly(false);
+    }
+
+    function resetFilters() {
+        store.setTypeFilter("");
+        store.setAffordableOnly(false);
+        store.setSortOrder("match");
+        refreshResults();
+    }
+
+    function clearSearchAndFilters() {
+        resetItemFilters();
+        refreshResults();
+    }
+
+    // Unlike the breadcrumbs, this keeps the search and moves it.
+    function selectDepartment(departmentId) {
+        const department = StorefrontApp.data.departments.find(
+            (entry) => entry.id === departmentId,
+        );
+
+        store.setTypeFilter("");
+        if (departmentId === "all") {
+            store.resetToCategories();
+        } else if (department?.group) {
+            store.selectSubcategory(
+                departmentId,
+                department.group === "vehicles" ? "vehicle" : "weapon",
+            );
+        } else {
+            store.selectCategory(departmentId);
+        }
+        refreshResults();
+    }
+
+    // The strip and the tiles start fresh, without the search.
+    function browseDepartment(departmentId) {
+        resetItemFilters();
+        selectDepartment(departmentId);
     }
 
     function toggleCart() {
@@ -114,7 +195,10 @@
     }
 
     function navigateToBreadcrumb(target) {
-        return store.navigateToBreadcrumb(target);
+        resetItemFilters();
+        const navigated = store.navigateToBreadcrumb(target);
+        loadVisibleCategories();
+        return navigated;
     }
 
     function scrollCatalogToTop() {
@@ -124,21 +208,6 @@
         if (catalogGrid) {
             catalogGrid.scrollTop = 0;
         }
-    }
-
-    function selectCategory(category) {
-        store.selectCategory(category);
-        scrollCatalogToTop();
-
-        if (!["weapons", "vehicles"].includes(String(category || ""))) {
-            requestCategoryItems(category);
-        }
-    }
-
-    function selectSubcategory(subcategory, slotType) {
-        store.selectSubcategory(subcategory, slotType);
-        scrollCatalogToTop();
-        requestCategoryItems(subcategory);
     }
 
     function goToCatalogPage(page) {
@@ -167,37 +236,31 @@
         return true;
     }
 
-    function requestCategoryItems(category) {
-        const categoryKey = String(category || "")
-            .trim()
-            .toLowerCase();
+    function requestNextCategory() {
+        const categoryKey = store.startNextCategoryRequest();
         if (!categoryKey) {
-            return false;
+            return;
         }
 
-        const cachedItems = store.getCatalogItemsByKey();
-        if (Array.isArray(cachedItems[categoryKey])) {
-            store.finishCategoryRequest("");
-            return true;
-        }
-
-        store.startCategoryRequest(categoryKey);
+        clearTimeout(categoryTimer);
+        categoryTimer = setTimeout(() => {
+            if (store.getCatalogRequestKey() !== categoryKey) {
+                return;
+            }
+            store.finishCategoryRequest(categoryKey, true);
+            showNotice(
+                "error",
+                `${getters.formatTitle(categoryKey)} did not load.`,
+            );
+            requestNextCategory();
+        }, CATEGORY_TIMEOUT_MS);
 
         const bridge = StorefrontApp.bridge;
-        if (!bridge || typeof bridge.requestCategory !== "function") {
-            store.finishCategoryRequest(categoryKey);
+        if (!bridge || !bridge.requestCategory({ category: categoryKey })) {
+            store.setCatalogQueue([]);
+            store.finishCategoryRequest(categoryKey, true);
             showNotice("error", "Store bridge is unavailable.");
-            return false;
         }
-
-        const sent = bridge.requestCategory({ category: categoryKey });
-        if (!sent) {
-            store.finishCategoryRequest(categoryKey);
-            showNotice("error", "Category request bridge is unavailable.");
-            return false;
-        }
-
-        return true;
     }
 
     function addToCart(item) {
@@ -212,6 +275,7 @@
                         code: item.code,
                         name: item.name,
                         price: item.price,
+                        image: item.image,
                         category: item.category,
                         entryKind: item.entryKind,
                         quantity: 1,
@@ -232,7 +296,7 @@
             return nextItems;
         });
 
-        showNotice("success", `${item.name} added to the acquisition queue.`);
+        showNotice("success", `${item.name} added to your cart.`);
     }
 
     function incrementCartItem(code) {
@@ -356,12 +420,18 @@
         showNotice,
         applySearchQuery,
         clearSearch,
+        clearSearchAndFilters,
+        resetFilters,
+        setTypeFilter,
+        setAffordableOnly,
+        setSortOrder,
+        selectDepartment,
+        browseDepartment,
+        requestNextCategory,
         toggleCart,
         closeCart,
         closeStore,
         navigateToBreadcrumb,
-        selectCategory,
-        selectSubcategory,
         goToCatalogPage,
         goToNextCatalogPage,
         goToPreviousCatalogPage,

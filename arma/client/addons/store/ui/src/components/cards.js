@@ -1,6 +1,7 @@
 (function () {
     const StorefrontApp = (window.StorefrontApp = window.StorefrontApp || {});
     const { h } = StorefrontApp.runtime;
+    const getters = StorefrontApp.getters;
     const actions = StorefrontApp.actions;
     const media = StorefrontApp.media;
     const scopeAttr = "data-ui-store-cards";
@@ -8,13 +9,7 @@
     StorefrontApp.componentFns = StorefrontApp.componentFns || {};
 
     function createGrid(className, children) {
-        if (
-            className === "is-products" &&
-            media &&
-            typeof media.scheduleTextureObservation === "function"
-        ) {
-            media.scheduleTextureObservation();
-        }
+        media.scheduleTextureObservation();
 
         return h(
             "div",
@@ -58,47 +53,77 @@
         return textDescription || fallbackValue;
     }
 
-    StorefrontApp.componentFns.CategoryCard = function CategoryCard(category) {
+    // A game picture, or a crate icon until it loads or when there is none.
+    // Editor previews (.jpg) are photos with their own background, and the
+    // frame matches it; inventory icons are cut-outs and keep a margin.
+    StorefrontApp.componentFns.ItemImage = function ItemImage(image, name) {
+        const source = media.getTextureSource(image);
         return h(
-            "button",
+            "div",
             {
-                key: "category:" + category.id,
-                type: "button",
-                className: "card-button",
-                onClick: () => actions.selectCategory(category.id),
+                className: /\.jpe?g$/i.test(image)
+                    ? "item-image is-photo"
+                    : "item-image",
+                "data-store-texture-path": image || "",
             },
-            h("span", { className: "card-kicker" }, "Department"),
-            h("strong", { className: "card-label" }, category.label),
-            h(
-                "p",
-                { className: "card-copy" },
-                "Open this department and move into staged inventory browsing.",
-            ),
+            source
+                ? h("img", { key: "image", src: source, alt: name })
+                : h(
+                      "svg",
+                      {
+                          key: "placeholder",
+                          className: "store-icon",
+                          viewBox: "0 0 24 24",
+                          "aria-hidden": "true",
+                      },
+                      h("path", { d: "M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z" }),
+                      h("path", { d: "M3 7.5l9 4.5l9-4.5M12 12v9" }),
+                  ),
         );
     };
 
-    StorefrontApp.componentFns.SubcategoryCard = function SubcategoryCard(
-        category,
-        slotType,
-    ) {
+    StorefrontApp.componentFns.DepartmentTile = function DepartmentTile(card) {
         return h(
             "button",
             {
-                key: "slot:" + category.id,
+                key: "department:" + card.id,
                 type: "button",
-                className: "card-button",
-                onClick: () => actions.selectSubcategory(category.id, slotType),
+                className: "department-tile",
+                onClick: () => actions.browseDepartment(card.id),
             },
+            StorefrontApp.componentFns.ItemImage(card.image, ""),
+            h("strong", { className: "tile-label" }, card.label),
+            h("span", { className: "tile-copy" }, card.copy),
+        );
+    };
+
+    StorefrontApp.componentFns.QuantityStepper = function QuantityStepper(
+        code,
+        quantity,
+    ) {
+        return h(
+            "div",
+            { className: "qty-stepper" },
             h(
-                "span",
-                { className: "card-kicker" },
-                slotType === "vehicle" ? "Vehicle Class" : "Weapon Slot",
+                "button",
+                {
+                    type: "button",
+                    title: "Remove one",
+                    "aria-label": "Remove one",
+                    onClick: () => actions.decrementCartItem(code),
+                },
+                "−",
             ),
-            h("strong", { className: "card-label" }, category.label),
+            h("span", null, quantity),
             h(
-                "p",
-                { className: "card-copy" },
-                "Open the next tier and review product previews for this selection.",
+                "button",
+                {
+                    type: "button",
+                    title: "Add one",
+                    "aria-label": "Add one",
+                    onClick: () => actions.incrementCartItem(code),
+                },
+                "+",
             ),
         );
     };
@@ -107,102 +132,67 @@
         item,
         quantityInCart,
     ) {
-        const textureState =
-            media && typeof media.getTextureState === "function"
-                ? media.getTextureState(item.image)
-                : { isVisible: true };
-        const textureSource =
-            media && typeof media.getTextureSource === "function"
-                ? media.getTextureSource(item.image)
-                : "";
-        const description = formatDescription(
-            item.description,
-            item.className || item.code,
-        );
-        const tags = [
-            item.sideLabel ? item.sideLabel : "",
-            item.factionName ? item.factionName : "",
-        ].filter(Boolean);
+        const description = formatDescription(item.description, "");
+        const supplier = [item.sideLabel, item.factionName]
+            .filter(Boolean)
+            .join(" · ");
 
         return h(
             "article",
             { key: "item:" + item.code, className: "product-card" },
+            StorefrontApp.componentFns.ItemImage(item.image, item.name),
             h(
                 "div",
-                {
-                    className: "product-image",
-                    "data-store-texture-path": item.image || "",
-                },
-                textureSource
-                    ? h("img", {
-                          className: "product-image-asset",
-                          src: textureSource,
-                          alt: item.name,
-                          loading: "lazy",
-                      })
-                    : textureState.isVisible
-                      ? "Loading Image"
-                      : "Image Placeholder",
-            ),
-            h(
-                "div",
-                { className: "product-meta" },
+                { className: "product-info" },
+                h(
+                    "strong",
+                    { className: "product-name", title: item.name },
+                    item.name,
+                ),
                 h(
                     "span",
-                    { className: "product-code" },
-                    item.type || item.code || item.className,
+                    { className: "product-type" },
+                    getters.formatType(item.type) || item.className,
+                    supplier ? ` · ${supplier}` : "",
                 ),
-                tags.length > 0
-                    ? h(
-                          "div",
-                          { className: "product-tags" },
-                          tags.map((tag) =>
-                              h("span", { className: "product-tag" }, tag),
-                          ),
-                      )
+                // The server's stand-in text says nothing about the item.
+                description && !/^live .* generated from/i.test(description)
+                    ? h("p", { className: "product-copy" }, description)
                     : null,
-                h("strong", { className: "product-name" }, item.name),
             ),
-            h("p", { className: "product-copy" }, description),
             h(
                 "div",
-                { className: "product-footer" },
+                { className: "product-buy" },
                 h(
                     "span",
                     { className: "product-price" },
                     item.price || "Pending",
                 ),
-                h(
-                    "div",
-                    {
-                        style: {
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.55rem",
-                        },
-                    },
-                    quantityInCart > 0
-                        ? h(
-                              "span",
-                              { className: "product-qty" },
+                quantityInCart > 0
+                    ? h(
+                          "div",
+                          { key: "stepper" },
+                          StorefrontApp.componentFns.QuantityStepper(
+                              item.code,
                               quantityInCart,
-                          )
-                        : null,
-                    h(
-                        "button",
-                        {
-                            type: "button",
-                            className: "store-btn store-btn-primary",
-                            onClick: () => actions.addToCart(item),
-                        },
-                        "Add to Cart",
-                    ),
-                ),
+                          ),
+                      )
+                    : h(
+                          "button",
+                          {
+                              key: "add",
+                              type: "button",
+                              className: "store-btn store-btn-primary",
+                              onClick: () => actions.addToCart(item),
+                          },
+                          "Add to cart",
+                      ),
             ),
         );
     };
 
     StorefrontApp.componentFns.EmptyStateCard = function EmptyStateCard({
+        isLoading,
         title,
         copy,
         actionLabel,
@@ -210,14 +200,17 @@
     }) {
         return h(
             "article",
-            { className: "empty-state" },
-            h("span", { className: "empty-state-kicker" }, "No Results"),
-            h("strong", { className: "card-label" }, title),
-            h("p", { className: "empty-state-copy" }, copy),
+            { key: "empty-state", className: "empty-state" },
+            isLoading
+                ? h("span", { key: "spinner", className: "store-spinner" })
+                : null,
+            h("strong", { key: "title" }, title),
+            h("p", { key: "copy" }, copy),
             actionLabel && typeof onAction === "function"
                 ? h(
                       "button",
                       {
+                          key: "action",
                           type: "button",
                           className: "store-btn store-btn-secondary",
                           onClick: onAction,
@@ -228,78 +221,82 @@
         );
     };
 
-    StorefrontApp.componentFns.CategoryGrid = function CategoryGrid(children) {
-        return createGrid("is-categories", children);
-    };
-
-    StorefrontApp.componentFns.SubcategoryGrid = function SubcategoryGrid(
-        children,
-    ) {
-        return createGrid("is-subcategories", children);
+    StorefrontApp.componentFns.TileGrid = function TileGrid(children) {
+        return createGrid("is-tiles", children);
     };
 
     StorefrontApp.componentFns.ProductGrid = function ProductGrid(children) {
         return createGrid("is-products", children);
     };
 
+    // The first and last page, and the ones around the current page. A 0
+    // stands for a gap.
+    function getPageNumbers(currentPage, totalPages) {
+        const pages = [];
+        for (let page = 1; page <= totalPages; page += 1) {
+            if (
+                page === 1 ||
+                page === totalPages ||
+                Math.abs(page - currentPage) <= 2
+            ) {
+                pages.push(page);
+            } else if (pages[pages.length - 1] !== 0) {
+                pages.push(0);
+            }
+        }
+        return pages;
+    }
+
     StorefrontApp.componentFns.CatalogPager = function CatalogPager({
         currentPage,
         totalPages,
-        startIndex,
-        endIndex,
-        totalItems,
     }) {
+        if (totalPages <= 1) {
+            return null;
+        }
+
         return h(
-            "div",
+            "nav",
             {
                 [scopeAttr]: "",
-                className: "catalog-pager-shell",
+                className: "catalog-pager",
+                "aria-label": "Pages",
             },
             h(
-                "div",
-                { className: "catalog-pager" },
-                h(
-                    "div",
-                    { className: "catalog-pager-meta" },
-                    h("span", { className: "card-kicker" }, "Catalog Page"),
-                    h(
-                        "span",
-                        { className: "catalog-pager-summary" },
-                        totalItems > 0
-                            ? `Showing ${startIndex}-${endIndex} of ${totalItems} items`
-                            : "No items available",
-                    ),
-                ),
-                h(
-                    "div",
-                    { className: "catalog-pager-actions" },
-                    h(
-                        "button",
-                        {
-                            type: "button",
-                            className: "store-btn store-btn-secondary",
-                            disabled: currentPage <= 1,
-                            onClick: () => actions.goToPreviousCatalogPage(),
-                        },
-                        "Previous",
-                    ),
-                    h(
-                        "span",
-                        { className: "catalog-pager-page" },
-                        `Page ${currentPage} / ${totalPages}`,
-                    ),
-                    h(
-                        "button",
-                        {
-                            type: "button",
-                            className: "store-btn store-btn-secondary",
-                            disabled: currentPage >= totalPages,
-                            onClick: () =>
-                                actions.goToNextCatalogPage(totalPages),
-                        },
-                        "Next",
-                    ),
-                ),
+                "button",
+                {
+                    type: "button",
+                    className: "page-btn",
+                    disabled: currentPage <= 1,
+                    onClick: () => actions.goToPreviousCatalogPage(),
+                },
+                "‹ Previous",
+            ),
+            getPageNumbers(currentPage, totalPages).map((page) =>
+                page === 0
+                    ? h("span", { className: "page-gap" }, "…")
+                    : h(
+                          "button",
+                          {
+                              type: "button",
+                              className:
+                                  page === currentPage
+                                      ? "page-btn is-active"
+                                      : "page-btn",
+                              onClick: () => actions.goToCatalogPage(page),
+                          },
+                          page,
+                      ),
+            ),
+            h(
+                "button",
+                {
+                    type: "button",
+                    className: "page-btn",
+                    disabled: currentPage >= totalPages,
+                    onClick: () => actions.goToNextCatalogPage(totalPages),
+                },
+                "Next ›",
             ),
         );
     };

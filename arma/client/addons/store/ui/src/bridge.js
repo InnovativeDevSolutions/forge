@@ -47,10 +47,12 @@
 
     bridge.on("store::category::hydrate", (payloadData) => {
         store.hydrateCategoryItems(payloadData);
+        StorefrontApp.actions.requestNextCategory();
     });
 
     bridge.on("store::category::failure", (payloadData) => {
-        store.finishCategoryRequest(payloadData.category || "");
+        store.finishCategoryRequest(payloadData.category, true);
+        StorefrontApp.actions.requestNextCategory();
         if (StorefrontApp.actions) {
             StorefrontApp.actions.showNotice(
                 "error",

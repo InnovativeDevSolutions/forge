@@ -1,6 +1,7 @@
 /*
  * FORGE framework look: navy title/action bars (same gradient as the shared
- * WindowTitleBar) around light "paper" content with white cards.
+ * WindowTitleBar) around light "paper" content with white cards. The dark
+ * theme at the end is the launcher's zinc and gold.
  */
 :root {
     --navy: linear-gradient(180deg, #12325b 0%, #0d2643 100%);
@@ -417,4 +418,110 @@ button:focus-visible {
 
 .btn.primary:hover {
     background: #ffffff;
+}
+
+/* ---- dark theme: zinc with the launcher's gold (#fde68a) ---- */
+
+:root[data-theme="dark"] {
+    --navy: linear-gradient(180deg, #111113 0%, #09090b 100%);
+    --navy-border: rgba(253, 230, 138, 0.22);
+    --paper: #18181b;
+    --paper-2: #27272a;
+    --card: #1f1f22;
+    --stroke: rgba(255, 255, 255, 0.1);
+    --stroke-strong: #3f3f46;
+    --text-main: #e4e4e7;
+    --text-muted: #a1a1aa;
+    --accent: #fde68a;
+    --accent-mid: #fde68a;
+    --on-navy: #fde68a;
+    --on-navy-muted: #a1a1aa;
+    --danger: #fca5a5;
+    --danger-bg: #2f1d1f;
+}
+
+:root[data-theme="dark"] .titlebar {
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .panel {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] :is(input, select, .toggle, .provider-toggle) {
+    background: #27272a;
+}
+
+:root[data-theme="dark"] :is(input, select):hover {
+    border-color: rgba(253, 230, 138, 0.45);
+}
+
+:root[data-theme="dark"] input:disabled {
+    background: #18181b;
+}
+
+:root[data-theme="dark"] :is(input, select, button):focus-visible,
+:root[data-theme="dark"] :is(input, select):focus,
+:root[data-theme="dark"] .provider-toggle:focus-within {
+    outline-color: rgba(253, 230, 138, 0.35);
+}
+
+:root[data-theme="dark"] input[type="checkbox"] {
+    accent-color: #fde68a;
+}
+
+:root[data-theme="dark"] option {
+    background: #27272a;
+}
+
+:root[data-theme="dark"] .switch {
+    background: #3f3f46;
+    border-color: #52525b;
+}
+
+:root[data-theme="dark"] .provider-toggle input:checked + .switch {
+    background: #fde68a;
+    border-color: #fde68a;
+}
+
+:root[data-theme="dark"] .provider-toggle input:checked + .switch::after {
+    background: #18181b;
+}
+
+:root[data-theme="dark"] .notice {
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+:root[data-theme="dark"] .close {
+    border-color: #3f3f46;
+    background: #27272a;
+    color: #d4d4d8;
+}
+
+:root[data-theme="dark"] .close:hover {
+    border-color: rgba(255, 222, 222, 0.45);
+    background: rgba(185, 67, 67, 0.9);
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .btn.secondary {
+    border-color: #3f3f46;
+    background: #27272a;
+    color: #fde68a;
+}
+
+:root[data-theme="dark"] .btn.secondary:hover {
+    border-color: rgba(253, 230, 138, 0.35);
+    background: #333128;
+}
+
+:root[data-theme="dark"] .btn.primary {
+    border-color: #fde68a;
+    background: #fde68a;
+    color: #18181b;
+}
+
+:root[data-theme="dark"] .btn.primary:hover {
+    border-color: #fef3c7;
+    background: #fef3c7;
 }

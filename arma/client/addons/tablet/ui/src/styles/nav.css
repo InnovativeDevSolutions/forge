@@ -123,3 +123,8 @@ body {
 .key-power:hover {
     color: #f09595;
 }
+
+:root[data-theme="dark"] .key.is-active::after {
+    background: #fde68a;
+    box-shadow: 0 0 5px rgba(253, 230, 138, 0.85);
+}

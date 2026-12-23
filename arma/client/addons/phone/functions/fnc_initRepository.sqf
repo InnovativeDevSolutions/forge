@@ -204,6 +204,8 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self call ["ensureLoaded", []];
         _self set ["darkMode", _isDark];
         _self call ["save", []];
+        // Open screens that follow the phone (such as notifications) change with it.
+        call EFUNC(common,refreshUITheme);
         true
     }],
 

@@ -288,15 +288,15 @@ function render(swap = false) {
     ring.style.height = `${geom.size}px`;
 
     const svg = svgEl("svg", { viewBox: `0 0 ${geom.size} ${geom.size}`, width: geom.size, height: geom.size });
-    // Radial fills so each wedge shades like the framework's navy title bars.
+    // Radial fills for the wedges; the colours come from the theme in style.css.
     const defs = svgEl("defs", {});
     const gradient = (id, stops) => {
         const g = svgEl("radialGradient", { id, gradientUnits: "userSpaceOnUse", cx: geom.cx, cy: geom.cy, r: geom.outer });
-        stops.forEach(([offset, color]) => g.appendChild(svgEl("stop", { offset, "stop-color": color })));
+        stops.forEach(([offset, color]) => g.appendChild(svgEl("stop", { offset, style: `stop-color: var(${color})` })));
         defs.appendChild(g);
     };
-    gradient("wedge-fill", [["0.4", "rgba(236, 232, 226, 0.96)"], ["1", "rgba(245, 243, 239, 0.96)"]]);
-    gradient("wedge-fill-active", [["0.4", "#0d2643"], ["1", "#12325b"]]);
+    gradient("wedge-fill", [["0.4", "--wedge-inner"], ["1", "--wedge-outer"]]);
+    gradient("wedge-fill-active", [["0.4", "--wedge-active-inner"], ["1", "--wedge-active-outer"]]);
     svg.appendChild(defs);
 
     svg.appendChild(svgEl("circle", { class: "outer-ring", cx: geom.cx, cy: geom.cy, r: geom.outer + 7 }));
@@ -402,7 +402,7 @@ function setActive(index, force = false) {
     if (index >= 0 && menu.items[index]) {
         const item = menu.items[index];
         eyebrow.textContent = menu.title;
-        title.textContent = item.subtitle ? `${item.title} · ${item.subtitle}` : item.title;
+        title.textContent = item.subtitle ? `${item.title} \u00b7 ${item.subtitle}` : item.title;
         desc.textContent = item.description || "";
         if (pointer && menu.items.length > 1) {
             pointer.setAttribute("transform", `rotate(${wedgeAngle(index)} ${geom.cx} ${geom.cy})`);

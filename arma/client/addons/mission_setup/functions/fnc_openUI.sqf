@@ -49,7 +49,7 @@ if (isNull _control) exitWith {
 
 _control ctrlAddEventHandler ["JSDialog", {
     params ["_control", "_isConfirmDialog", "_message"];
-    if ([_message] call EFUNC(common,handleUIPerf)) exitWith {};
+    if ([_message, _control] call EFUNC(common,handleUIMessage)) exitWith {};
     [_control, _isConfirmDialog, _message] call FUNC(handleUIEvents);
 }];
 

@@ -6,7 +6,7 @@
     const store = StorefrontApp.store;
     const getters = StorefrontApp.getters;
     const actions = StorefrontApp.actions;
-    const { catalog, session, storeConfig } = StorefrontApp.data;
+    const { catalog } = StorefrontApp.data;
     const scopeAttr = "data-ui-store-app-shell";
 
     StorefrontApp.components = StorefrontApp.components || {};
@@ -14,121 +14,90 @@
 
     function renderStoreBody(state) {
         const {
-            CategoryCard,
-            SubcategoryCard,
+            DepartmentTile,
             ProductCard,
             EmptyStateCard,
-            CategoryGrid,
-            SubcategoryGrid,
+            TileGrid,
             ProductGrid,
             CatalogPager,
         } = StorefrontApp.componentFns;
 
-        if (state.view === "weapons" || state.view === "vehicles") {
-            const slotType = state.view === "vehicles" ? "vehicle" : "weapon";
-            const items = getters.getVisibleSubcategoryCards(state, catalog);
-
-            return SubcategoryGrid(
-                items.length > 0
-                    ? items.map((category) =>
-                          SubcategoryCard(category, slotType),
-                      )
-                    : EmptyStateCard({
-                          title: "No matching slots",
-                          copy: "Try a different search query or clear the current filter.",
-                          actionLabel: "Clear Search",
-                          onAction: () => actions.clearSearch(),
-                      }),
+        if (getters.isShowingItems(state)) {
+            const items = getters.getVisibleItems(state);
+            const pagination = getters.getCatalogPagination(
+                state,
+                items.length,
             );
-        }
-
-        if (state.view === "items") {
-            const items = getters.getVisibleItems(state, catalog);
-            const pagedItems = getters.getVisibleItemsPage(state, catalog);
-            const pagination = getters.getCatalogPagination(state, catalog);
+            const progress = getters.getCatalogProgress(state);
+            const isFiltered = getters.hasActiveFilters(state);
             const quantityByCode = state.cartItems.reduce((acc, item) => {
                 acc[item.code] = item.quantity;
                 return acc;
             }, {});
-            const selectionKey = String(
-                getters.getSelectionKey(state) || "",
-            ).toLowerCase();
+
+            if (items.length === 0) {
+                return ProductGrid(
+                    progress.pending > 0
+                        ? EmptyStateCard({
+                              isLoading: true,
+                              title: isFiltered
+                                  ? "Searching inventory"
+                                  : "Loading inventory",
+                              copy:
+                                  progress.total > 1
+                                      ? `Checked ${progress.total - progress.pending} of ${progress.total} departments. The first search takes longer while they load.`
+                                      : "Fetching the items in this department.",
+                          })
+                        : EmptyStateCard({
+                              title: isFiltered
+                                  ? "No matching items"
+                                  : "Nothing in stock",
+                              copy:
+                                  progress.failed > 0
+                                      ? `${progress.failed} department(s) did not load. Search again to retry.`
+                                      : isFiltered
+                                        ? "Nothing here fits your search and filters. Try fewer words or another department."
+                                        : "This department has no items for sale.",
+                              actionLabel: isFiltered
+                                  ? "Clear search and filters"
+                                  : "",
+                              onAction: () => actions.clearSearchAndFilters(),
+                          }),
+                );
+            }
 
             return [
                 ProductGrid(
-                    state.isCatalogLoading &&
-                        state.catalogRequestKey === selectionKey &&
-                        items.length === 0
-                        ? EmptyStateCard({
-                              title: "Loading inventory",
-                              copy: "Pulling live category items from the game engine.",
-                          })
-                        : items.length > 0
-                          ? pagedItems.map((item) =>
-                                ProductCard(
-                                    item,
-                                    quantityByCode[item.code] || 0,
-                                ),
-                            )
-                          : EmptyStateCard({
-                                title: "No category items",
-                                copy: state.searchQuery
-                                    ? "Your search filter excluded the live inventory returned for this category."
-                                    : "The game engine did not return any items for this category yet.",
-                                actionLabel: "Clear Search",
-                                onAction: () => actions.clearSearch(),
-                            }),
+                    items
+                        .slice(pagination.startIndex - 1, pagination.endIndex)
+                        .map((item) =>
+                            ProductCard(item, quantityByCode[item.code] || 0),
+                        ),
                 ),
-                items.length > 0 ? CatalogPager(pagination) : null,
+                CatalogPager(pagination),
             ];
         }
 
-        const items = getters.getVisibleCategoryCards(state, catalog);
-        return CategoryGrid(
-            items.length > 0
-                ? items.map((category) => CategoryCard(category))
-                : EmptyStateCard({
-                      title: "No matching departments",
-                      copy: "Your search filter excluded every top-level department.",
-                      actionLabel: "Clear Search",
-                      onAction: () => actions.clearSearch(),
-                  }),
-        );
+        const cards =
+            {
+                weapons: catalog.weaponCards,
+                vehicles: catalog.vehicleCards,
+            }[state.view] || catalog.categoryCards;
+        return TileGrid(cards.map((card) => DepartmentTile(card)));
     }
 
     StorefrontApp.components.App = function App() {
-        const Navbar = StorefrontApp.componentFns.Navbar;
-        const Cart = StorefrontApp.componentFns.Cart;
-        // The shell reads only what it shows, so cart changes and catalog
-        // pages don't re-render it. The navbar, catalog body and cart are
-        // islands that re-render on their own.
-        const state = {
+        const { ShopHeader, DepartmentStrip, ResultsBar, Filters, Cart } =
+            StorefrontApp.componentFns;
+        // The shell reads only what decides its layout. The header, strip,
+        // filters, results and cart are islands that re-render on their own.
+        const isShowingItems = getters.isShowingItems({
             view: store.getView(),
-            selectedCategory: store.getSelectedCategory(),
-            selectedWeaponSlot: store.getSelectedWeaponSlot(),
-            selectedVehicleSlot: store.getSelectedVehicleSlot(),
-            selectedPaymentSource: store.getSelectedPaymentSource(),
+            typeFilter: store.getTypeFilter(),
+            affordableOnly: store.getAffordableOnly(),
             searchQuery: store.getSearchQuery(),
-            isCatalogLoading: store.getIsCatalogLoading(),
-        };
-        const header = getters.getStoreHeader(state);
+        });
         const notice = store.getNotice();
-        const activeQuery = state.searchQuery;
-        const paymentSources = getters.getPaymentSources(storeConfig);
-        const availablePaymentSourceCount = paymentSources.filter(
-            (source) => source.enabled !== false,
-        ).length;
-        const filterDepartment =
-            state.view === "items"
-                ? actions.formatTitle(
-                      getters.getSelectionKey(state) || "Catalog",
-                  )
-                : actions.formatTitle(state.view);
-        const selectedPaymentSource =
-            getters.getPaymentSourceById(
-                storeConfig,
-                state.selectedPaymentSource,
-            ) || null;
 
         return h(
             "div",
@@ -139,10 +108,44 @@
                 onClose: () => actions.closeStore(),
                 closeLabel: "Close store interface",
             }),
+            island("store-header", () => ShopHeader()),
+            h(
+                "div",
+                { className: "store-stage" },
+                island("store-strip", () => DepartmentStrip()),
+                h(
+                    "div",
+                    {
+                        className: isShowingItems
+                            ? "store-app has-sidebar"
+                            : "store-app",
+                    },
+                    isShowingItems
+                        ? h(
+                              "aside",
+                              {
+                                  key: "sidebar",
+                                  className: "store-sidebar",
+                                  "data-preserve-scroll-id": "store-sidebar",
+                              },
+                              island("store-filters", () => Filters()),
+                          )
+                        : null,
+                    h(
+                        "main",
+                        { key: "main", className: "store-main" },
+                        island("store-results-bar", () => ResultsBar()),
+                        island("store-body", () =>
+                            renderStoreBody(getters.getStoreState(store)),
+                        ),
+                    ),
+                ),
+                island("store-cart", () => Cart()),
+            ),
             notice.text
                 ? h(
                       "div",
-                      { className: "store-toast-stack" },
+                      { key: "notice", className: "store-toast-stack" },
                       h(
                           "div",
                           {
@@ -155,256 +158,6 @@
                       ),
                   )
                 : null,
-            h(
-                "div",
-                { className: "store-app" },
-                h(
-                    "aside",
-                    { className: "store-sidebar" },
-                    h(
-                        "section",
-                        { className: "module-card search-module" },
-                        h(
-                            "div",
-                            { className: "module-header" },
-                            h(
-                                "div",
-                                null,
-                                h("span", { className: "eyebrow" }, "Search"),
-                                h(
-                                    "h2",
-                                    { className: "section-title" },
-                                    "Inventory Search",
-                                ),
-                            ),
-                            h("span", { className: "pill" }, "Live"),
-                        ),
-                        h(
-                            "div",
-                            { className: "search-form" },
-                            h("input", {
-                                id: "store-search-input",
-                                type: "text",
-                                className: "search-input",
-                                placeholder:
-                                    "Search inventory, classes, or suppliers",
-                                value: activeQuery,
-                            }),
-                            h(
-                                "div",
-                                {
-                                    style: {
-                                        display: "flex",
-                                        gap: "0.65rem",
-                                    },
-                                },
-                                h(
-                                    "button",
-                                    {
-                                        type: "button",
-                                        className:
-                                            "store-btn store-btn-primary",
-                                        onClick: () =>
-                                            actions.applySearchQuery(
-                                                document.getElementById(
-                                                    "store-search-input",
-                                                )?.value || "",
-                                            ),
-                                    },
-                                    "Apply Search",
-                                ),
-                                h(
-                                    "button",
-                                    {
-                                        type: "button",
-                                        className:
-                                            "store-btn store-btn-secondary",
-                                        onClick: () => actions.clearSearch(),
-                                    },
-                                    "Clear",
-                                ),
-                            ),
-                        ),
-                        h(
-                            "div",
-                            { className: "quick-tags" },
-                            (storeConfig.searchTags || []).map((tag) =>
-                                h("span", { className: "quick-tag" }, tag),
-                            ),
-                        ),
-                    ),
-                    h(
-                        "section",
-                        { className: "module-card" },
-                        h(
-                            "div",
-                            { className: "module-header" },
-                            h(
-                                "div",
-                                null,
-                                h("span", { className: "eyebrow" }, "Filter"),
-                                h(
-                                    "h2",
-                                    { className: "section-title" },
-                                    "Procurement Filters",
-                                ),
-                            ),
-                            h(
-                                "span",
-                                { className: "pill" },
-                                storeConfig.moduleState,
-                            ),
-                        ),
-                        h(
-                            "div",
-                            { className: "filter-stack" },
-                            h(
-                                "div",
-                                { className: "filter-group" },
-                                h(
-                                    "span",
-                                    { className: "filter-label" },
-                                    "Department",
-                                ),
-                                h(
-                                    "div",
-                                    { className: "filter-value" },
-                                    h(
-                                        "span",
-                                        { className: "filter-placeholder" },
-                                        filterDepartment,
-                                    ),
-                                ),
-                            ),
-                            h(
-                                "div",
-                                { className: "filter-group" },
-                                h(
-                                    "span",
-                                    { className: "filter-label" },
-                                    "Availability",
-                                ),
-                                h(
-                                    "div",
-                                    { className: "filter-value" },
-                                    h(
-                                        "span",
-                                        { className: "filter-placeholder" },
-                                        storeConfig.availability,
-                                    ),
-                                ),
-                            ),
-                            h(
-                                "div",
-                                { className: "filter-group" },
-                                h(
-                                    "span",
-                                    { className: "filter-label" },
-                                    "Payment",
-                                ),
-                                h(
-                                    "div",
-                                    { className: "filter-value" },
-                                    h(
-                                        "span",
-                                        { className: "filter-placeholder" },
-                                        selectedPaymentSource
-                                            ? selectedPaymentSource.label
-                                            : "Select Payment",
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-                h(
-                    "main",
-                    { className: "store-main" },
-                    h(
-                        "section",
-                        { className: "store-panel" },
-                        island("store-navbar", () => Navbar()),
-                        h(
-                            "div",
-                            { className: "store-panel-header" },
-                            h(
-                                "div",
-                                null,
-                                h(
-                                    "span",
-                                    { className: "eyebrow" },
-                                    header.eyebrow,
-                                ),
-                                h(
-                                    "h1",
-                                    { className: "section-title" },
-                                    header.title,
-                                ),
-                            ),
-                            h("span", { className: "pill" }, header.badge),
-                        ),
-                        h(
-                            "div",
-                            { className: "store-panel-intro" },
-                            h("p", { className: "section-copy" }, header.copy),
-                        ),
-                        island("store-body", () =>
-                            renderStoreBody(getters.getStoreState(store)),
-                        ),
-                    ),
-                    island("store-cart", () => Cart()),
-                ),
-            ),
-            h(
-                "footer",
-                { className: "store-footer-bar" },
-                h(
-                    "div",
-                    { className: "store-footer" },
-                    h(
-                        "div",
-                        { className: "footer-block" },
-                        h(
-                            "span",
-                            { className: "footer-title" },
-                            "Procurement Desk",
-                        ),
-                        h(
-                            "span",
-                            { className: "footer-copy" },
-                            "Authorized supply browsing for personnel loadout preparation and mission staging.",
-                        ),
-                    ),
-                    h(
-                        "div",
-                        { className: "footer-block" },
-                        h(
-                            "span",
-                            { className: "footer-title" },
-                            "Catalog Scope",
-                        ),
-                        h(
-                            "span",
-                            { className: "footer-copy" },
-                            "Uniforms, protective gear, weapon slots, vehicles, units, ammunition groups, and general support inventory.",
-                        ),
-                    ),
-                    h(
-                        "div",
-                        { className: "footer-block" },
-                        h(
-                            "span",
-                            { className: "footer-title" },
-                            "Purchase Access",
-                        ),
-                        h(
-                            "span",
-                            { className: "footer-copy" },
-                            `${session.approval} approval. ${availablePaymentSourceCount} payment source(s) currently available${session.orgName ? ` for ${session.orgName}.` : "."}`,
-                        ),
-                    ),
-                ),
-            ),
         );
     };
 })();
