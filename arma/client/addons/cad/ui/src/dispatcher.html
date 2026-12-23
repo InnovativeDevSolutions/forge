@@ -5,99 +5,97 @@
     </head>
     <body>
         <div class="dispatch-shell">
-            <header class="dispatch-header">
-                <div>
-                    <p class="dispatch-kicker">Dispatch Dashboard</p>
-                    <h2>Operational Board</h2>
+            <nav id="dispatcherTabs" class="dispatch-tabs">
+                <button type="button" class="dispatch-tab" data-tab="overview">
+                    Overview
+                </button>
+                <button type="button" class="dispatch-tab" data-tab="contracts">
+                    Contracts
+                    <span id="tabCountContracts" class="dispatch-count">0</span>
+                </button>
+                <button type="button" class="dispatch-tab" data-tab="groups">
+                    Groups
+                    <span id="tabCountGroups" class="dispatch-count">0</span>
+                </button>
+                <button type="button" class="dispatch-tab" data-tab="requests">
+                    Requests
+                    <span id="tabCountRequests" class="dispatch-count">0</span>
+                </button>
+                <div id="dispatcherStatusMessage" class="dispatch-status"></div>
+                <div class="dispatch-tab-actions">
+                    <button
+                        id="dispatcherRequestTaskBtn"
+                        type="button"
+                        class="dispatch-btn"
+                    >
+                        Request task
+                    </button>
+                    <button
+                        id="dispatcherCreateOrderBtn"
+                        type="button"
+                        class="dispatch-btn is-primary"
+                    >
+                        New order
+                    </button>
                 </div>
-            </header>
+            </nav>
 
-            <div id="dispatcherStatusMessage" class="dispatch-status"></div>
-            <div
+            <button
                 id="dispatcherDangerAlert"
-                class="dispatch-danger-alert is-hidden"
-            ></div>
-            <div
+                type="button"
+                class="dispatch-alert is-danger is-hidden"
+                data-action="show-tab"
+                data-id="groups"
+            ></button>
+            <button
                 id="dispatcherRequestAlert"
-                class="dispatch-warning-alert is-hidden"
-            ></div>
+                type="button"
+                class="dispatch-alert is-warning is-hidden"
+                data-action="show-tab"
+                data-id="requests"
+            ></button>
 
-            <section class="dispatch-metrics">
-                <div class="metric-card">
-                    <span class="metric-label">Open Contracts</span>
-                    <strong id="metricOpenContracts">0</strong>
-                </div>
-                <div class="metric-card">
-                    <span class="metric-label">Assigned Contracts</span>
-                    <strong id="metricAssignedContracts">0</strong>
-                </div>
-                <div class="metric-card">
-                    <span class="metric-label">Active Groups</span>
-                    <strong id="metricActiveGroups">0</strong>
-                </div>
-                <div id="metricOpenRequestsCard" class="metric-card">
-                    <span class="metric-label">Open Requests</span>
-                    <strong id="metricOpenRequests">0</strong>
-                </div>
-                <div id="metricDangerGroupsCard" class="metric-card">
-                    <span class="metric-label">Groups In Danger</span>
-                    <strong id="metricDangerGroups">0</strong>
+            <section class="dispatch-page" data-page="overview">
+                <div id="dispatcherMetrics" class="dispatch-metrics"></div>
+                <div class="dispatch-split">
+                    <section class="dispatch-panel">
+                        <h3>Needs attention</h3>
+                        <div
+                            id="dispatcherAttention"
+                            class="dispatch-list"
+                        ></div>
+                    </section>
+                    <section
+                        id="dispatcherActivityPanel"
+                        class="dispatch-panel"
+                    >
+                        <h3>Recent activity</h3>
+                        <div
+                            id="dispatcherActivity"
+                            class="dispatch-list"
+                        ></div>
+                    </section>
                 </div>
             </section>
 
-            <div class="dispatch-grid">
-                <section class="dispatch-panel dispatch-panel-open">
-                    <div class="dispatch-panel-header">
-                        <h3>Available Contracts</h3>
-                        <div class="dispatch-panel-actions">
-                            <button
-                                id="dispatcherRequestTaskBtn"
-                                type="button"
-                                class="dispatch-btn dispatch-btn-compact"
-                            >
-                                Request Task
-                            </button>
-                            <button
-                                id="dispatcherCreateOrderBtn"
-                                type="button"
-                                class="dispatch-icon-btn"
-                                aria-label="Create dispatch order"
-                                title="Create dispatch order"
-                            >
-                                +
-                            </button>
-                        </div>
-                    </div>
-                    <div
-                        id="dispatcherOpenContracts"
-                        class="dispatch-list"
-                    ></div>
+            <section class="dispatch-page" data-page="contracts">
+                <div id="dispatcherFilter" class="dispatch-filter"></div>
+                <section class="dispatch-panel">
+                    <div id="dispatcherContracts" class="dispatch-list"></div>
                 </section>
+            </section>
 
-                <section class="dispatch-panel dispatch-panel-assigned">
-                    <div class="dispatch-panel-header">
-                        <h3>Assigned Contracts</h3>
-                    </div>
-                    <div
-                        id="dispatcherAssignedContracts"
-                        class="dispatch-list"
-                    ></div>
-                </section>
-
-                <section class="dispatch-panel dispatch-panel-groups">
-                    <div class="dispatch-panel-header">
-                        <h3>Group Board</h3>
-                    </div>
+            <section class="dispatch-page" data-page="groups">
+                <section class="dispatch-panel">
                     <div id="dispatcherGroups" class="dispatch-list"></div>
                 </section>
+            </section>
 
-                <section class="dispatch-panel dispatch-panel-activity">
-                    <div class="dispatch-panel-header">
-                        <h3>Requests & Activity</h3>
-                    </div>
-                    <div id="dispatcherActivity" class="dispatch-list"></div>
+            <section class="dispatch-page" data-page="requests">
+                <section class="dispatch-panel">
+                    <div id="dispatcherRequests" class="dispatch-list"></div>
                 </section>
-            </div>
+            </section>
 
             <div id="dispatcherGroupModal" class="dispatch-modal is-hidden">
                 <div class="dispatch-modal-backdrop"></div>
@@ -118,7 +116,9 @@
                             type="button"
                             aria-label="Close group editor"
                         >
-                            x
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
                         </button>
                     </div>
                     <div class="dispatch-modal-body">
@@ -169,7 +169,7 @@
                         <button
                             id="dispatcherGroupModalSaveBtn"
                             type="button"
-                            class="dispatch-btn"
+                            class="dispatch-btn is-primary"
                         >
                             Save Changes
                         </button>
@@ -198,7 +198,9 @@
                             type="button"
                             aria-label="Close dispatch order editor"
                         >
-                            x
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
                         </button>
                     </div>
                     <div class="dispatch-modal-body">
@@ -245,7 +247,7 @@
                         <button
                             id="dispatcherOrderModalSaveBtn"
                             type="button"
-                            class="dispatch-btn"
+                            class="dispatch-btn is-primary"
                         >
                             Create Order
                         </button>
@@ -272,7 +274,9 @@
                             type="button"
                             aria-label="Close task request"
                         >
-                            x
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
                         </button>
                     </div>
                     <div class="dispatch-modal-body">
@@ -290,7 +294,7 @@
                         <button
                             id="dispatcherTaskModalSaveBtn"
                             type="button"
-                            class="dispatch-btn"
+                            class="dispatch-btn is-primary"
                         >
                             Generate Task
                         </button>
@@ -319,7 +323,9 @@
                             type="button"
                             aria-label="Close support request details"
                         >
-                            x
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
                         </button>
                     </div>
                     <div class="dispatch-modal-body">
@@ -368,14 +374,14 @@
                         <button
                             id="dispatcherRequestConvertBtn"
                             type="button"
-                            class="dispatch-btn dispatch-btn-secondary"
+                            class="dispatch-btn"
                         >
                             Convert to Order
                         </button>
                         <button
                             id="dispatcherRequestModalDoneBtn"
                             type="button"
-                            class="dispatch-btn"
+                            class="dispatch-btn is-primary"
                         >
                             Done
                         </button>

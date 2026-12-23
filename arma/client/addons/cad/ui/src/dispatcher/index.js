@@ -19,6 +19,8 @@ window.cadDispatcher = {
     activity: [],
     session: {},
     dispatchEnabled: false,
+    activeTab: "overview",
+    contractFilter: "open",
     editingGroupId: "",
     viewingRequestId: "",
     convertingRequestId: "",
@@ -36,6 +38,26 @@ window.cadDispatcher = {
     ...dispatcherModals,
     ...dispatcherRender,
     init() {
+        document
+            .getElementById("dispatcherTabs")
+            .addEventListener("click", (event) => {
+                const tab = event.target.closest("[data-tab]");
+                if (tab) {
+                    this.showTab(tab.dataset.tab);
+                }
+            });
+
+        // Lists are redrawn as HTML, so their buttons carry data-action and
+        // data-id and are handled here.
+        document
+            .querySelector(".dispatch-shell")
+            .addEventListener("click", (event) => {
+                const target = event.target.closest("[data-action]");
+                if (target) {
+                    this.runAction(target.dataset.action, target.dataset.id);
+                }
+            });
+
         document
             .getElementById("dispatcherRequestTaskBtn")
             .addEventListener("click", () => {
@@ -127,6 +149,39 @@ window.cadDispatcher = {
             });
 
         window.mapUI.sendEvent("cad::dispatcher::ready", {});
+    },
+    runAction(action, id) {
+        switch (action) {
+            case "show-tab":
+                this.showTab(id);
+                break;
+            case "show-contracts":
+                this.contractFilter = id;
+                this.showTab("contracts");
+                break;
+            case "assign":
+                this.assignTask(id);
+                break;
+            case "close-order":
+                this.closeDispatchOrder(id);
+                break;
+            case "edit-group":
+                this.openGroupModal(id);
+                break;
+            case "view-request":
+                this.openRequestModal(id);
+                break;
+            case "convert-request":
+                this.convertRequestToOrder(id);
+                break;
+            case "close-request":
+                this.closeSupportRequest(id);
+                break;
+        }
+    },
+    showTab(tab) {
+        this.activeTab = tab;
+        this.render();
     },
     receiveHydrate(payload) {
         if ("contracts" in payload) {
@@ -276,9 +331,9 @@ window.cadDispatcher = {
         this.closeTaskModal();
     },
     assignTask(taskID) {
-        const selector = document.getElementById(
-            `dispatcher-assign-group-${taskID}`,
-        );
+        const selector = Array.from(
+            document.querySelectorAll("#dispatcherContracts [data-assign]"),
+        ).find((element) => element.dataset.assign === taskID);
         if (!selector || !selector.value) {
             this.setStatus(
                 "Select a group before assigning a contract.",

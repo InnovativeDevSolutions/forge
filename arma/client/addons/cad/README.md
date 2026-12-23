@@ -32,7 +32,12 @@ live in the tablet display and are shown when the app is opened.
   about the state), `layout.js` (tabs, mode, status line), `actions.js`
   (player actions sent to the game), `requests.js` (support requests and
   alerts), `contracts.js`, `roster.js`, and `requestTypes.js` (the support
-  request forms). `ui/src/dispatcher/` is split the same way.
+  request forms).
+- `ui/src/dispatcher/` is the dispatch board, split the same way. It has four
+  tabs (Overview, Contracts, Groups, Requests). Its lists are drawn as HTML;
+  buttons carry `data-action` and `data-id`, handled by `runAction` in
+  `index.js`. Pass text from the game through `text()` before putting it in
+  HTML.
 
 ## Supported Actions
 - hydrate CAD state
@@ -48,8 +53,8 @@ With `forge_server_dispatch`:
 
 ## Dispatch gating
 The hydrate payload carries `dispatchEnabled`. When it is `false` the side
-panel hides the Requests and Activity tabs, and the dispatcher board hides the
-order, generated task, request and activity controls.
+panel hides the Requests and Activity tabs, and the dispatch board hides the
+Requests tab and the order, generated task and activity controls.
 
 ## Notes
 CAD task visibility depends on server-side task catalog entries. Tasks created
