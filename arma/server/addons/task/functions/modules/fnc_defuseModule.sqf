@@ -86,7 +86,7 @@ private _display = [
         ["funds", _logic getVariable ["CompanyFunds", 0]],
         ["ratingFail", _logic getVariable ["RatingFail", 0]],
         ["ratingSuccess", _logic getVariable ["RatingSuccess", 0]],
-        ["issuer", _logic getVariable ["Issuer", ""]],
+        ["issuer", [_logic] call FUNC(getModuleIssuer)],
         ["endSuccess", _logic getVariable ["EndSuccess", false]],
         ["endFail", _logic getVariable ["EndFail", false]],
         ["iedTimer", _logic getVariable ["TimeLimit", 300]],

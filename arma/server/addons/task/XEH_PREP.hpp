@@ -26,8 +26,12 @@ PREP_SUBDIR(generators,destroyMissionGenerator);
 PREP_SUBDIR(generators,hostageMissionGenerator);
 PREP_SUBDIR(generators,hvtMissionGenerator);
 
+PREP_SUBDIR(helpers,getEnemyFaction);
 PREP_SUBDIR(helpers,getEnemyFactionUnitPool);
+PREP_SUBDIR(helpers,getContractIssuer);
 PREP_SUBDIR(helpers,getMissionSettingRange);
+PREP_SUBDIR(helpers,getMissionTypeEntry);
+PREP_SUBDIR(helpers,getModuleIssuer);
 PREP_SUBDIR(helpers,getRequiredReputation);
 PREP_SUBDIR(helpers,handleIedDefused);
 PREP_SUBDIR(helpers,handleTaskRewards);

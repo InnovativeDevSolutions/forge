@@ -94,6 +94,13 @@ class CfgVehicles {
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
             };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_Attack_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
+            };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Attack_EndSuccess";
                 displayName = "End on Success";
@@ -396,6 +403,13 @@ class CfgVehicles {
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
             };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_Defend_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
+            };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Defend_EndSuccess";
                 displayName = "End on Success";
@@ -524,6 +538,13 @@ class CfgVehicles {
                     class Guer { name = "Independent"; value = "GUER"; };
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
+            };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_Defuse_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
             };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Defuse_EndSuccess";
@@ -660,6 +681,13 @@ class CfgVehicles {
                     class Guer { name = "Independent"; value = "GUER"; };
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
+            };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_Destroy_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
             };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Destroy_EndSuccess";
@@ -803,6 +831,13 @@ class CfgVehicles {
                     class Guer { name = "Independent"; value = "GUER"; };
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
+            };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_Hostage_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
             };
             class CBRN: Combo {
                 property = "FORGE_Module_Hostage_CBRN";
@@ -974,6 +1009,13 @@ class CfgVehicles {
                     class Guer { name = "Independent"; value = "GUER"; };
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
+            };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_Delivery_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
             };
             class EndSuccess: Combo {
                 property = "FORGE_Module_Delivery_EndSuccess";
@@ -1152,6 +1194,13 @@ class CfgVehicles {
                     class Guer { name = "Independent"; value = "GUER"; };
                     class Civ { name = "Civilians"; value = "CIV"; };
                 };
+            };
+            class CustomIssuer: Edit {
+                property = "FORGE_Module_HVT_CustomIssuer";
+                displayName = "Custom Issuer";
+                tooltip = "Class name of a faction in CfgForgeFactions that offers this contract. Used instead of Issuer when filled in";
+                typeName = "STRING";
+                defaultValue = "''";
             };
             class CaptureHVT: Combo {
                 property = "FORGE_Module_HVT_CaptureHVT";

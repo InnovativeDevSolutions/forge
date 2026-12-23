@@ -129,7 +129,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         _fleetList
     }],
     ["buildStandingsList", compileFinal {
-        // [{faction, label, value, tier}] for WEST, EAST, GUER and CIV.
+        // [{faction, label, value, tier}] for the factions in use.
         params [["_orgID", "", [""]]];
 
         if (isNil QGVAR(StandingService)) exitWith { [] };
@@ -137,7 +137,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         if !(_service call ["isEnabled", []]) exitWith { [] };
 
         private _standings = _service call ["getStandings", [_orgID]];
-        (_service get "factions") apply {
+        (_service call ["visibleFactions", [_standings]]) apply {
             private _value = _standings getOrDefault [_x, 0];
             createHashMapFromArray [
                 ["faction", _x],

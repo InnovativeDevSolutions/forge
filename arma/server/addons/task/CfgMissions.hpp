@@ -67,6 +67,13 @@ class CfgMissions {
      *   numeric roll range before generators use it.
      * - timeLimit[]: min/max task time limit in seconds.
      * - issuer: faction offering this type (default: contractIssuer).
+     * - ignoresStanding: 1 = open to orgs of any standing with the issuer, so
+     *   an org whose contracts are locked can earn its standing back.
+     *
+     * A mission with its own CfgMissions that leaves out reputationGating,
+     * contractIssuer, issuer, ignoresStanding or requiredReputation[] gets
+     * the values here for the same type. A mission's own contractIssuer wins
+     * over the issuers here.
      * - requiredReputation[]: min/max org reputation needed to take the
      *   contract. The better-paid rolls of a type ask for more; see
      *   forge_server_task_fnc_getRequiredReputation.
@@ -223,6 +230,7 @@ class CfgMissions {
             penalty[] = {-6, -2};
             requiredReputation[] = {0, 0};
             issuer = "CIV";
+            ignoresStanding = 1;
             timeLimit[] = {0, 0};
         };
 
@@ -243,6 +251,7 @@ class CfgMissions {
             };
             penalty[] = {-6, -2};
             requiredReputation[] = {0, 20};
+            ignoresStanding = 1;
             timeLimit[] = {900, 1800};
         };
     };

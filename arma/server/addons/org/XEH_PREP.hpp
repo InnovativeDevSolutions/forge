@@ -1,7 +1,10 @@
+PREP(factionForClass);
+PREP(getFactions);
 PREP(initPayloadBuilder);
 PREP(initOrgModel);
 PREP(initOrgStore);
 PREP(initStandingService);
+PREP(resolveFaction);
 PREP(standingPrice);
 
 PREP_SUBDIR(store,orgStoreAssets);

@@ -18,4 +18,5 @@ class CfgPatches {
 };
 
 #include "CfgEventHandlers.hpp"
+#include "CfgForgeFactions.hpp"
 #include "CfgForgeStandings.hpp"

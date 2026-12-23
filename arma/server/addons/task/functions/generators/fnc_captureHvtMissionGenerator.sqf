@@ -307,8 +307,8 @@ GVAR(CaptureHvtMissionGeneratorBaseClass) = compileFinal createHashMapFromArray 
         if (isNull _hvtTarget || _hvtGroupUnits isEqualTo []) exitWith { "" };
 
         private _fundsReward = _rewardRange call BFUNC(randomNum);
-        private _reputationReward = _reputationRange call BFUNC(randomNum);
-        private _reputationPenalty = _penaltyRange call BFUNC(randomNum);
+        private _reputationReward = round (_reputationRange call BFUNC(randomNum));
+        private _reputationPenalty = round (_penaltyRange call BFUNC(randomNum));
         private _timeLimit = _timeRange call BFUNC(randomNum);
 
         private _extZone = format ["forge_hvt_ext_zone_%1", _taskID];
@@ -390,7 +390,8 @@ GVAR(CaptureHvtMissionGeneratorBaseClass) = compileFinal createHashMapFromArray 
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
-                ["issuer", getText (_hvtConfig >> "issuer")],
+                ["issuer", [_hvtConfig] call FUNC(getContractIssuer)],
+                ["ignoresStanding", getNumber ([_hvtConfig, "ignoresStanding"] call FUNC(getMissionTypeEntry)) > 0],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

@@ -87,7 +87,7 @@ window.cadDispatcherFormatters = {
         const minimum = this.session && this.session.minContractStanding;
         if (!mapUI.meetsStanding(task, group.orgStandings, minimum)) {
             const issuer = String(task.issuer).toUpperCase();
-            return `${mapUI.factionLabel(issuer)} ${Number((group.orgStandings || {})[issuer]) || 0}`;
+            return `${mapUI.issuerLabel(task)} ${Number((group.orgStandings || {})[issuer]) || 0}`;
         }
         if (!mapUI.meetsReputation(task, group.orgReputation)) {
             return `${Number(group.orgReputation) || 0} rep`;
