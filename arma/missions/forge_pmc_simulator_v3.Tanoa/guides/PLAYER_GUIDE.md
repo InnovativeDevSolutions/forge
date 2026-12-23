@@ -235,6 +235,18 @@ Stores sell unlocks and equipment through the configured server-side catalog.
 
 ![Store catalog](images/player/store_catalog.jpg)
 
+To find something, pick a department from the strip or the picture tiles, or
+search from any page. A search covers every department unless you have one
+open. The sidebar narrows the results by department, item type and what your
+balance covers, and the menu above the items changes the sort order.
+
+Weapons and Vehicles open a second set of tiles, one for each slot or class.
+
+![Store vehicle classes](images/player/store_vehicles.jpg)
+
+Open the cart from the top right to change quantities, choose how to pay and
+check out. It shows the balance you will have left, or how much you are short.
+
 Store purchases may grant:
 
 - items or equipment added to the locker
@@ -246,7 +258,7 @@ Store purchases are server-authoritative. If a purchase succeeds, the relevant
 bank, locker, virtual arsenal, virtual garage, or organization state updates
 from the server.
 
-![Store checkout result](images/player/store_checkout.jpg)
+![Store cart and checkout](images/player/store_checkout.jpg)
 
 Vehicle purchases unlock the vehicle in the virtual garage. They do not place a
 physical vehicle into the player's 5-slot garage. Use the virtual garage to
