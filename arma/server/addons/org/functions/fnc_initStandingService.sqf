@@ -7,8 +7,8 @@
  *
  * Description:
  * Creates the standing service (forge_server_org_StandingService): each
- * organization's standing with WEST, EAST, GUER and CIV, kept on the org
- * record as "standings". It changes standing from contract outcomes, kills
+ * organization's standing with WEST, EAST, GUER, CIV and the factions in
+ * CfgForgeFactions, kept on the org record as "standings". It changes standing from contract outcomes, kills
  * and building destruction, drifts it back toward neutral, and applies its
  * effects: price multipliers, contract pay and fines, civilian tips and
  * civilian ambushes. Contract locks are checked by forge_server_task's
@@ -30,7 +30,9 @@
 GVAR(StandingService) = createHashMapObject [[
     ["#type", "StandingService"],
     ["#create", compileFinal {
-        _self set ["factions", ["WEST", "EAST", "GUER", "CIV"]];
+        (call FUNC(getFactions)) params ["_order", "_factions"];
+        _self set ["factions", _order];
+        _self set ["factionData", _factions];
         _self set ["tipCounts", createHashMap];
         _self set ["ambushed", createHashMap];
         // taskID -> [civilians killed, buildings destroyed]
@@ -78,34 +80,64 @@ GVAR(StandingService) = createHashMapObject [[
     // --- Factions ----------------------------------------------------------
 
     ["normalizeFaction", compileFinal {
-        // A side or a faction name -> "WEST", "EAST", "GUER", "CIV", or "".
+        // A side or a faction name -> a faction id, or "".
         params [["_value", "", ["", west]]];
 
-        if (_value isEqualType west) then { _value = str _value; };
-        switch (toUpperANSI _value) do {
-            case "WEST";
-            case "BLUFOR": { "WEST" };
-            case "EAST";
-            case "OPFOR": { "EAST" };
-            case "GUER";
-            case "INDEP";
-            case "INDEPENDENT";
-            case "RESISTANCE": { "GUER" };
-            case "CIV";
-            case "CIVILIAN";
-            case "CIVILIANS": { "CIV" };
-            default { "" };
-        }
+        [_value] call FUNC(resolveFaction)
     }],
     ["factionLabel", compileFinal {
         params [["_faction", "", [""]]];
 
-        switch (_faction) do {
-            case "WEST": { "BLUFOR" };
-            case "EAST": { "OPFOR" };
-            case "GUER": { "Independent" };
-            case "CIV": { "Civilians" };
-            default { _faction };
+        ((_self get "factionData") getOrDefault [_faction, createHashMap]) getOrDefault ["title", _faction]
+    }],
+    ["factionSide", compileFinal {
+        // "WEST", "EAST", "GUER" or "CIV" for a faction id, or "".
+        params [["_faction", "", [""]]];
+
+        ((_self get "factionData") getOrDefault [_faction, createHashMap]) getOrDefault ["side", ""]
+    }],
+    ["civilianFaction", compileFinal {
+        private _faction = _self call ["normalizeFaction", [_self call ["text", ["civilianFaction", "CIV"]]]];
+        ["CIV", _faction] select (_faction isNotEqualTo "")
+    }],
+    ["unitFaction", compileFinal {
+        // The faction a unit belongs to: forge_faction set on it or its
+        // group, else the custom faction its class is a member of, else its
+        // side. Returns [faction id, side name].
+        params [["_unit", objNull, [objNull]]];
+
+        // The group keeps its side after death; the config side is the fallback.
+        private _group = group _unit;
+        private _side = if (isNull _group) then {
+            ["EAST", "WEST", "GUER", "CIV"] param [getNumber (configOf _unit >> "side"), ""]
+        } else {
+            _self call ["normalizeFaction", [side _group]]
+        };
+
+        private _tag = _unit getVariable ["forge_faction", ""];
+        if (_tag isEqualTo "" && { !isNull _group }) then { _tag = _group getVariable ["forge_faction", ""]; };
+        private _faction = _self call ["normalizeFaction", [_tag]];
+        if (_faction isNotEqualTo "") exitWith { [_faction, _side] };
+
+        _faction = [faction _unit, _side] call FUNC(factionForClass);
+        if (_faction isEqualTo "CIV") then { _faction = _self call ["civilianFaction", []]; };
+        [_faction, _side]
+    }],
+    ["visibleFactions", compileFinal {
+        // Factions worth listing for these standings. A mission with custom
+        // factions hides sides that are neutral and used for nothing else.
+        params [["_standings", createHashMap, [createHashMap]]];
+
+        private _factions = _self get "factions";
+        private _data = _self get "factionData";
+        if (_factions findIf { (_data get _x) get "custom" } < 0) exitWith { +_factions };
+
+        private _used = ["storeFaction", "serviceFaction"] apply {
+            _self call ["normalizeFaction", [_self call ["text", [_x, "CIV"]]]]
+        };
+        _used pushBack (_self call ["civilianFaction", []]);
+        _factions select {
+            ((_data get _x) get "custom") || { (_standings getOrDefault [_x, 0]) isNotEqualTo 0 } || { _x in _used }
         }
     }],
     ["tierName", compileFinal {
@@ -206,9 +238,13 @@ GVAR(StandingService) = createHashMapObject [[
 
         if !(_changed) exitWith { createHashMap };
 
-        // Keep only non-neutral factions on the record.
-        private _stored = createHashMap;
-        { if (_y isNotEqualTo 0) then { _stored set [_x, _y]; }; } forEach _standings;
+        // Keep only non-neutral factions on the record, and leave ones this
+        // mission does not define as they were: another mission may use them.
+        private _stored = _org getOrDefault ["standings", createHashMap];
+        _stored = if (_stored isEqualType createHashMap) then { +_stored } else { createHashMap };
+        {
+            if (_y isEqualTo 0) then { _stored deleteAt _x; } else { _stored set [_x, _y]; };
+        } forEach _standings;
         _org set ["standings", _stored];
 
         private _updated = GVAR(OrgStore) call ["callHotOrg", ["org:hot:override", [_orgID, toJSON _org]]];
@@ -260,6 +296,10 @@ GVAR(StandingService) = createHashMapObject [[
             if (_target isNotEqualTo "" && { _target isNotEqualTo _issuer }) then {
                 _changes set [_target, _self call ["number", ["contractSuccessTarget", -3]]];
             };
+            private _rivalDelta = _self call ["number", ["contractSuccessRival", -3]];
+            {
+                if !(_x in _changes) then { _changes set [_x, _rivalDelta]; };
+            } forEach (((_self get "factionData") getOrDefault [_issuer, createHashMap]) getOrDefault ["rivals", []]);
         } else {
             if (_issuer isNotEqualTo "") then {
                 _changes set [_issuer, _self call ["number", ["contractFailIssuer", -4]]];
@@ -442,29 +482,24 @@ GVAR(StandingService) = createHashMapObject [[
 
             private _fineText = _self call ["recordDamage", [_shooter, _orgID, getPosATL _unit, 1]];
             private _delta = _self call ["number", ["destroyBuilding", -3]];
-            private _changed = (_self call ["adjust", [_orgID, createHashMapFromArray [["CIV", _delta]], false]]) isNotEqualTo createHashMap;
+            private _faction = _self call ["civilianFaction", []];
+            private _changed = (_self call ["adjust", [_orgID, createHashMapFromArray [[_faction, _delta]], false]]) isNotEqualTo createHashMap;
             if (_changed || { _fineText isNotEqualTo "" }) then {
-                [[_uid], "warning", "Standing", format ["Property destroyed: Civilians %1%2", _delta, _fineText]] call GVAR(RequestNotification);
+                [[_uid], "warning", "Standing", format ["Property destroyed: %1 %2%3", _self call ["factionLabel", [_faction]], _delta, _fineText]] call GVAR(RequestNotification);
             };
         };
 
-        // The group keeps its side after death; the config side is the fallback.
-        private _group = group _unit;
-        private _faction = if (isNull _group) then {
-            ["EAST", "WEST", "GUER", "CIV"] param [getNumber (configOf _unit >> "side"), ""]
-        } else {
-            _self call ["normalizeFaction", [side _group]]
-        };
+        (_self call ["unitFaction", [_unit]]) params ["_faction", "_side"];
         if (_faction isEqualTo "") exitWith {};
 
-        if (_faction isEqualTo "CIV") exitWith {
+        if (_side isEqualTo "CIV") exitWith {
             if (_self call ["isContractTarget", [_unit]]) exitWith {};
 
             private _fineText = _self call ["recordDamage", [_shooter, _orgID, getPosATL _unit, 0]];
             private _delta = _self call ["number", ["killCivilian", -10]];
-            private _changed = (_self call ["adjust", [_orgID, createHashMapFromArray [["CIV", _delta]], false]]) isNotEqualTo createHashMap;
+            private _changed = (_self call ["adjust", [_orgID, createHashMapFromArray [[_faction, _delta]], false]]) isNotEqualTo createHashMap;
             if (_changed || { _fineText isNotEqualTo "" }) then {
-                [[_uid], "danger", "Standing", format ["Civilian killed: Civilians %1%2", _delta, _fineText]] call GVAR(RequestNotification);
+                [[_uid], "danger", "Standing", format ["Civilian killed: %1 %2%3", _self call ["factionLabel", [_faction]], _delta, _fineText]] call GVAR(RequestNotification);
             };
         };
 
@@ -519,7 +554,7 @@ GVAR(StandingService) = createHashMapObject [[
             private _players = (units _group) select { isPlayer _x && { alive _x } };
             if (_players isEqualTo []) then { continue; };
 
-            private _civilian = _self call ["get", [_self call ["orgIdForUid", [getPlayerUID (leader _group)]], "CIV"]];
+            private _civilian = _self call ["get", [_self call ["orgIdForUid", [getPlayerUID (leader _group)]], _self call ["civilianFaction", []]]];
             if (_civilian >= _tipStanding) then {
                 _self call ["tryTip", [_taskID, _entry, _players]];
             };
@@ -544,11 +579,13 @@ GVAR(StandingService) = createHashMapObject [[
         private _position = _entry getOrDefault ["position", []];
         if !(_position isEqualType [] && { count _position >= 2 }) exitWith {};
 
-        private _enemySide = _entry getOrDefault ["target", ""];
-        if (_enemySide isEqualTo "") then { _enemySide = str (missionNamespace getVariable ["ENEMY_SIDE", east]); };
+        private _enemySide = _self call ["factionSide", [_self call ["normalizeFaction", [_entry getOrDefault ["target", ""]]]]];
+        if (_enemySide isEqualTo "") then {
+            _enemySide = _self call ["normalizeFaction", [missionNamespace getVariable ["ENEMY_SIDE", east]]];
+        };
 
         private _hostiles = (_position nearEntities ["CAManBase", _self call ["number", ["tipRadius", 600]]]) select {
-            alive _x && { !isPlayer _x } && { (_self call ["normalizeFaction", [side group _x]]) isEqualTo (_self call ["normalizeFaction", [_enemySide]]) }
+            alive _x && { !isPlayer _x } && { (_self call ["normalizeFaction", [side group _x]]) isEqualTo _enemySide }
         };
         if (_hostiles isEqualTo []) exitWith {};
 

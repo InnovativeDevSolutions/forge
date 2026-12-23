@@ -12,13 +12,21 @@
         -->
         <script>
             Promise.all([
+                // Shared runtime: ForgeWebUI.setTheme switches light and dark.
+                A3API.RequestFile(
+                    "forge\\forge_client\\addons\\common\\ui\\_site\\forge-webui.js",
+                ),
                 A3API.RequestFile(
                     "forge\\forge_client\\addons\\notifications\\ui\\_site\\styles.css",
                 ),
                 A3API.RequestFile(
                     "forge\\forge_client\\addons\\notifications\\ui\\_site\\script.js",
                 ),
-            ]).then(([css, js]) => {
+            ]).then(([common, css, js]) => {
+                const commonScript = document.createElement("script");
+                commonScript.text = common;
+                document.head.appendChild(commonScript);
+
                 const style = document.createElement("style");
                 style.textContent = css;
                 document.head.appendChild(style);

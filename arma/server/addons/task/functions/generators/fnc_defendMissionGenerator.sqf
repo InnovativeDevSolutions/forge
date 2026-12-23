@@ -289,8 +289,8 @@ GVAR(DefendMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
         if (_enemyTemplates isEqualTo []) exitWith { "" };
 
         private _fundsReward = _rewardRange call BFUNC(randomNum);
-        private _reputationReward = _reputationRange call BFUNC(randomNum);
-        private _reputationPenalty = _penaltyRange call BFUNC(randomNum);
+        private _reputationReward = round (_reputationRange call BFUNC(randomNum));
+        private _reputationPenalty = round (_penaltyRange call BFUNC(randomNum));
         private _timeLimit = _timeRange call BFUNC(randomNum);
 
         private _minWaves = getNumber (_defendConfig >> "minWaves");
@@ -324,7 +324,8 @@ GVAR(DefendMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
-                ["issuer", getText (_defendConfig >> "issuer")],
+                ["issuer", [_defendConfig] call FUNC(getContractIssuer)],
+                ["ignoresStanding", getNumber ([_defendConfig, "ignoresStanding"] call FUNC(getMissionTypeEntry)) > 0],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

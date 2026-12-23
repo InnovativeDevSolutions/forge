@@ -25,6 +25,7 @@ corpseManagerMode = 0;
 #include "CfgParams.hpp"
 #include "CfgEnemyFactions.hpp"
 #include "CfgFactionUnitMap.hpp"
+#include "CfgForgeFactions.hpp"
 #include "CfgMissions.hpp"
 #include "CfgServicePricing.hpp"
 #include "CfgStore.hpp"

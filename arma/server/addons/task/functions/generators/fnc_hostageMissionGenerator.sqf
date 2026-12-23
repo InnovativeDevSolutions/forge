@@ -477,8 +477,8 @@ GVAR(HostageMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
         if (_hostageUnits isEqualTo [] || _shooterUnits isEqualTo []) exitWith { "" };
 
         private _fundsReward = _rewardRange call BFUNC(randomNum);
-        private _reputationReward = _reputationRange call BFUNC(randomNum);
-        private _reputationPenalty = _penaltyRange call BFUNC(randomNum);
+        private _reputationReward = round (_reputationRange call BFUNC(randomNum));
+        private _reputationPenalty = round (_penaltyRange call BFUNC(randomNum));
         private _timeLimit = _timeRange call BFUNC(randomNum);
 
         private _extZone = format ["forge_hostage_ext_zone_%1", _taskID];
@@ -595,7 +595,8 @@ GVAR(HostageMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
-                ["issuer", getText (_hostageConfig >> "issuer")],
+                ["issuer", [_hostageConfig] call FUNC(getContractIssuer)],
+                ["ignoresStanding", getNumber ([_hostageConfig, "ignoresStanding"] call FUNC(getMissionTypeEntry)) > 0],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

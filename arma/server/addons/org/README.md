@@ -56,21 +56,24 @@ These events are emitted and listened to by the notifications addon.
 
 ## Faction Standing
 `StandingService` (`fnc_initStandingService.sqf`) keeps each organization's
-standing with `WEST`, `EAST`, `GUER` and `CIV` on the org record as
+standing with `WEST`, `EAST`, `GUER`, `CIV` and any custom faction (see
+`docs/CUSTOM_FACTIONS.md`) on the org record as
 `standings`, from -100 to 100. Settings live in `CfgForgeStandings.hpp`; a
 mission can override any of them with its own `CfgForgeStandings` class.
 
 What changes it:
 - contract outcomes: success raises standing with the contract's issuer and
-  lowers it with its target; failure lowers it with the issuer
-- kills by a player: -1 with the victim's side, -10 for civilians
+  lowers it with its target and the issuer's rivals; failure lowers it with the issuer
+- kills by a player: -1 with the victim's faction, -10 for civilians
 - destroying a building: -3 with civilians (objects covering less than
   `minBuildingArea` don't count, and neither do a contract's own targets)
 - drift: every 30 minutes each standing moves 2 points back toward 0
 
 What it does:
 - contracts from an issuer the org's standing is below `minContractStanding`
-  are locked in the CAD (checked on assign, accept and claim)
+  are locked in the CAD (checked on assign, accept and claim), except types
+  with `ignoresStanding = 1` (Delivery and Destroy), which stay open so the
+  org can earn its standing back
 - store prices (the nearest store's `forge_faction` variable, else
   `storeFaction`) and fuel, repair, rearm and medical prices (`serviceFaction`)
   change by `pricePerPoint` per point: 15% either way at the extremes.

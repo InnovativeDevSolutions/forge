@@ -239,9 +239,11 @@ GVAR(TaskStore) = createHashMapObject [[
         private _standingService = EGVAR(org,StandingService);
         if !(_standingService call ["isEnabled", []]) exitWith { _result };
 
-        private _issuer = _standingService call ["normalizeFaction", [
-            (_self call ["getTaskCatalogEntry", [_taskID]]) getOrDefault ["issuer", ""]
-        ]];
+        // Starter contracts stay open, so a hated org can earn its way back.
+        private _entry = _self call ["getTaskCatalogEntry", [_taskID]];
+        if ((_entry getOrDefault ["ignoresStanding", false]) isEqualTo true) exitWith { _result };
+
+        private _issuer = _standingService call ["normalizeFaction", [_entry getOrDefault ["issuer", ""]]];
         if (_issuer isEqualTo "") exitWith { _result };
 
         private _minimum = _standingService call ["number", ["minContractStanding", -20]];

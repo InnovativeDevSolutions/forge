@@ -57,6 +57,8 @@ Players also load `@forge_client` for player-facing UI. See
 - [Mission Designer Guide](./MISSION_DESIGNER_GUIDE.md): how to place Eden
   objects, garage markers, and CAD-compatible task modules for playable
   missions.
+- [Custom Factions](./CUSTOM_FACTIONS.md): add factions organizations can
+  work for and have standing with.
 - [Custom Mission Generators](./CUSTOM_MISSION_GENERATORS.md): how communities
   and mission developers can create CAD-visible custom generated missions on
   top of Forge.

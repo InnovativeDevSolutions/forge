@@ -1,6 +1,6 @@
 /*
  * Organization standing with each faction: WEST (BLUFOR), EAST (OPFOR),
- * GUER (Independent) and CIV (civilians). Values run from -limit to limit;
+ * GUER (Independent), CIV (civilians) and any in CfgForgeFactions. Values run from -limit to limit;
  * a faction with no entry is neutral (0).
  *
  * A mission can override any value with its own CfgForgeStandings class in
@@ -26,6 +26,9 @@ class CfgForgeStandings {
     // contract; the target is the side it was against.
     contractSuccessIssuer = 6;
     contractSuccessTarget = -3;
+    // Each of the issuer's rivals[] (CfgForgeFactions), unless it is the
+    // target already.
+    contractSuccessRival = -3;
     contractFailIssuer = -4;
 
     // Kills by a player. Killing a unit costs standing with its side;
@@ -66,6 +69,10 @@ class CfgForgeStandings {
     storeFaction = "CIV";
     // Fuel, repair, rearm and medical services.
     serviceFaction = "CIV";
+
+    // Whose standing destroyed buildings cost, and tips and ambushes go by.
+    // Killed civilians cost standing with their own faction.
+    civilianFaction = "CIV";
 
     // Seconds between checks of active contracts for tips and ambushes.
     encounterInterval = 240;

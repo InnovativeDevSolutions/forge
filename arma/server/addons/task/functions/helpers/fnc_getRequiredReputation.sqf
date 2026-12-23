@@ -32,9 +32,11 @@ params [
 // The type config is <root> >> MissionTypes >> <Type>; gating is a root setting.
 private _parents = configHierarchy _config;
 private _root = _parents param [(count _parents) - 3, configNull, [configNull]];
-if (isClass _root && { isNumber (_root >> "reputationGating") } && { (getNumber (_root >> "reputationGating")) isEqualTo 0 }) exitWith { 0 };
+private _gating = _root >> "reputationGating";
+if !(isNumber _gating) then { _gating = configFile >> "CfgMissions" >> "reputationGating"; };
+if (isNumber _gating && { (getNumber _gating) isEqualTo 0 }) exitWith { 0 };
 
-private _range = getArray (_config >> "requiredReputation");
+private _range = getArray ([_config, "requiredReputation"] call FUNC(getMissionTypeEntry));
 if (_range isEqualTo []) exitWith { 0 };
 
 private _repMin = _range param [0, 0, [0]];

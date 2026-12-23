@@ -20,7 +20,7 @@
             <English>Follow phone</English>
         </Key>
         <Key ID="STR_forge_client_common_uiThemeTooltip">
-            <English>Light or dark for the tablet apps and the bank, ATM, garage and store screens. Follow phone uses the phone's own theme setting.</English>
+            <English>Light or dark for the tablet apps, the bank, ATM, garage, store and mission setup screens, the interaction menu and notifications. Follow phone uses the phone's own theme setting.</English>
         </Key>
     </Package>
 </Project>

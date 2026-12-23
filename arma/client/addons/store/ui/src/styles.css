@@ -58,32 +58,106 @@ button:disabled {
     height: 100%;
 }
 
+.store-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
 .store-btn {
-    min-height: 2.75rem;
-    padding: 0.72rem 1rem;
-    border-radius: 0.8rem;
-    border: 1px solid var(--store-border-strong);
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    min-height: 2.4rem;
+    padding: 0.5rem 1.1rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background 120ms ease;
 }
 
 .store-btn.store-btn-primary {
-    background: rgb(255 255 255 / 0.68);
-    color: var(--store-accent);
+    background: #12365d;
+    color: #ffffff;
 }
 
-.store-btn.store-btn-primary:hover {
-    background: rgb(219 231 243 / 0.88);
+.store-btn.store-btn-primary:hover:not(:disabled) {
+    background: #275a8c;
+    color: #ffffff;
 }
 
 .store-btn.store-btn-secondary {
-    background: rgb(255 255 255 / 0.42);
-    color: var(--store-text-muted);
+    border-color: var(--store-border-strong);
+    background: var(--store-surface-strong);
+    color: var(--store-accent);
 }
 
 .store-btn.store-btn-secondary:hover {
-    background: rgb(255 255 255 / 0.6);
-    color: var(--store-text-main);
+    background: var(--store-accent-soft);
+}
+
+/* An item or department picture, used in tiles, products and the cart. */
+.item-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.6rem;
+    border-radius: 0.5rem;
+    background: var(--store-surface);
+    color: var(--store-text-subtle);
+    overflow: hidden;
+}
+
+.item-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* Editor previews all have this grey backdrop, so the frame continues it. */
+.item-image.is-photo {
+    padding: 0;
+    background: #7b8481;
+}
+
+.item-image .store-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    stroke-width: 1.2;
+}
+
+/* Quantity in the cart, on products and cart lines. */
+.qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 2.4rem;
+    border: 1px solid var(--store-accent);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.qty-stepper button {
+    width: 2.3rem;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--store-accent);
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.qty-stepper button:hover {
+    background: var(--store-accent-soft);
+}
+
+.qty-stepper span {
+    min-width: 1.6rem;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 700;
 }

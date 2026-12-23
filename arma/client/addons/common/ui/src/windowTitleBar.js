@@ -118,6 +118,17 @@
     pointer-events: none;
 }
 
+/* Dark theme: the launcher's zinc and gold instead of navy. */
+:root[data-theme="dark"] .ui-window-titlebar {
+    --ui-titlebar-bg: #09090b;
+    --ui-titlebar-text: #fde68a;
+    --ui-titlebar-border: rgb(253 230 138 / 0.22);
+    --ui-titlebar-shadow: 0 8px 18px rgb(0 0 0 / 0.35);
+    --ui-titlebar-kicker-color: #a1a1aa;
+    --ui-window-control-border: rgb(255 255 255 / 0.1);
+    --ui-window-control-text: #d4d4d8;
+}
+
 @media (max-width: 960px) {
     .ui-window-titlebar {
         flex-direction: column;

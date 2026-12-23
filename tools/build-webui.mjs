@@ -85,6 +85,9 @@ async function buildJsBundle({ name, output, sources }) {
         compress: true,
         mangle: true,
         format: {
+            // Arma's RequestFile does not decode UTF-8, so write "\u2026"
+            // instead of the character itself.
+            ascii_only: true,
             comments: false,
         },
     });

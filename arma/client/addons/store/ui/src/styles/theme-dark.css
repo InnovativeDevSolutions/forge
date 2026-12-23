@@ -1,15 +1,36 @@
 /* Dark theme fixes the generator cannot infer (see "Themes" in the common
-   README). The footer bar matches the navy title bar, so the page is framed
-   top and bottom. */
-:root[data-theme="dark"] [data-ui-store-app-shell] .store-footer-bar {
-    border-top: 1px solid rgb(33 73 120 / 1);
-    background: linear-gradient(180deg, #12325b 0%, #0d2643 100%);
+   README). The header continues the title bar, and its pale blue accents
+   become gold. */
+:root[data-theme="dark"] [data-ui-store-navbar].shop-header {
+    border-bottom: 1px solid rgb(253 230 138 / 0.22);
+    background: #09090b;
 }
 
-:root[data-theme="dark"] [data-ui-store-app-shell] .store-footer .footer-title {
-    color: rgb(197 220 243 / 0.7);
+:root[data-theme="dark"] [data-ui-store-navbar] .shop-search {
+    border-color: #3f3f46;
+    background: #18181b;
 }
 
-:root[data-theme="dark"] [data-ui-store-app-shell] .store-footer .footer-copy {
-    color: #dbe7f3;
+:root[data-theme="dark"] [data-ui-store-navbar] .shop-search:focus-within {
+    border-color: #fde68a;
+}
+
+:root[data-theme="dark"] [data-ui-store-navbar] .shop-search-submit,
+:root[data-theme="dark"] [data-ui-store-navbar] .shop-cart-count {
+    background: #fde68a;
+    color: #18181b;
+}
+
+:root[data-theme="dark"] [data-ui-store-navbar] .shop-search-submit:hover {
+    background: #fef3c7;
+}
+
+/* Much of the gear is black, so its pictures need a lighter backdrop. */
+:root[data-theme="dark"] .item-image:not(.is-photo) {
+    background: radial-gradient(circle, #71717a 0%, #46464d 100%);
+    color: #a1a1aa;
+}
+
+:root[data-theme="dark"] .item-image.is-photo {
+    background: #7b8481;
 }

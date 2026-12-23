@@ -9,28 +9,95 @@
 
     StorefrontApp.componentFns = StorefrontApp.componentFns || {};
 
+    function CartLine(item) {
+        const { ItemImage, QuantityStepper } = StorefrontApp.componentFns;
+        const price = getters.parsePrice(item.price);
+
+        return h(
+            "div",
+            { key: "line:" + item.code, className: "cart-line" },
+            ItemImage(item.image || "", item.name),
+            h(
+                "div",
+                { className: "cart-line-info" },
+                h("span", { className: "cart-line-title" }, item.name),
+                item.quantity > 1
+                    ? h(
+                          "span",
+                          { key: "each", className: "cart-line-each" },
+                          `${getters.formatCurrency(price)} each`,
+                      )
+                    : null,
+                h(
+                    "div",
+                    { key: "controls", className: "cart-line-controls" },
+                    QuantityStepper(item.code, item.quantity),
+                    h(
+                        "button",
+                        {
+                            type: "button",
+                            className: "cart-remove",
+                            onClick: () => actions.removeCartItem(item.code),
+                        },
+                        "Remove",
+                    ),
+                ),
+            ),
+            h(
+                "strong",
+                { className: "cart-line-total" },
+                getters.formatCurrency(price * item.quantity),
+            ),
+        );
+    }
+
+    function PaymentPicker(state, sources, selected) {
+        return h(
+            "label",
+            { className: "cart-payment" },
+            h("span", { className: "cart-label" }, "Pay with"),
+            h(
+                "select",
+                {
+                    value: state.selectedPaymentSource || "",
+                    onChange: (event) =>
+                        actions.selectPaymentSource(event.target.value),
+                },
+                h(
+                    "option",
+                    { value: "", disabled: true },
+                    "Select a payment source",
+                ),
+                sources.map((source) =>
+                    h(
+                        "option",
+                        {
+                            value: source.id,
+                            disabled: source.enabled === false,
+                        },
+                        source.enabled === false
+                            ? `${source.label} (locked)`
+                            : `${source.label} (${getters.formatCurrency(source.balance)})`,
+                    ),
+                ),
+            ),
+            selected && selected.detail
+                ? h("span", { className: "cart-note" }, selected.detail)
+                : null,
+        );
+    }
+
     StorefrontApp.componentFns.Cart = function Cart() {
         const state = getters.getStoreState(store);
         const summary = getters.summarizeCart(state.cartItems);
-        const paymentSources = getters.getPaymentSources(storeConfig);
-        const selectedPaymentSource =
-            getters.getPaymentSourceById(
-                storeConfig,
-                state.selectedPaymentSource,
-            ) || null;
-        const availablePaymentSourceCount = paymentSources.filter(
-            (source) => source.enabled !== false,
-        ).length;
-        const selectedPaymentLabel = selectedPaymentSource
-            ? selectedPaymentSource.label
-            : "Select Payment";
-        const selectedPaymentBalance = selectedPaymentSource
-            ? Number(selectedPaymentSource.balance || 0)
-            : 0;
-        const remainingSourceBalance = Math.max(
-            0,
-            selectedPaymentBalance - summary.total,
+        const sources = getters.getPaymentSources(storeConfig);
+        const selected = getters.getPaymentSourceById(
+            storeConfig,
+            state.selectedPaymentSource,
         );
+        const remaining = selected ? selected.balance - summary.total : 0;
+        const isShort = Boolean(selected) && remaining < 0;
+        const isEmpty = summary.lineCount === 0;
 
         return h(
             "div",
@@ -39,347 +106,98 @@
                 [scopeAttr]: "",
                 "aria-hidden": state.cartOpen ? "false" : "true",
             },
+            h("div", {
+                className: "cart-scrim",
+                onClick: () => actions.closeCart(),
+            }),
             h(
                 "aside",
                 { className: "store-cart" },
                 h(
-                    "section",
-                    { className: "cart-card" },
+                    "div",
+                    { className: "cart-top" },
                     h(
-                        "div",
-                        { className: "cart-header" },
-                        h(
-                            "div",
-                            null,
-                            h("span", { className: "eyebrow" }, "Cart"),
-                            h(
-                                "h2",
-                                { className: "section-title" },
-                                "Acquisition Queue",
-                            ),
-                        ),
-                        h(
-                            "button",
-                            {
-                                type: "button",
-                                className: "cart-close",
-                                "aria-label": "Close cart",
-                                title: "Close cart",
-                                onClick: () => actions.closeCart(),
-                            },
-                            "X",
-                        ),
+                        "h2",
+                        null,
+                        isEmpty
+                            ? "Your cart"
+                            : `Your cart (${summary.itemCount})`,
                     ),
                     h(
-                        "div",
-                        { className: "cart-kpi" },
-                        h(
-                            "div",
-                            { className: "cart-kpi-card" },
-                            h("span", { className: "kpi-label" }, "Items"),
-                            h(
-                                "span",
-                                { className: "kpi-value" },
-                                summary.lineCount,
-                            ),
-                        ),
-                        h(
-                            "div",
-                            { className: "cart-kpi-card" },
-                            h("span", { className: "kpi-label" }, "Payment"),
-                            h(
-                                "span",
-                                { className: "kpi-value" },
-                                selectedPaymentLabel,
-                            ),
-                        ),
-                    ),
-                    h(
-                        "div",
-                        { className: "cart-status" },
-                        h("span", { className: "eyebrow" }, "Payment Source"),
-                        h(
-                            "div",
-                            { className: "payment-source-field" },
-                            h(
-                                "select",
-                                {
-                                    className: "payment-source-select",
-                                    value: state.selectedPaymentSource || "",
-                                    onChange: (event) =>
-                                        actions.selectPaymentSource(
-                                            event.target.value,
-                                        ),
-                                },
-                                h(
-                                    "option",
-                                    {
-                                        value: "",
-                                        disabled: true,
-                                    },
-                                    "Select Payment",
-                                ),
-                                paymentSources.map((source) =>
-                                    h(
-                                        "option",
-                                        {
-                                            value: source.id,
-                                            disabled: source.enabled === false,
-                                        },
-                                        source.enabled === false
-                                            ? `${source.label} (Locked)`
-                                            : source.label,
-                                    ),
-                                ),
-                            ),
-                            selectedPaymentSource
-                                ? h(
-                                      "div",
-                                      {
-                                          className: "payment-source-meta",
-                                      },
-                                      h(
-                                          "div",
-                                          null,
-                                          h(
-                                              "div",
-                                              {
-                                                  className:
-                                                      "payment-source-row",
-                                              },
-                                              h(
-                                                  "span",
-                                                  {
-                                                      className:
-                                                          "payment-source-label",
-                                                  },
-                                                  selectedPaymentSource.label,
-                                              ),
-                                              h(
-                                                  "span",
-                                                  {
-                                                      className:
-                                                          "payment-source-balance",
-                                                  },
-                                                  getters.formatCurrency(
-                                                      selectedPaymentSource.balance,
-                                                  ),
-                                              ),
-                                          ),
-                                          h(
-                                              "p",
-                                              {
-                                                  className:
-                                                      "payment-source-detail",
-                                              },
-                                              selectedPaymentSource.detail,
-                                          ),
-                                      ),
-                                      h(
-                                          "span",
-                                          {
-                                              className: "payment-source-state",
-                                          },
-                                          availablePaymentSourceCount > 0
-                                              ? selectedPaymentSource.enabled ===
-                                                false
-                                                  ? "Locked"
-                                                  : "Available"
-                                              : "Unavailable",
-                                      ),
-                                  )
-                                : h(
-                                      "div",
-                                      {
-                                          className: "payment-source-meta",
-                                      },
-                                      h(
-                                          "span",
-                                          {
-                                              className: "payment-source-label",
-                                          },
-                                          "Select Payment",
-                                      ),
-                                      h(
-                                          "span",
-                                          {
-                                              className: "payment-source-state",
-                                          },
-                                          availablePaymentSourceCount > 0
-                                              ? "Required"
-                                              : "Unavailable",
-                                      ),
-                                  ),
-                        ),
-                    ),
-                    h(
-                        "div",
+                        "button",
                         {
-                            className: "cart-lines",
-                            "data-preserve-scroll-id": "cart-lines",
+                            type: "button",
+                            className: "cart-close",
+                            "aria-label": "Close cart",
+                            title: "Close cart",
+                            onClick: () => actions.closeCart(),
                         },
-                        summary.lineCount > 0
-                            ? state.cartItems.map((item) =>
-                                  h(
-                                      "div",
-                                      { className: "cart-line" },
-                                      h(
-                                          "div",
-                                          { className: "cart-line-top" },
-                                          h(
-                                              "div",
-                                              {
-                                                  className: "cart-line-copy",
-                                              },
-                                              h(
-                                                  "div",
-                                                  {
-                                                      className:
-                                                          "cart-line-title",
-                                                  },
-                                                  item.name,
-                                              ),
-                                          ),
-                                          h(
-                                              "strong",
-                                              null,
-                                              getters.formatCurrency(
-                                                  getters.parsePrice(
-                                                      item.price,
-                                                  ) * item.quantity,
-                                              ),
-                                          ),
-                                      ),
-                                      h(
-                                          "div",
-                                          { className: "cart-line-controls" },
-                                          h(
-                                              "div",
-                                              { className: "qty-controls" },
-                                              h(
-                                                  "button",
-                                                  {
-                                                      type: "button",
-                                                      className:
-                                                          "store-btn store-btn-secondary qty-btn",
-                                                      onClick: () =>
-                                                          actions.decrementCartItem(
-                                                              item.code,
-                                                          ),
-                                                  },
-                                                  "-",
-                                              ),
-                                              h(
-                                                  "span",
-                                                  { className: "qty-badge" },
-                                                  item.quantity,
-                                              ),
-                                              h(
-                                                  "button",
-                                                  {
-                                                      type: "button",
-                                                      className:
-                                                          "store-btn store-btn-secondary qty-btn",
-                                                      onClick: () =>
-                                                          actions.incrementCartItem(
-                                                              item.code,
-                                                          ),
-                                                  },
-                                                  "+",
-                                              ),
-                                          ),
-                                          h(
-                                              "button",
-                                              {
-                                                  type: "button",
-                                                  className:
-                                                      "store-btn store-btn-secondary remove-btn",
-                                                  onClick: () =>
-                                                      actions.removeCartItem(
-                                                          item.code,
-                                                      ),
-                                              },
-                                              "Remove",
-                                          ),
-                                      ),
-                                  ),
-                              )
-                            : h(
-                                  "div",
-                                  { className: "cart-empty" },
-                                  "No items are queued yet. Add products from the catalog to build a checkout payload.",
+                        StorefrontApp.componentFns.Icon(
+                            "M6 6l12 12",
+                            "M18 6L6 18",
+                        ),
+                    ),
+                ),
+                h(
+                    "div",
+                    {
+                        className: "cart-lines",
+                        "data-preserve-scroll-id": "cart-lines",
+                    },
+                    isEmpty
+                        ? h(
+                              "div",
+                              { key: "empty", className: "cart-empty" },
+                              h("strong", null, "Your cart is empty"),
+                              h(
+                                  "span",
+                                  null,
+                                  "Items you add will show up here.",
                               ),
-                    ),
+                          )
+                        : state.cartItems.map(CartLine),
+                ),
+                h(
+                    "div",
+                    { className: "cart-summary" },
+                    PaymentPicker(state, sources, selected),
                     h(
                         "div",
-                        { className: "cart-summary" },
+                        { className: "summary-row" },
+                        h("span", null, "Balance after purchase"),
                         h(
-                            "div",
-                            { className: "summary-row" },
-                            h("span", { className: "summary-label" }, "Items"),
-                            h(
-                                "span",
-                                { className: "summary-value" },
-                                summary.itemCount,
-                            ),
-                        ),
-                        h(
-                            "div",
-                            { className: "summary-row" },
-                            h(
-                                "span",
-                                { className: "summary-label" },
-                                "Subtotal",
-                            ),
-                            h(
-                                "span",
-                                { className: "summary-value" },
-                                getters.formatCurrency(summary.subtotal),
-                            ),
-                        ),
-                        h(
-                            "div",
-                            { className: "summary-row" },
-                            h(
-                                "span",
-                                { className: "summary-label" },
-                                "Remaining Source",
-                            ),
-                            h(
-                                "span",
-                                { className: "summary-value" },
-                                getters.formatCurrency(remainingSourceBalance),
-                            ),
-                        ),
-                        h(
-                            "div",
-                            { className: "summary-row total" },
-                            h("span", { className: "summary-label" }, "Total"),
-                            h(
-                                "span",
-                                { className: "summary-value" },
-                                getters.formatCurrency(summary.total),
-                            ),
+                            "span",
+                            { className: isShort ? "is-short" : "" },
+                            !selected
+                                ? "-"
+                                : isShort
+                                  ? `${getters.formatCurrency(-remaining)} short`
+                                  : getters.formatCurrency(remaining),
                         ),
                     ),
                     h(
                         "div",
-                        { className: "summary-actions" },
-                        h(
-                            "button",
-                            {
-                                type: "button",
-                                className: "store-btn store-btn-primary",
-                                disabled:
-                                    summary.lineCount === 0 ||
-                                    !selectedPaymentSource ||
-                                    state.isCheckingOut,
-                                onClick: () => actions.requestCheckout(),
-                            },
-                            state.isCheckingOut
-                                ? "Submitting Request..."
-                                : "Submit Checkout",
-                        ),
+                        { className: "summary-row is-total" },
+                        h("span", null, "Total"),
+                        h("span", null, getters.formatCurrency(summary.total)),
+                    ),
+                    h(
+                        "button",
+                        {
+                            type: "button",
+                            className: "store-btn store-btn-primary",
+                            disabled:
+                                isEmpty ||
+                                !selected ||
+                                isShort ||
+                                state.isCheckingOut,
+                            onClick: () => actions.requestCheckout(),
+                        },
+                        state.isCheckingOut
+                            ? "Placing order..."
+                            : isShort
+                              ? "Not enough funds"
+                              : "Check out",
                     ),
                 ),
             ),

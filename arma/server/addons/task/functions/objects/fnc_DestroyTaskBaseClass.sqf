@@ -140,8 +140,8 @@ GVAR(DestroyTaskBaseClass) merge [createHashMapFromArray [
 
             sleep 1;
 
-            GVAR(TaskStore) call ["applyRatingOutcome", [_taskID, _ratingSuccess]];
-            GVAR(TaskStore) call ["notifyParticipants", [_taskID, "success", "Tasks", format ["Task completed: %1 reputation, $%2 funds", _ratingSuccess, [_rewardData getOrDefault ["paidFunds", _funds]] call EFUNC(common,formatNumber)]]];
+            private _outcome = GVAR(TaskStore) call ["applyRatingOutcome", [_taskID, _ratingSuccess, _rewardData getOrDefault ["paidFunds", _funds]]];
+            GVAR(TaskStore) call ["notifyParticipants", [_taskID, "success", "Tasks", format ["Task completed: %1 reputation, $%2 org funds, $%3 on your timesheet", _ratingSuccess, [_rewardData getOrDefault ["paidFunds", _funds]] call EFUNC(common,formatNumber), [_outcome getOrDefault ["earningsEach", 0]] call EFUNC(common,formatNumber)]]];
             GVAR(TaskStore) call ["clearTask", [_taskID]];
         };
 

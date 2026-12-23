@@ -1,3 +1,5 @@
+import postcss from "postcss";
+
 // Generates the other theme for a stylesheet written in one theme.
 //
 // Each Forge web page is styled in one theme (its `theme` in ui.config.mjs:
@@ -5,7 +7,8 @@
 // colour, scopes the copy to `:root[data-theme="<other>"]`, and converts its
 // colours to the other theme: page and panel colours swap between light and
 // dark, text swaps with them, and strong accent colours keep their hue with
-// a lightness that reads on the new background. Shadows stay dark.
+// a lightness that reads on the new background. Shadows stay dark. In the
+// dark theme the pages' brand blue becomes the launcher's gold (see toGold).
 //
 // The copy follows the rule it came from (inside the same @media), so state
 // selectors and media queries keep working. Hand-written fixes go in the
@@ -156,11 +159,77 @@ function zincAt(l) {
 const chroma = ({ r, g, b }) => (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
 
 // A pale status tint (red, green, amber panels) rather than paper. The
-// pages' pale blues are their navy neutrals, so they count as paper.
+// pages' pale blues are their navy neutrals, and beige is their paper.
 function isTint(color, hsl) {
     const c = chroma(color);
     const navyHue = hsl.h >= 195 / 360 && hsl.h <= 235 / 360;
-    return hsl.l > 0.75 && c >= 0.04 && !(navyHue && c < 0.11);
+    const beige = hsl.h >= 25 / 360 && hsl.h <= 55 / 360 && c < 0.06;
+    return hsl.l > 0.75 && c >= 0.04 && !beige && !(navyHue && c < 0.11);
+}
+
+// The dark theme's accent, shared with the launcher and Host apps: Tailwind's
+// amber 200, amber 100 for hovers, dark text on top of either, and a soft
+// tint (amber 200 at 12% on zinc 900) for selected rows and pills.
+const GOLD = { r: 253, g: 230, b: 138, a: 1 };
+const GOLD_HOVER = { r: 254, g: 243, b: 199, a: 1 };
+const GOLD_TINT = { r: 51, g: 49, b: 40, a: 1 };
+const ON_GOLD = "rgb(24, 24, 27)";
+const DISABLED_TEXT = "rgb(161, 161, 170)";
+
+const isNavyHue = ({ h }) => h >= 195 / 360 && h <= 235 / 360;
+
+// The pages' brand blue (#12365d, #275a8c), as opposed to their navy-grey
+// text and lines.
+function isBrand(color) {
+    const hsl = rgbToHsl(color);
+    return isNavyHue(hsl) && chroma(color) >= 0.27 && hsl.l < 0.6;
+}
+
+// Bars and overlays rather than controls: a dark fill here is chrome.
+const CHROME_SELECTOR =
+    /(^|[\s.-])(body|head|hd|header|footer-bar|toast|modal-actions|backdrop|scrim)$/;
+
+// An app's own title bar. It matches the shared window title bar's dark
+// colours in windowTitleBar.js: a gold title and a faint gold edge.
+const TITLE_BAR_SELECTOR = /(^|[\s.-])(head|hd)$/;
+
+// The dark theme's colour for a blue, by what it is used for, or null when
+// it is not one of the brand's blues. `context` describes the rule:
+// chrome (a bar or overlay), filled (light text on a dark fill) and hover.
+function toGold(color, kind, context) {
+    const hsl = rgbToHsl(color);
+    if (!isNavyHue(hsl)) return null;
+
+    const c = chroma(color);
+    const brand = isBrand(color);
+    const zinc = (l) => ({ ...zincAt(l), a: color.a });
+
+    if (kind === "background") {
+        // Bars become near-black zinc; overlays keep their opacity.
+        if (context.chrome && hsl.l < 0.35) return zinc(hsl.l * 0.4);
+        if (brand || (context.filled && c >= 0.15 && hsl.l < 0.5)) {
+            if (color.a < 1) return { ...GOLD, a: color.a };
+            return context.hover ? GOLD_HOVER : GOLD;
+        }
+        // The pale blue behind selected rows, pills and hovers.
+        if (hsl.l > 0.75 && c >= 0.07) return { ...GOLD_TINT, a: color.a };
+        return null;
+    }
+
+    if (kind === "border") {
+        if (brand || (context.filled && c >= 0.15 && hsl.l < 0.5)) {
+            if (context.chrome) return { ...GOLD, a: 0.22 };
+            // The faintest lines only separate surfaces, so they stay grey.
+            if (color.a < 0.2) return { ...zincAt(0.85), a: color.a * 1.6 };
+            return { ...GOLD, a: color.a < 1 ? clamp(color.a * 1.2, 0, 0.6) : 1 };
+        }
+        return context.chrome || context.filled ? zinc(hsl.l) : null;
+    }
+
+    if (brand) return { ...GOLD, a: color.a };
+    // Pale blue text sits on bars, which are now zinc.
+    if (kind === "text" && hsl.l > 0.7 && c >= 0.02) return zinc(hsl.l);
+    return null;
 }
 
 function toDark(color, isShadow, kind = "") {
@@ -241,11 +310,19 @@ function colorKind(prop) {
     return "";
 }
 
-export function convertValue(value, target, isShadow = false, prop = "") {
+export function convertValue(value, target, isShadow = false, prop = "", context = {}) {
     let changed = false;
     const converted = value.replace(COLOR_PATTERN, (token) => {
         const color = parseColor(token);
-        if (!color || keepsColor(color, prop, target)) return token;
+        if (!color) return token;
+        if (target === "dark" && !isShadow) {
+            const gold = toGold(color, colorKind(prop), context);
+            if (gold) {
+                changed = true;
+                return formatColor(gold);
+            }
+        }
+        if (context.kept || keepsColor(color, prop, target)) return token;
         changed = true;
         return formatColor(
             target === "dark"
@@ -265,6 +342,8 @@ function scopeSelector(selector, target) {
     }
     return `:root${attribute} ${trimmed}`;
 }
+
+const postcssDecl = (prop, value) => postcss.decl({ prop, value });
 
 function insideKeyframes(node) {
     for (let parent = node.parent; parent; parent = parent.parent) {
@@ -362,18 +441,41 @@ export function forgeTheme({ base, context = [] }) {
                     }
                 });
             }
+            // Brand variables are used for bars, buttons and text alike, which
+            // the dark theme colours differently. Each use gets its own colour
+            // in place of the variable, and the variable itself becomes gold.
+            const brandVars = new Set();
+            if (target === "dark") {
+                varValues.forEach((value, name) => {
+                    const color = parseColor(value);
+                    if (color && color.a === 1 && isBrand(color)) {
+                        brandVars.add(name);
+                        chromeVars.delete(name);
+                    }
+                });
+            }
             const propKind = (prop) => {
                 if (!prop.startsWith("--")) return prop;
+                if (brandVars.has(prop)) return "color";
                 if (chromeVars.has(prop)) return "background";
                 const uses = varUses.get(prop);
                 return uses && uses.size === 1 ? [...uses][0] : prop;
             };
             const inlineChrome = (decl) => {
-                if (/^background/.test(decl.prop) || !chromeVars.size) return decl.value;
+                const isBackground = /^background/.test(decl.prop);
                 return decl.value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (token, name) =>
-                    chromeVars.has(name) ? varValues.get(name) : token,
+                    brandVars.has(name) || (!isBackground && chromeVars.has(name))
+                        ? varValues.get(name)
+                        : token,
                 );
             };
+
+            // Controls whose fill turned gold, so their other states get text
+            // that reads.
+            const goldStems = new Set();
+            const isGoldFill = (declaration) =>
+                /^background(-color)?$/.test(declaration.prop) &&
+                [GOLD, GOLD_HOVER].some((gold) => declaration.value === formatColor(gold));
 
             const keptStems = new Set();
             rules.forEach((rule) => {
@@ -386,15 +488,15 @@ export function forgeTheme({ base, context = [] }) {
                 // Kept rules are still copied, unchanged, so the scoped copies
                 // of more general rules (.btn) do not outrank them (.btn.is-primary).
                 const kept = rule.selectors.every((s) => keptStems.has(selectorStem(s)));
+                const context = {
+                    kept,
+                    filled: kept,
+                    chrome: rule.selectors.every((s) => CHROME_SELECTOR.test(selectorStem(s))),
+                    hover: rule.selectors.every((s) => /:hover/.test(s)),
+                };
                 const declarations = [];
                 rule.each((node) => {
                     if (node.type !== "decl") return;
-                    if (kept) {
-                        if (convertValue(node.value, target) !== null || /var\(/.test(node.value) || copiesAsIs(node)) {
-                            declarations.push(node.clone());
-                        }
-                        return;
-                    }
                     const isShadow =
                         /shadow/i.test(node.prop) || /drop-shadow\(/i.test(node.value);
                     const value = convertValue(
@@ -402,17 +504,50 @@ export function forgeTheme({ base, context = [] }) {
                         target,
                         isShadow,
                         propKind(node.prop),
+                        context,
                     );
                     if (value !== null) {
                         declarations.push(
                             node.clone({ value, important: node.important }),
                         );
-                    } else if (copiesAsIs(node)) {
+                    } else if (
+                        copiesAsIs(node) ||
+                        (kept &&
+                            (convertValue(node.value, target) !== null ||
+                                /var\(/.test(node.value)))
+                    ) {
                         // Copied as is, so the scoped rules keep the
                         // original cascade order.
                         declarations.push(node.clone());
                     }
                 });
+
+                // Text on a gold fill is dark, whatever it was on the blue.
+                const stems = rule.selectors.map(selectorStem);
+                const textColor = declarations.find((d) => d.prop === "color");
+                const fill = declarations.find((d) => /^background/.test(d.prop));
+                if (declarations.some(isGoldFill)) {
+                    stems.forEach((stem) => goldStems.add(stem));
+                    if (textColor) textColor.value = ON_GOLD;
+                    else declarations.push(postcssDecl("color", ON_GOLD));
+                } else if (fill && !textColor && stems.every((stem) => goldStems.has(stem))) {
+                    declarations.push(postcssDecl("color", DISABLED_TEXT));
+                }
+                if (
+                    target === "dark" &&
+                    fill &&
+                    textColor &&
+                    stems.every((stem) => TITLE_BAR_SELECTOR.test(stem))
+                ) {
+                    fill.value = "#09090b";
+                    textColor.value = formatColor(GOLD);
+                    declarations.push(
+                        postcssDecl(
+                            "box-shadow",
+                            `inset 0 -1px 0 ${formatColor({ ...GOLD, a: 0.22 })}`,
+                        ),
+                    );
+                }
                 if (!declarations.length) return;
 
                 const themed = rule.clone({

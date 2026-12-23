@@ -1,6 +1,7 @@
 /*
  * Follows the framework's navy/paper look (bank, garage, store, notifications,
  * shared window title bar): navy chrome, warm paper surfaces, uppercase kickers.
+ * The dark theme at the end is the launcher's zinc and gold.
  */
 :root {
     /* navy chrome - same values as the shared title bar / notification header */
@@ -17,6 +18,12 @@
     --paper-muted: #6a7787;
     --accent: #12365d;
     --accent-mid: #275a8c;
+
+    /* wedge fills, read by the gradients in script.js */
+    --wedge-inner: rgba(236, 232, 226, 0.96);
+    --wedge-outer: rgba(245, 243, 239, 0.96);
+    --wedge-active-inner: #0d2643;
+    --wedge-active-outer: #12325b;
 
     --shadow: 0 14px 24px rgba(0, 0, 0, 0.34);
 }
@@ -304,4 +311,72 @@ body {
 .empty {
     color: var(--navy-muted);
     font-size: 13px;
+}
+
+/* ---------------------------------------------------------- dark theme */
+
+/* Zinc surfaces with the launcher's gold (#fde68a). */
+:root[data-theme="dark"] {
+    --navy-top: #18181b;
+    --navy-bottom: #09090b;
+    --navy-edge: rgba(253, 230, 138, 0.3);
+    --navy-text: #fafafa;
+    --navy-muted: #a1a1aa;
+
+    --paper-muted: #a1a1aa;
+    --accent: #e4e4e7;
+    --accent-mid: #fde68a;
+
+    --wedge-inner: rgba(24, 24, 27, 0.96);
+    --wedge-outer: rgba(39, 39, 42, 0.96);
+    --wedge-active-inner: #2a2820;
+    --wedge-active-outer: #4a4530;
+
+    --shadow: 0 14px 24px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] body {
+    background: radial-gradient(
+        circle at center,
+        rgba(9, 9, 11, 0.25) 0%,
+        rgba(9, 9, 11, 0.6) 70%
+    );
+}
+
+:root[data-theme="dark"] .wedge {
+    stroke: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .wedge.active {
+    stroke: rgba(253, 230, 138, 0.7);
+}
+
+:root[data-theme="dark"] .wedge.pressed {
+    fill: #6b6240;
+}
+
+:root[data-theme="dark"] .label svg,
+:root[data-theme="dark"] .label.active,
+:root[data-theme="dark"] .hub .hub-title {
+    color: #fde68a;
+}
+
+:root[data-theme="dark"] .label.active .subtitle,
+:root[data-theme="dark"] .label.active .hotkey {
+    color: #d4d4d8;
+}
+
+:root[data-theme="dark"] .hub {
+    box-shadow:
+        0 0 0 6px rgba(9, 9, 11, 0.45),
+        var(--shadow);
+}
+
+:root[data-theme="dark"] .hub.active {
+    border-color: rgba(248, 113, 113, 0.8);
+}
+
+:root[data-theme="dark"] .hints kbd {
+    border-color: rgba(253, 230, 138, 0.3);
+    color: #fde68a;
 }

@@ -39,6 +39,7 @@ export default {
             output: "tablet-home.css",
             sources: ["src/styles/home.css"],
             theme: "light",
+            themeOverrides: ["src/styles/theme-dark.css"],
         },
         {
             name: "Tablet bezel key styles",

@@ -32,8 +32,9 @@
  *      "endFail"       <BOOL>   (default: false)
  *      "timeLimit"     <NUMBER> (default: 0, 0 = no limit)
  *      "issuer"        <STRING> (default: CfgMissions contractIssuer) -- faction offering
- *                      the contract: "WEST"|"EAST"|"GUER"|"CIV"
- *      "target"        <STRING> (default: ENEMY_SIDE) -- side the contract is against
+ *                      the contract: "WEST"|"EAST"|"GUER"|"CIV" or a CfgForgeFactions class
+ *      "target"        <STRING> (default: the enemy faction or its side) -- faction the
+ *                      contract is against, named the same way
  *    Reward keys:
  *      "equipment" <ARRAY>, "supplies" <ARRAY>, "weapons" <ARRAY>,
  *      "vehicles"  <ARRAY>, "special"  <ARRAY>
@@ -139,11 +140,16 @@ if (_issuer isEqualTo "") then {
     if !(isText (_missionConfig >> "contractIssuer")) then { _missionConfig = configFile >> "CfgMissions"; };
     _issuer = [getText (_missionConfig >> "contractIssuer"), "WEST"] select !(isText (_missionConfig >> "contractIssuer"));
 };
-private _target = _taskParams getOrDefault ["target", ""];
-if (_target isEqualTo "") then {
-    private _enemySide = missionNamespace getVariable ["ENEMY_SIDE", east];
-    _target = [str east, str _enemySide] select (_enemySide isEqualType east);
+private _issuerId = [_issuer] call EFUNC(org,resolveFaction);
+if (_issuerId isEqualTo "") then {
+    ["WARNING", format ["startTask: unknown issuer '%1' for task '%2'; it has no effect on standing.", _issuer, _taskID]] call EFUNC(common,log);
+    _issuerId = toUpperANSI _issuer;
 };
+(call EFUNC(org,getFactions)) params ["", "_factions"];
+private _issuerLabel = (_factions getOrDefault [_issuerId, createHashMap]) getOrDefault ["title", _issuer];
+
+private _target = [_taskParams getOrDefault ["target", ""]] call EFUNC(org,resolveFaction);
+if (_target isEqualTo "") then { _target = call FUNC(getEnemyFaction); };
 
 // --- 2. Register catalog entry ---
 
@@ -161,8 +167,10 @@ GVAR(TaskStore) call ["registerTaskCatalogEntry", [_taskID, createHashMapFromArr
     ["source", _source],
     ["prerequisiteTaskIds", _prerequisiteTaskIds],
     ["requiredReputation", 0 max _minRating],
-    ["issuer", toUpperANSI _issuer],
-    ["target", toUpperANSI _target]
+    ["issuer", _issuerId],
+    ["issuerLabel", _issuerLabel],
+    ["ignoresStanding", (_taskParams getOrDefault ["ignoresStanding", false]) isEqualTo true],
+    ["target", _target]
 ]]];
 
 // --- 3. Assemble type-specific handler args ---

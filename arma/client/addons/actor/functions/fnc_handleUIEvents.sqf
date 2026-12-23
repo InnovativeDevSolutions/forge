@@ -31,7 +31,11 @@ private _data = _alert get "data";
 diag_log format ["[FORGE:Client:Actor] Handling UI event: %1 with data: %2", _event, _data];
 
 switch (_event) do {
-    case "actor::get::actions": { GVAR(ActorRepository) call ["getNearbyActions", [_control]]; };
+    case "actor::get::actions": {
+        // This page's "ready" event: send it the theme too.
+        [_control] call EFUNC(common,applyUITheme);
+        GVAR(ActorRepository) call ["getNearbyActions", [_control]];
+    };
     case "actor::close::menu": {};
     case "actor::open::atm": { [true] spawn EFUNC(bank,openUI); };
     case "actor::open::bank": { [] spawn EFUNC(bank,openUI); };

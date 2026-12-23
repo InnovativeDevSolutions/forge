@@ -8,224 +8,132 @@
     background: var(--store-shell-bg);
 }
 
-[data-ui-store-app-shell] .footer-title,
-[data-ui-store-app-shell] .eyebrow {
-    font-size: 0.68rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--store-text-subtle);
-    font-weight: 700;
-}
-
-[data-ui-store-app-shell] .module-header,
-[data-ui-store-app-shell] .store-panel-header {
+/* Everything below the header. The cart slides over it. */
+[data-ui-store-app-shell] .store-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 [data-ui-store-app-shell] .store-app {
     flex: 1;
     min-height: 0;
-    width: min(100%, 1613px);
+    width: min(100%, 2000px);
     margin: 0 auto;
     display: grid;
-    grid-template-columns: 308px minmax(0, 1fr);
-    gap: 1.25rem;
-    padding: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1.1rem 1.5rem 0;
 }
 
-[data-ui-store-app-shell] .store-sidebar,
+[data-ui-store-app-shell] .store-app.has-sidebar {
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+}
+
 [data-ui-store-app-shell] .store-main {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
 }
 
-[data-ui-store-app-shell] .store-main {
-    position: relative;
-    overflow: hidden;
-}
-
-[data-ui-store-app-shell] .module-card,
-[data-ui-store-app-shell] .store-panel {
-    background: linear-gradient(
-        180deg,
-        var(--store-surface) 0%,
-        var(--store-surface-alt) 100%
-    );
-    border: 1px solid var(--store-border);
-    border-radius: 1.35rem;
-}
-
-[data-ui-store-app-shell] .module-card {
-    padding: 1rem;
-}
-
-[data-ui-store-app-shell] .store-panel {
+[data-ui-store-app-shell] .store-sidebar {
     min-height: 0;
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    width: min(100%, 1280px);
-    overflow: hidden;
-}
-
-[data-ui-store-app-shell] .module-header {
-    margin-bottom: 0.85rem;
-}
-
-[data-ui-store-app-shell] .store-panel-header {
-    padding: 1rem 1rem 0;
-}
-
-[data-ui-store-app-shell] .section-title {
-    margin: 0;
-    font-size: 1.1rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--store-text-main);
-}
-
-[data-ui-store-app-shell] .section-copy,
-[data-ui-store-app-shell] .footer-copy {
-    margin: 0.2rem 0 0;
-    font-size: 0.9rem;
-    line-height: 1.45;
-    color: var(--store-text-muted);
-}
-
-[data-ui-store-app-shell] .pill {
-    padding: 0.48rem 0.8rem;
-    border-radius: 999px;
-    background: var(--store-accent-soft);
-    color: var(--store-accent);
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-[data-ui-store-app-shell] .search-module {
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-}
-
-[data-ui-store-app-shell] .search-form {
-    display: grid;
-    gap: 0.7rem;
-}
-
-[data-ui-store-app-shell] .search-input {
-    width: 100%;
-    height: 2.9rem;
-    padding: 0 0.95rem;
-    border-radius: 0.8rem;
-    border: 1px solid var(--store-border);
-    background: rgb(255 255 255 / 0.75);
-    color: var(--store-text-main);
-}
-
-[data-ui-store-app-shell] .quick-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-[data-ui-store-app-shell] .quick-tag {
-    padding: 0.55rem 0.72rem;
-    border-radius: 999px;
-    border: 1px solid var(--store-border);
-    background: rgb(255 255 255 / 0.52);
-    color: var(--store-text-muted);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-[data-ui-store-app-shell] .filter-stack {
-    display: grid;
-    gap: 0.85rem;
+    padding: 0 0.75rem 1.25rem 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--store-border);
+    scrollbar-width: thin;
+    scrollbar-color: rgb(120 136 155 / 0.6) transparent;
 }
 
 [data-ui-store-app-shell] .filter-group {
-    padding: 0.95rem;
-    border-radius: 0.8rem;
-    background: rgb(255 255 255 / 0.48);
-    border: 1px solid var(--store-border);
+    margin-bottom: 1.3rem;
 }
 
-[data-ui-store-app-shell] .filter-label {
-    display: block;
-    margin-bottom: 0.55rem;
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--store-text-subtle);
+[data-ui-store-app-shell] .filter-title {
+    margin: 0 0 0.4rem;
+    padding: 0 0.6rem;
+    font-size: 0.95rem;
     font-weight: 700;
+    color: var(--store-text-main);
 }
 
-[data-ui-store-app-shell] .filter-value {
+[data-ui-store-app-shell] .filter-link {
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    color: var(--store-text-main);
-    font-size: 0.92rem;
-    font-weight: 600;
-}
-
-[data-ui-store-app-shell] .filter-placeholder {
-    color: var(--store-text-muted);
-    font-weight: 500;
-}
-
-[data-ui-store-app-shell] .store-panel-intro {
-    padding: 0 1rem 1rem;
-    border-bottom: 1px solid var(--store-accent-line);
-}
-
-[data-ui-store-app-shell] .store-footer-bar {
-    width: 100%;
-    border-top: 1px solid rgb(18 54 93 / 0.1);
+    gap: 0.5rem;
+    padding: 0.34rem 0.6rem;
+    border: 0;
+    border-radius: 0.4rem;
     background: transparent;
+    color: var(--store-text-main);
+    font-size: 0.88rem;
+    text-align: left;
 }
 
-[data-ui-store-app-shell] .store-footer {
-    width: min(100%, 1613px);
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-    padding: 0.95rem 1.25rem 1.15rem;
+[data-ui-store-app-shell] .filter-link.is-child {
+    padding-left: 1.5rem;
 }
 
-[data-ui-store-app-shell] .footer-block {
+[data-ui-store-app-shell] .filter-link:hover {
+    background: rgb(74 91 110 / 0.1);
+}
+
+[data-ui-store-app-shell] .filter-link.is-active {
+    background: var(--store-accent-soft);
+    color: var(--store-accent);
+    font-weight: 700;
+}
+
+[data-ui-store-app-shell] .filter-link-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+[data-ui-store-app-shell] .filter-link-count {
+    color: var(--store-text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+[data-ui-store-app-shell] .filter-check {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.34rem 0.6rem;
+    font-size: 0.88rem;
+    line-height: 1.35;
+    cursor: pointer;
+}
+
+[data-ui-store-app-shell] .filter-check input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0.1rem 0 0;
+    flex: 0 0 auto;
+    accent-color: var(--store-accent);
 }
 
 [data-ui-store-app-shell] .store-toast-stack {
     position: fixed;
-    top: 1.2rem;
-    right: 1.5rem;
+    bottom: 1.5rem;
+    left: 1.5rem;
     z-index: 10;
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
+    pointer-events: none;
 }
 
 [data-ui-store-app-shell] .store-toast {
-    max-width: 24rem;
-    padding: 0.85rem 1rem;
-    border-radius: 0.9rem;
+    max-width: 32rem;
+    padding: 0.75rem 1.2rem;
+    border-radius: 0.6rem;
     border: 1px solid var(--store-border);
     background: #fff;
-    box-shadow: 0 14px 28px rgb(16 34 56 / 0.14);
+    box-shadow: 0 14px 28px rgb(16 34 56 / 0.2);
     font-size: 0.92rem;
 }
 
@@ -241,33 +149,13 @@
     color: #991b1b;
 }
 
-@media (max-width: 1440px) {
-    [data-ui-store-app-shell] .store-app {
-        grid-template-columns: 284px minmax(0, 1fr);
-    }
-}
-
 @media (max-width: 1120px) {
     [data-ui-store-app-shell] .store-app {
-        grid-template-columns: 1fr;
-        overflow: auto;
+        gap: 1rem;
+        padding: 0.9rem 1rem 0;
     }
 
-    [data-ui-store-app-shell] .store-sidebar,
-    [data-ui-store-app-shell] .store-main {
-        min-height: auto;
-    }
-
-    [data-ui-store-app-shell] .store-main {
-        overflow: visible;
-    }
-
-    [data-ui-store-app-shell] .store-footer {
-        grid-template-columns: 1fr;
-    }
-
-    [data-ui-store-app-shell] .store-toast-stack {
-        right: 1rem;
-        left: 1rem;
+    [data-ui-store-app-shell] .store-app.has-sidebar {
+        grid-template-columns: 12.5rem minmax(0, 1fr);
     }
 }

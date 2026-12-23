@@ -1,10 +1,20 @@
 /* Dark theme fixes the generator cannot infer (see "Themes" in the common
-   README). The highlighted balance card keeps a faint blue on zinc. */
+   README). Highlighted cards get a faint tint on zinc: gold for the main
+   balance, green and orange for the others. */
 :root[data-theme="dark"] .bank-stat-card.is-accent,
 :root[data-theme="dark"] .bank-metric-card.is-accent {
-    background: linear-gradient(
-        180deg,
-        rgba(30, 58, 95, 0.55) 0%,
-        rgba(23, 37, 64, 0.55) 100%
-    );
+    border-color: rgba(253, 230, 138, 0.35);
+    background: rgba(253, 230, 138, 0.07);
+}
+
+:root[data-theme="dark"] .bank-stat-card.is-success,
+:root[data-theme="dark"] .bank-metric-card.is-success {
+    border-color: rgba(34, 197, 94, 0.28);
+    background: rgba(34, 197, 94, 0.06);
+}
+
+:root[data-theme="dark"] .bank-stat-card.is-warning,
+:root[data-theme="dark"] .bank-metric-card.is-warning {
+    border-color: rgba(249, 115, 22, 0.3);
+    background: rgba(249, 115, 22, 0.05);
 }

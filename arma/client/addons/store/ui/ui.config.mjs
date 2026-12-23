@@ -16,6 +16,7 @@ export default {
                 "src/bridge.js",
                 "src/registry/events.js",
                 "src/components/AppShell.js",
+                "src/components/filters.js",
                 "src/components/cards.js",
                 "src/components/cart.js",
                 "src/components/navbar.js",

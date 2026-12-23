@@ -6,6 +6,9 @@
 class CfgForgeTimesheet {
     // Dollars paid per point of engine kill rating.
     payPerRating = 1;
+    // Share of a finished contract's funds paid on top of them to the
+    // timesheets of the players who took part, split evenly.
+    contractShare = 0.1;
     // Largest single rating change the server accepts from a client.
     maxRatingPerEvent = 2000;
 };

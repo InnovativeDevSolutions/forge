@@ -301,8 +301,8 @@ GVAR(DeliveryMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
         _dropoffMarker setMarkerText format ["Drop-off %1", _deliveryGrid];
 
         private _fundsReward = _rewardRange call BFUNC(randomNum);
-        private _reputationReward = _reputationRange call BFUNC(randomNum);
-        private _reputationPenalty = _penaltyRange call BFUNC(randomNum);
+        private _reputationReward = round (_reputationRange call BFUNC(randomNum));
+        private _reputationPenalty = round (_penaltyRange call BFUNC(randomNum));
         private _timeLimit = 0;
         private _cargoCount = count _cargoObjects;
 
@@ -320,7 +320,8 @@ GVAR(DeliveryMissionGeneratorBaseClass) = compileFinal createHashMapFromArray [
                 ["funds", _fundsReward],
                 ["ratingFail", _reputationPenalty],
                 ["ratingSuccess", _reputationReward],
-                ["issuer", getText (_deliveryConfig >> "issuer")],
+                ["issuer", [_deliveryConfig] call FUNC(getContractIssuer)],
+                ["ignoresStanding", getNumber ([_deliveryConfig, "ignoresStanding"] call FUNC(getMissionTypeEntry)) > 0],
                 ["endSuccess", false],
                 ["endFail", false],
                 ["timeLimit", _timeLimit],

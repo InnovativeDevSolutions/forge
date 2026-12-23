@@ -36,10 +36,25 @@ window.mapUI = {
             }[String(faction || "").toUpperCase()] || ""
         );
     },
+    // The name of the faction offering a contract. Custom factions are only
+    // known to the server, which sends their name with the contract.
+    issuerLabel(task) {
+        const label =
+            (task && task.issuerLabel) ||
+            this.factionLabel(task && task.issuer);
+        return String(label || "").replace(
+            /[&<>"']/g,
+            (character) => `&#${character.charCodeAt(0)};`,
+        );
+    },
     // Whether an org with these standings may take a contract from its issuer.
     meetsStanding(task, standings, minimum) {
         const issuer = String((task && task.issuer) || "").toUpperCase();
         const min = Number(minimum);
+        // Starter contracts are open whatever the standing.
+        if (task && task.ignoresStanding === true) {
+            return true;
+        }
         if (!issuer || !Number.isFinite(min)) {
             return true;
         }
@@ -50,7 +65,7 @@ window.mapUI = {
         if (!this.meetsStanding(task, standings, minimum)) {
             const issuer = String(task.issuer).toUpperCase();
             const standing = Number((standings || {})[issuer]) || 0;
-            return `${this.factionLabel(issuer)} won't offer this contract: standing ${standing}, needs ${Number(minimum)}.`;
+            return `${this.issuerLabel(task)} won't offer this contract: standing ${standing}, needs ${Number(minimum)}.`;
         }
         if (!this.meetsReputation(task, reputation)) {
             return `Needs ${this.requiredReputation(task)} reputation; your organization has ${Number(reputation) || 0}.`;
@@ -58,7 +73,7 @@ window.mapUI = {
         return "";
     },
     issuerTag(task) {
-        const label = this.factionLabel(task && task.issuer);
+        const label = this.issuerLabel(task);
         return label ? `<span class="issuer-tag">${label}</span>` : "";
     },
     // Badge for a contract card, or "" when the contract has no requirement.
