@@ -52,8 +52,9 @@ rating mirrors it.
   and sends it to the server (`requestAddRating`). `BankStore addRating`
   adds `rating x payPerRating` to earnings, capped at `maxRatingPerEvent`
   per event, and syncs the account. The client then sets the rating to match.
-- Contract rewards (`ratingSuccess`) already add to earnings, so they show up
-  in the rating too.
+- A finished contract adds `contractShare` (10%) of its funds to the earnings
+  of the players who took part, split evenly, so it shows up in the rating
+  too. It's paid on top of the org's funds.
 - The rating is kept above -2000, so a player never turns renegade.
 - "Submit Timesheet" in the bank app and phone wallet is the existing
   deposit-earnings action: it pays earnings into the bank balance, and the

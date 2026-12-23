@@ -80,7 +80,16 @@ GVAR(TaskRewardService) = createHashMapObject [[
         ]]
     }],
     ["applyRatingOutcome", compileFinal {
-        params [["_taskID", "", [""]], ["_delta", 0, [0]]];
+        // Adds _delta to the owning org's reputation, and pays the online
+        // participants' timesheets an even split of contractShare of _funds
+        // (what the contract paid), or of _delta when that is more. A
+        // failure (negative _delta) only costs the org reputation.
+        params [["_taskID", "", [""]], ["_delta", 0, [0]], ["_funds", 0, [0]]];
+
+        private _pool = round (_delta max 0);
+        if (_delta >= 0 && { _funds > 0 }) then {
+            _pool = _pool max round (_funds * (EGVAR(bank,BankStore) call ["timesheetSetting", ["contractShare", 0.1]]));
+        };
 
         private _emitRatingEvent = {
             params [["_eventName", "", [""]], ["_payload", createHashMap, [createHashMap]]];
@@ -102,20 +111,20 @@ GVAR(TaskRewardService) = createHashMapObject [[
             ["participantUids", []],
             ["orgIds", []],
             ["contributions", createHashMap],
+            ["earningsEach", 0],
             ["success", true],
             ["mutationFailures", []],
             ["persistenceFailures", []],
             ["message", ""]
         ];
 
-        if (_taskID isEqualTo "" || { _delta isEqualTo 0 }) exitWith { _result };
+        if (_taskID isEqualTo "" || { _delta isEqualTo 0 && { _pool isEqualTo 0 } }) exitWith { _result };
 
         private _participantSnapshots = GVAR(TaskParticipantTracker) call ["getTaskParticipants", [_taskID]];
-        if (_participantSnapshots isEqualTo createHashMap) exitWith { _result };
 
         private _rewardContext = _self call ["resolveRewardContext", [_taskID]];
         private _participantUids = keys _participantSnapshots;
-        if (_participantUids isEqualTo [] && { _delta > 0 }) then {
+        if (_participantUids isEqualTo [] && { _pool > 0 }) then {
             private _requesterUid = _rewardContext getOrDefault ["requesterUid", ""];
             if (_requesterUid isNotEqualTo "") then {
                 private _requesterPlayer = [_requesterUid] call EFUNC(common,getPlayer);
@@ -128,19 +137,6 @@ GVAR(TaskRewardService) = createHashMapObject [[
                 };
             };
         };
-        if (_participantUids isEqualTo []) exitWith {
-            _result set ["success", false];
-            _result set ["message", "No task participants were available for rating outcome."];
-            ["task.rating.failed", createHashMapFromArray [
-                ["participantUids", []],
-                ["orgIds", []],
-                ["contributions", createHashMap],
-                ["mutationFailures", []],
-                ["persistenceFailures", []],
-                ["message", _result get "message"]
-            ]] call _emitRatingEvent;
-            _result
-        };
 
         private _orgIds = [];
         private _contributions = createHashMap;
@@ -148,7 +144,7 @@ GVAR(TaskRewardService) = createHashMapObject [[
         private _mutationFailures = [];
         private _persistenceFailures = [];
 
-        if (_delta > 0) then {
+        if (_pool > 0) then {
             {
                 private _uid = _x;
                 private _player = [_uid] call EFUNC(common,getPlayer);
@@ -159,26 +155,15 @@ GVAR(TaskRewardService) = createHashMapObject [[
             } forEach _participantUids;
         };
 
-        if (_totalContribution <= 0) exitWith {
-            _result set ["success", false];
-            _result set ["message", "No eligible participant contribution was available for rating outcome."];
-            ["task.rating.failed", createHashMapFromArray [
-                ["participantUids", +_participantUids],
-                ["orgIds", +_orgIds],
-                ["contributions", +_contributions],
-                ["mutationFailures", []],
-                ["persistenceFailures", []],
-                ["message", _result get "message"]
-            ]] call _emitRatingEvent;
-            GVAR(TaskStore) call ["clearTask", [_taskID]];
-            _result
-        };
+        // Nobody to pay is fine: the org's reputation still changes below.
+        private _earningsEach = if (_totalContribution > 0) then { round (_pool / _totalContribution) } else { 0 };
+        _result set ["earningsEach", _earningsEach];
 
         {
             private _uid = _x;
             private _orgID = EGVAR(actor,ActorStore) call ["getOrganization", [_uid, ""]];
             if (_orgID isNotEqualTo "") then { _orgIds pushBackUnique _orgID; };
-            if (_delta > 0) then {
+            if (_earningsEach > 0) then {
                 private _contribution = _contributions getOrDefault [_uid, 0];
                 if (_contribution <= 0) then { continue; };
 
@@ -186,14 +171,12 @@ GVAR(TaskRewardService) = createHashMapObject [[
                 if (_account isEqualTo createHashMap) then { _account = EGVAR(bank,BankStore) call ["init", [_uid]]; };
                 if (_account isNotEqualTo createHashMap) then {
                     private _earnings = _account getOrDefault ["earnings", 0];
-                    private _earningsDelta = round ((_delta * _contribution) / _totalContribution);
-                    if (_earningsDelta <= 0) then { continue; };
 
                     private _patch = EGVAR(bank,BankStore) call [
                         "mset",
                         [
                             _uid,
-                            createHashMapFromArray [["earnings", (_earnings + _earningsDelta)]],
+                            createHashMapFromArray [["earnings", (_earnings + _earningsEach)]],
                             false
                         ]
                     ];
@@ -227,7 +210,8 @@ GVAR(TaskRewardService) = createHashMapObject [[
 
             if (_org isNotEqualTo createHashMap) then {
                 private _reputation = _org getOrDefault ["reputation", 0];
-                private _nextReputation = round (_reputation + _delta);
+                // The org record does not allow negative reputation.
+                private _nextReputation = 0 max round (_reputation + _delta);
                 _org set ["reputation", _nextReputation];
                 private _updatedOrg = EGVAR(org,OrgStore) call [
                     "callHotOrg",

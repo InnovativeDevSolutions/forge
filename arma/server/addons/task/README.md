@@ -68,7 +68,7 @@ task behavior into per-task `createHashMapObject` instances.
 - `equipment`, `supplies`, `weapons`, `special` -> org assets
 - `vehicles` -> org fleet
 
-Player `earnings` and org `reputation` from task outcomes are distributed separately through `TaskStore.applyRatingOutcome` using Arma engine `rating` deltas.
+`TaskStore.applyRatingOutcome` applies the rest of the outcome. The org gains or loses the contract's reputation. On success, the players who took part and are online also split `contractShare` (10%) of the funds paid, added to their timesheets (bank `earnings`) on top of the org's funds.
 
 ## Task Ownership
 Tasks are bound to an owner org when they are started through `fnc_handler.sqf`.
