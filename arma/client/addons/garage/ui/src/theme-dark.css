@@ -1,0 +1,29 @@
+/* Dark colours the generated theme gets wrong: its green and amber tints come
+   out nearly black, and vehicle photos need a backdrop of their own grey. */
+:root[data-theme="dark"] {
+    --ok: #86efac;
+    --ok-soft: rgba(134, 239, 172, 0.13);
+    --warn: #fdba74;
+    --warn-soft: rgba(253, 186, 116, 0.13);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.13);
+    --picture: #46464d;
+    --track: #3f3f46;
+}
+
+:root[data-theme="dark"] .garage-lane:not(.is-blocked) {
+    color: var(--ok);
+}
+
+:root[data-theme="dark"] .garage-badge.is-warn {
+    color: var(--warn);
+}
+
+:root[data-theme="dark"] .garage-toast.is-success {
+    background: #14291c;
+    color: var(--ok);
+}
+
+:root[data-theme="dark"] .garage-toast.is-error {
+    background: #331a1c;
+}

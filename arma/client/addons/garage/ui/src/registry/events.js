@@ -77,7 +77,7 @@
     }
 
     function applySearchQuery(value) {
-        store.setSearchQuery(String(value || "").trim());
+        store.setSearchQuery(String(value || ""));
     }
 
     function clearSearch() {

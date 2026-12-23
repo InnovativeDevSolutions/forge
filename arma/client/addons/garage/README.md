@@ -24,9 +24,9 @@ the client.
 - `fnc_openUI.sqf` opens `RscGarage`.
 - `fnc_openVG.sqf` opens the Arma garage-style virtual garage view.
 - `ui/src/components/AppShell.js` lays out the page from the parts in
-  `ui/src/views/` (`Sidebar.js`, `MainPanel.js`, `VehicleList.js`,
-  `DetailPanel.js`, `helpers.js`) and `ui/src/components/widgets.js`, all
-  shared on `GarageApp.parts`.
+  `ui/src/views/` (`Toolbar.js`, `VehicleList.js`, `DetailPanel.js`,
+  `helpers.js`) and `ui/src/components/widgets.js`, all shared on
+  `GarageApp.parts`. `ui/src/media.js` loads the vehicle pictures.
 
 ## Browser Events
 - `garage::ready`

@@ -41,24 +41,66 @@
         return String(value || "").trim() || "Untracked";
     }
 
-    function statusLabel(vehicle) {
-        if (!vehicle) {
-            return "-";
-        }
-
-        if (vehicle.entryKind === "stored") {
-            return "Stored";
-        }
-
-        return vehicle.isEmpty === false ? "Crewed" : "Ready";
+    function vehicleName(vehicle) {
+        return vehicle.displayName || vehicle.classname || "Vehicle";
     }
 
-    function normalizeHitPointLabel(value) {
-        return String(value || "")
+    function entryId(vehicle) {
+        return String(
+            (vehicle.entryKind === "stored" ? vehicle.plate : vehicle.netId) ||
+                "",
+        );
+    }
+
+    // Low levels stand out; anything else keeps its own colour.
+    function levelTone(percent, normalTone) {
+        if (percent < 25) {
+            return "danger";
+        }
+
+        return percent < 60 ? "warn" : normalTone;
+    }
+
+    const PART_SIDES = {
+        L: "Left",
+        R: "Right",
+        LF: "Left front",
+        RF: "Right front",
+        LM: "Left middle",
+        RM: "Right middle",
+        LB: "Left back",
+        RB: "Right back",
+    };
+
+    // Readable name for a hit point: "HitLFWheel" becomes "Left front wheel".
+    function partLabel(value) {
+        const words = String(value || "")
+            .replace(/^#/, "")
             .replace(/^Hit/i, "")
-            .replace(/([a-z])([A-Z])/g, "$1 $2")
+            .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+            .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
             .replace(/_/g, " ")
-            .trim();
+            .trim()
+            .split(/\s+/);
+        const side = PART_SIDES[words[0]];
+        const label = (side ? [side, ...words.slice(1)] : words)
+            .join(" ")
+            .toLowerCase();
+
+        return label
+            ? label.charAt(0).toUpperCase() + label.slice(1)
+            : "Other part";
+    }
+
+    // Damaged parts, worst first.
+    function damagedParts(hitPoints) {
+        return (Array.isArray(hitPoints) ? hitPoints : [])
+            .map((row) => ({
+                label: partLabel(row.name || row.selection),
+                percent: pct(row.value),
+            }))
+            .filter((row) => row.percent > 0)
+            .sort((left, right) => right.percent - left.percent);
     }
 
     function sameEntry(left, right) {
@@ -121,8 +163,10 @@
         categoryLabel,
         distanceLabel,
         plateLabel,
-        statusLabel,
-        normalizeHitPointLabel,
+        vehicleName,
+        entryId,
+        levelTone,
+        damagedParts,
         sameEntry,
         selectedEntry,
         visibleVehicles,
