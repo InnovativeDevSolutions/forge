@@ -9,6 +9,9 @@
             [this.getSearchQuery, this.setSearchQuery] = createSignal("");
             [this.getCategoryFilter, this.setCategoryFilter] =
                 createSignal("all");
+            // Goes up with each payload: the vehicle data is not a signal,
+            // so this is what redraws the page.
+            [this.getDataVersion, this.setDataVersion] = createSignal(0);
             [this.getPendingAction, this.setPendingAction] = createSignal("");
             [this.getNotice, this.setNotice] = createSignal({
                 type: "",
@@ -106,6 +109,7 @@
         hydrateFromPayload() {
             this.finishAction();
             this.ensureSelection();
+            this.setDataVersion((version) => version + 1);
         }
     }
 
