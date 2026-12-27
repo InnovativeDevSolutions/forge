@@ -157,3 +157,71 @@ fn org_funds_checkout_can_record_member_debt() {
     assert!(result.patch.contains_key("funds"));
     assert!(result.patch.contains_key("credit_lines"));
 }
+
+#[test]
+fn register_org_does_not_add_owner_as_member() {
+    let service = test_service(InMemoryOrgHotRepository::new());
+
+    let result = service
+        .register_org(OrgRegisterContext {
+            requester_uid: "76561198000000001".to_string(),
+            requester_name: "Olivia Owner".to_string(),
+            org_id: "neworg".to_string(),
+            org_name: "New Org".to_string(),
+            existing_org_id: String::new(),
+        })
+        .unwrap();
+
+    assert_eq!(result.org.owner, "76561198000000001");
+    assert!(result.org.members.is_empty());
+}
+
+#[test]
+fn ensure_member_skips_owner_and_drops_legacy_owner_row() {
+    let hot_repository = InMemoryOrgHotRepository::new();
+    let mut org = test_hot_org();
+    org.members.insert(
+        "owner".to_string(),
+        MemberSummary {
+            uid: "owner".to_string(),
+            name: "Olivia Owner".to_string(),
+        },
+    );
+    hot_repository.save(&org).unwrap();
+    let service = test_service(hot_repository);
+
+    let result = service
+        .ensure_member(OrgEnsureMemberContext {
+            org_id: "org".to_string(),
+            member_uid: "owner".to_string(),
+            member_name: "Olivia Owner".to_string(),
+        })
+        .unwrap();
+
+    assert!(!result.members.contains_key("owner"));
+    assert!(result.members.contains_key("member"));
+}
+
+#[test]
+fn owner_can_hold_a_credit_line_without_being_a_member() {
+    let hot_repository = InMemoryOrgHotRepository::new();
+    hot_repository.save(&test_hot_org()).unwrap();
+    let service = test_service(hot_repository);
+
+    let result = service
+        .assign_credit_line(OrgCreditLineContext {
+            requester_uid: "owner".to_string(),
+            org_id: "org".to_string(),
+            requester_is_default_org_ceo: false,
+            member_uid: "owner".to_string(),
+            member_name: "Olivia Owner".to_string(),
+            amount: 100.0,
+        })
+        .unwrap();
+
+    let credit_line = result.org.credit_lines.get("owner").unwrap();
+    assert_eq!(credit_line.name, "Olivia Owner");
+    assert!(!result.org.members.contains_key("owner"));
+    // The owner still receives org syncs even though they are not a member.
+    assert!(result.member_uids.iter().any(|uid| uid == "owner"));
+}

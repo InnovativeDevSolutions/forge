@@ -50,15 +50,16 @@
         });
     }
 
-    // Members other than the owner, for transfers and credit lines.
+    // Members plus the owner (separate from members, but can receive
+    // funds and hold a credit line), for transfers and credit lines.
     function memberSelect(id, selectedUid) {
-        const options = store
-            .getMembers()
-            .filter(
-                (member) =>
-                    getters.getMemberUid(member) &&
-                    !getters.isOwnerMember(member),
-            );
+        const owner = getters.getOwner();
+        const options = [
+            ...(owner ? [owner] : []),
+            ...getters
+                .getRosterMembers(store.getMembers())
+                .filter((member) => getters.getMemberUid(member)),
+        ];
 
         return h(
             "select",
@@ -85,7 +86,9 @@
 
     const DIALOGS = {
         payroll() {
-            const count = store.getMembers().length;
+            const count = getters.getPayrollRecipientCount(
+                store.getMembers(),
+            );
             const updateTotal = () => {
                 const el = document.getElementById("org-payroll-total");
                 if (el) {

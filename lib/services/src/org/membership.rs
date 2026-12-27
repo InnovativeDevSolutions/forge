@@ -37,19 +37,10 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         let json_data = serde_json::to_string(&org)
             .map_err(|error| format!("Failed to serialize org: {}", error))?;
         let persisted_org = self.service.create_org(context.org_id.clone(), json_data)?;
-        let mut hot_org =
+        // The owner is separate from members (Dec 26, 2026): registering
+        // does not put the owner on the roster.
+        let hot_org =
             HotOrgRecord::from_parts(persisted_org, HashMap::new(), HashMap::new(), Vec::new());
-        hot_org.members.insert(
-            context.requester_uid.clone(),
-            MemberSummary {
-                uid: context.requester_uid.clone(),
-                name: if context.requester_name.trim().is_empty() {
-                    "Unknown".to_string()
-                } else {
-                    context.requester_name
-                },
-            },
-        );
         self.repository.save(&hot_org)?;
 
         if context.existing_org_id.eq_ignore_ascii_case("default") {
@@ -71,6 +62,14 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
 
         let mut org = self.get_org(context.org_id)?;
+        if org.owner == context.member_uid {
+            // The owner is separate from members: never added to the
+            // roster. Drop a legacy owner row if one is still stored.
+            if org.members.remove(&context.member_uid).is_some() {
+                self.repository.save(&org)?;
+            }
+            return Ok(org);
+        }
         let member_name = if context.member_name.trim().is_empty() {
             "Unknown".to_string()
         } else {
@@ -140,6 +139,9 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
         if context.target_uid == context.requester_uid {
             return Err("You cannot invite yourself to the organization.".to_string());
+        }
+        if org.owner == context.target_uid {
+            return Err("Selected player already owns this organization.".to_string());
         }
         if org.members.contains_key(&context.target_uid) {
             return Err("Selected player is already a member of this organization.".to_string());

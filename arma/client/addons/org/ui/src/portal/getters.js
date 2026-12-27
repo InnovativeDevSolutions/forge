@@ -138,12 +138,38 @@
             return "";
         }
 
+        // The owner is separate from members; this only matches a
+        // legacy roster row for the owner, by UID.
         isOwnerMember(member) {
+            const memberUid = this.getMemberUid(member).trim().toLowerCase();
+            const ownerUid = String(portalData.org.ownerUid || "")
+                .trim()
+                .toLowerCase();
+
+            return Boolean(memberUid && ownerUid && memberUid === ownerUid);
+        }
+
+        getOwner() {
+            const uid = String(portalData.org.ownerUid || "").trim();
+            const name = String(portalData.org.owner || "").trim();
+            if (!uid || uid.toLowerCase() === "server") {
+                return null;
+            }
+            return { uid, name: name || "Unknown Owner" };
+        }
+
+        // Members excluding any legacy owner row; owner not counted.
+        getRosterMembers(members) {
+            return (members || []).filter(
+                (member) => !this.isOwnerMember(member),
+            );
+        }
+
+        // Payroll pays members plus the owner.
+        getPayrollRecipientCount(members) {
             return (
-                this.getMemberName(member).trim().toLowerCase() ===
-                String(portalData.org.owner || "")
-                    .trim()
-                    .toLowerCase()
+                this.getRosterMembers(members).length +
+                (this.getOwner() ? 1 : 0)
             );
         }
 

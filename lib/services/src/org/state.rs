@@ -44,6 +44,8 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         mut hot_org: HotOrgRecord,
     ) -> Result<HotOrgRecord, String> {
         hot_org.id = id;
+        // The owner is separate from members; drop any legacy owner row.
+        hot_org.members.remove(&hot_org.owner.clone());
         self.repository.save(&hot_org)?;
         Ok(hot_org)
     }
@@ -61,7 +63,14 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             .into_iter()
             .map(|member| member.uid)
             .collect::<HashSet<_>>();
-        let target_members = hot_org.members.keys().cloned().collect::<HashSet<_>>();
+        // The owner is separate from members: never pushed to the API
+        // roster, and a legacy owner row there is removed by the diff.
+        let target_members = hot_org
+            .members
+            .keys()
+            .filter(|uid| *uid != &hot_org.owner)
+            .cloned()
+            .collect::<HashSet<_>>();
 
         if self.service.org_exists(id.clone())? {
             self.service.repository.update(&core_org)?;
@@ -97,7 +106,13 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             .map_err(|error| format!("Organization with ID '{}' not found: {}", id, error))?;
         let assets = self.service.get_assets(id.to_string())?;
         let fleet = self.service.get_fleet(id.to_string())?;
-        let members = self.service.get_members(id.to_string())?;
+        let members = self
+            .service
+            .get_members(id.to_string())?
+            .into_iter()
+            // The owner is separate from members; drop any legacy row.
+            .filter(|member| member.uid != org.owner)
+            .collect();
         Ok(HotOrgRecord::from_parts(org, assets, fleet, members))
     }
 }

@@ -14,6 +14,13 @@ pub(super) fn can_manage_treasury(
 
 pub(super) fn resolve_member_uids(org: &HotOrgRecord, requester_uid: Option<&str>) -> Vec<String> {
     let mut member_uids = org.members.keys().cloned().collect::<Vec<_>>();
+    // The owner is not a member, but still receives org syncs/payroll.
+    if !org.owner.trim().is_empty()
+        && !org.owner.eq_ignore_ascii_case("server")
+        && !member_uids.iter().any(|member_uid| member_uid == &org.owner)
+    {
+        member_uids.push(org.owner.clone());
+    }
     if let Some(uid) = requester_uid
         && !uid.is_empty()
         && !member_uids.iter().any(|member_uid| member_uid == uid)

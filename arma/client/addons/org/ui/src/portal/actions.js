@@ -159,8 +159,10 @@
 
             const members = store.getMembers();
             const funds = store.getFunds();
+            // Payroll pays members plus the owner.
+            const recipientCount = getters.getPayrollRecipientCount(members);
 
-            if (members.length === 0) {
+            if (recipientCount === 0) {
                 this.showTreasuryNotice(
                     "error",
                     "No members available for payroll.",
@@ -176,7 +178,7 @@
                 return false;
             }
 
-            const total = amountPerMember * members.length;
+            const total = amountPerMember * recipientCount;
             if (total > funds) {
                 this.showTreasuryNotice(
                     "error",

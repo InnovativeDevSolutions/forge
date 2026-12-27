@@ -144,7 +144,10 @@
                     "Treasury balance",
                 ),
                 ui.kpi("Reputation", String(store.getReputation() || 0)),
-                ui.kpi("Members", String(members.length)),
+                ui.kpi(
+                    "Members",
+                    String(getters.getRosterMembers(members).length),
+                ),
                 ui.kpi(
                     "Fleet readiness",
                     readiness === null ? "No fleet" : readiness + "%",

@@ -87,6 +87,11 @@ createHashMapFromArray [
             };
         } forEach _membersRaw;
 
+        // The owner is separate from members but still gets payroll.
+        if (_ownerUid isNotEqualTo "" && { toLowerANSI _ownerUid isNotEqualTo "server" }) then {
+            _memberUids pushBackUnique _ownerUid;
+        };
+
         if (_memberUids isEqualTo []) exitWith {
             _result set ["message", "No members available for payroll."];
             _result
@@ -161,6 +166,10 @@ createHashMapFromArray [
 
         private _membersRaw = _org getOrDefault ["members", createHashMap];
         private _memberData = _membersRaw getOrDefault [_memberUid, createHashMap];
+        // The owner is separate from members but can still receive funds.
+        if (_memberData isEqualTo createHashMap && { _memberUid isEqualTo _ownerUid }) then {
+            _memberData = createHashMapFromArray [["uid", _memberUid], ["name", _memberName]];
+        };
         if (_memberData isEqualTo createHashMap) exitWith {
             _result set ["message", "Selected member was not found in the organization roster."];
             _result
