@@ -41,6 +41,20 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         } forEach _membersRaw;
 
         if (_ownerName isEqualTo "" && { _ownerUid isEqualTo _uid }) then { _ownerName = _playerName; };
+        // The owner is separate from members, so resolve the name from
+        // the online player or their actor record instead of the roster.
+        if (_ownerName isEqualTo "" && { _ownerUid isNotEqualTo "" }) then {
+            private _ownerPlayer = [_ownerUid] call EFUNC(common,getPlayer);
+            if (_ownerPlayer isNotEqualTo objNull) then {
+                _ownerName = name _ownerPlayer;
+            } else {
+                private _ownerActor = EGVAR(actor,ActorStore) call ["load", [_ownerUid]];
+                if (_ownerActor isEqualType createHashMap) then {
+                    _ownerName = _ownerActor getOrDefault ["name", ""];
+                    if (toLowerANSI _ownerName isEqualTo "unknown") then { _ownerName = ""; };
+                };
+            };
+        };
         if (_ownerName isEqualTo "" && { _ownerUid isNotEqualTo "" }) then { _ownerName = "Unknown Owner"; };
         if !(_ownerName isEqualType "") then { _ownerName = str _ownerName; };
         _ownerName
@@ -57,7 +71,8 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
             private _memberUid = _memberData getOrDefault ["uid", ""];
 
             if (_memberUid isEqualTo _uid) then { _sessionRole = "Member"; };
-            if (_memberUid isEqualTo _ownerUid) then { _sessionRole = ["Member", "Leader"] select (_ownerUid isEqualTo _uid); };
+            // The owner is separate from members; skip any legacy row.
+            if (_memberUid isEqualTo _ownerUid) then { continue; };
 
             _membersList pushBack [
                 ["uid", _memberUid],

@@ -40,10 +40,8 @@ GVAR(TaskRewardService) = createHashMapObject [[
         private _org = EGVAR(org,OrgStore) call ["loadById", [_resolvedOrgID]];
         private _memberUids = [];
         if (_org isNotEqualTo createHashMap) then {
-            private _members = _org getOrDefault ["members", createHashMap];
-
-            if (_members isEqualType createHashMap) then { _memberUids = keys _members; };
-            if (_requesterUid isNotEqualTo "" && { !(_requesterUid in _memberUids) }) then { _memberUids pushBack _requesterUid; };
+            _memberUids = EGVAR(org,OrgStore) call ["getSyncUids", [_org]];
+            if (_requesterUid isNotEqualTo "") then { _memberUids pushBackUnique _requesterUid; };
         };
 
         _result set ["requesterUid", _requesterUid];

@@ -31,6 +31,17 @@ createHashMapFromArray [
 
         EGVAR(actor,ActorStore) call ["getOrganization", [_uid]]
     }],
+    ["getSyncUids", compileFinal {
+        // Everyone who follows an organization: its members and its owner,
+        // who is not on the member list.
+        params [["_org", createHashMap, [createHashMap]]];
+
+        private _members = _org getOrDefault ["members", createHashMap];
+        private _uids = if (_members isEqualType createHashMap) then { keys _members } else { [] };
+        private _ownerUid = _org getOrDefault ["owner", ""];
+        if (_ownerUid isNotEqualTo "" && { toLowerANSI _ownerUid isNotEqualTo "server" }) then { _uids pushBackUnique _ownerUid; };
+        _uids
+    }],
     ["resolveActorName", compileFinal {
         params [["_uid", "", [""]], ["_player", objNull, [objNull]], ["_actor", createHashMap, [createHashMap]]];
 

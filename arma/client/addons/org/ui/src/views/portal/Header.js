@@ -5,6 +5,7 @@
     const { portalData } = OrgPortal.data;
     const store = OrgPortal.store;
     const ui = OrgPortal.ui;
+    const getters = OrgPortal.getters;
     const parts = (OrgPortal.portalParts = OrgPortal.portalParts || {});
     const { roleLabel } = parts;
 
@@ -13,7 +14,7 @@
         {
             id: "members",
             label: "Members",
-            count: () => store.getMembers().length,
+            count: () => getters.getRosterMembers(store.getMembers()).length,
         },
         { id: "fleet", label: "Fleet and assets" },
         { id: "treasury", label: "Treasury" },

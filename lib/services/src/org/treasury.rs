@@ -29,13 +29,22 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             );
         }
 
-        let member_record = org
-            .members
-            .get(&context.member_uid)
-            .cloned()
-            .ok_or_else(|| {
-                "Selected member was not found in the organization roster.".to_string()
-            })?;
+        // The owner is separate from members but may still hold a
+        // credit line.
+        let member_record = match org.members.get(&context.member_uid) {
+            Some(member) => member.clone(),
+            None if org.owner == context.member_uid => MemberSummary {
+                uid: context.member_uid.clone(),
+                name: if context.member_name.trim().is_empty() {
+                    "Unknown".to_string()
+                } else {
+                    context.member_name.clone()
+                },
+            },
+            None => {
+                return Err("Selected member was not found in the organization roster.".to_string());
+            }
+        };
         let member_name = if context.member_name.trim().is_empty() {
             member_record.name
         } else {
@@ -130,6 +139,8 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                         .members
                         .get(&context.requester_uid)
                         .map(|member| member.name.clone())
+                        // The owner is not on the member list.
+                        .or_else(|| Some(context.requester_name.clone()))
                         .filter(|name| !name.trim().is_empty())
                         .unwrap_or_else(|| "Unknown".to_string());
                     let mut credit_line = org

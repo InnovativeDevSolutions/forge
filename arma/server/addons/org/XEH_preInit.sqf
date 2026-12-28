@@ -304,12 +304,7 @@ GVAR(lifecycleBusy) = createHashMap;
             private _orgData = GVAR(OrgStore) call ["loadById", [_x]];
             if !(_orgData isEqualType createHashMap) then { continue; };
 
-            {
-                private _memberUid = _y getOrDefault ["uid", ""];
-                if (_memberUid isNotEqualTo "") then {
-                    _syncTargets pushBackUnique _memberUid;
-                };
-            } forEach (_orgData getOrDefault ["members", createHashMap]);
+            { _syncTargets pushBackUnique _x; } forEach (GVAR(OrgStore) call ["getSyncUids", [_orgData]]);
         } forEach (_result getOrDefault ["affectedOrgIds", []]);
 
         [_syncTargets, createHashMap] call GVAR(RequestOrgSync);
@@ -339,12 +334,7 @@ GVAR(lifecycleBusy) = createHashMap;
             private _orgData = GVAR(OrgStore) call ["loadById", [_x]];
             if !(_orgData isEqualType createHashMap) then { continue; };
 
-            {
-                private _memberUid = _y getOrDefault ["uid", ""];
-                if (_memberUid isNotEqualTo "") then {
-                    _syncTargets pushBackUnique _memberUid;
-                };
-            } forEach (_orgData getOrDefault ["members", createHashMap]);
+            { _syncTargets pushBackUnique _x; } forEach (GVAR(OrgStore) call ["getSyncUids", [_orgData]]);
         } forEach (_result getOrDefault ["affectedOrgIds", []]);
 
         [_syncTargets, createHashMap] call GVAR(RequestOrgSync);

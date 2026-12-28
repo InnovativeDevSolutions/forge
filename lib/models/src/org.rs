@@ -184,6 +184,8 @@ pub struct OrgCreditLineContext {
 #[serde(rename_all = "camelCase")]
 pub struct OrgCheckoutContext {
     pub requester_uid: String,
+    #[serde(default)]
+    pub requester_name: String,
     pub org_id: String,
     pub requester_is_default_org_ceo: bool,
     #[serde(default)]

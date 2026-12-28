@@ -27,6 +27,8 @@ player's organization.
   and member actions (payroll, transfers, credit lines, invites, removing
   members) show only to the owner, leaders and the CEO. Leave is in Settings
   for regular members; Disband is in the owner's danger zone.
+- The owner is shown at the top of Members with an Owner label, and is not
+  counted as a member. Payroll, transfers and credit lines include the owner.
 - Players in the default organization get the no-org screen: register a new
   organization, or accept or decline invitations. The default-org CEO sees the
   portal instead, and registers from Overview (Needs attention) or Settings.
