@@ -239,9 +239,7 @@
                 return false;
             }
 
-            const member = store
-                .getMembers()
-                .find((entry) => getters.getMemberUid(entry) === memberUid);
+            const member = getters.findRecipient(store.getMembers(), memberUid);
             const memberName = member ? getters.getMemberName(member) : "";
             if (!memberName) {
                 this.showTreasuryNotice(
@@ -298,9 +296,7 @@
                 return false;
             }
 
-            const member = store
-                .getMembers()
-                .find((entry) => getters.getMemberUid(entry) === memberUid);
+            const member = getters.findRecipient(store.getMembers(), memberUid);
             const memberName = member ? getters.getMemberName(member) : "";
 
             if (!memberName) {

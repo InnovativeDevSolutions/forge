@@ -292,8 +292,13 @@ createHashMapFromArray [
             && { toLowerANSI (vehicleVarName _requesterPlayer) isEqualTo "ceo" }
         );
 
+        // The debt is recorded under this name for the owner, who is not on
+        // the member list.
+        private _requesterName = _self call ["resolveActorName", [_requesterUid, _requesterPlayer, EGVAR(actor,ActorStore) call ["load", [_requesterUid]]]];
+
         private _context = createHashMapFromArray [
             ["requesterUid", _requesterUid],
+            ["requesterName", _requesterName],
             ["orgId", _orgID],
             ["requesterIsDefaultOrgCeo", _requesterIsDefaultOrgCeo],
             ["allowMemberCharge", _allowMemberCharge],

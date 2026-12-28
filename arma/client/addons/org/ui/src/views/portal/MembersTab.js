@@ -79,7 +79,11 @@
                   return h(
                       "div",
                       { className: "org-row" },
-                      h("span", { className: "org-avatar" }, ui.initials(owner.name)),
+                      h(
+                          "span",
+                          { className: "org-avatar" },
+                          ui.initials(owner.name),
+                      ),
                       h(
                           "span",
                           { className: "org-grow" },

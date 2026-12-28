@@ -17,7 +17,9 @@ pub(super) fn resolve_member_uids(org: &HotOrgRecord, requester_uid: Option<&str
     // The owner is not a member, but still receives org syncs/payroll.
     if !org.owner.trim().is_empty()
         && !org.owner.eq_ignore_ascii_case("server")
-        && !member_uids.iter().any(|member_uid| member_uid == &org.owner)
+        && !member_uids
+            .iter()
+            .any(|member_uid| member_uid == &org.owner)
     {
         member_uids.push(org.owner.clone());
     }

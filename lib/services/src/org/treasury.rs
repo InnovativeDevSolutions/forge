@@ -42,9 +42,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                 },
             },
             None => {
-                return Err(
-                    "Selected member was not found in the organization roster.".to_string(),
-                );
+                return Err("Selected member was not found in the organization roster.".to_string());
             }
         };
         let member_name = if context.member_name.trim().is_empty() {
@@ -141,6 +139,8 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                         .members
                         .get(&context.requester_uid)
                         .map(|member| member.name.clone())
+                        // The owner is not on the member list.
+                        .or_else(|| Some(context.requester_name.clone()))
                         .filter(|name| !name.trim().is_empty())
                         .unwrap_or_else(|| "Unknown".to_string());
                     let mut credit_line = org

@@ -112,6 +112,7 @@ fn org_funds_checkout_without_member_debt_only_reduces_funds() {
     let result = service
         .charge_checkout(OrgCheckoutContext {
             requester_uid: "member".to_string(),
+            requester_name: String::new(),
             org_id: "org".to_string(),
             requester_is_default_org_ceo: false,
             allow_member_charge: true,
@@ -137,6 +138,7 @@ fn org_funds_checkout_can_record_member_debt() {
     let result = service
         .charge_checkout(OrgCheckoutContext {
             requester_uid: "member".to_string(),
+            requester_name: String::new(),
             org_id: "org".to_string(),
             requester_is_default_org_ceo: false,
             allow_member_charge: true,
@@ -224,4 +226,29 @@ fn owner_can_hold_a_credit_line_without_being_a_member() {
     assert!(!result.org.members.contains_key("owner"));
     // The owner still receives org syncs even though they are not a member.
     assert!(result.member_uids.iter().any(|uid| uid == "owner"));
+}
+
+#[test]
+fn org_funds_checkout_records_owner_debt_under_the_owners_name() {
+    let hot_repository = InMemoryOrgHotRepository::new();
+    hot_repository.save(&test_hot_org()).unwrap();
+    let service = test_service(hot_repository);
+
+    let result = service
+        .charge_checkout(OrgCheckoutContext {
+            requester_uid: "owner".to_string(),
+            requester_name: "Olivia Owner".to_string(),
+            org_id: "org".to_string(),
+            requester_is_default_org_ceo: false,
+            allow_member_charge: true,
+            record_member_debt: true,
+            source: "org_funds".to_string(),
+            amount: 100.0,
+            commit: true,
+        })
+        .unwrap();
+
+    let credit_line = result.org.credit_lines.get("owner").unwrap();
+    assert_eq!(credit_line.name, "Olivia Owner");
+    assert_eq!(credit_line.amount_due, 100.0);
 }

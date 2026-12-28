@@ -165,6 +165,14 @@
             );
         }
 
+        // A member or the owner, by UID: someone who can be paid.
+        findRecipient(members, uid) {
+            const owner = this.getOwner();
+            return [...(owner ? [owner] : []), ...(members || [])].find(
+                (entry) => this.getMemberUid(entry) === String(uid),
+            );
+        }
+
         // Payroll pays members plus the owner.
         getPayrollRecipientCount(members) {
             return (
