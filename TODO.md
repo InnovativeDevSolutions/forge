@@ -24,6 +24,8 @@ Built and deployed, but not yet tried in Arma:
 - Chat: the new top bar and close button.
 - Phone: new emails and texts show the real date and time; opening a
   conversation clears its unread count and it stays cleared after a resync.
+- ATAK items with AIO - Arma Inventory Overhaul: move a phone in and out of a
+  shared crate on a dedicated server. (Works in a hosted game.)
 - Async: a new player joining (fresh database), creating an organization
   (and a double click on create), disbanding one, and the registration fee
   refund when creation fails.
