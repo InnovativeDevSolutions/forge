@@ -24,9 +24,27 @@ Built and deployed, but not yet tried in Arma:
 - Chat: the new top bar and close button.
 - Phone: new emails and texts show the real date and time; opening a
   conversation clears its unread count and it stays cleared after a resync.
+- Phone calls, with two players: ringing and the popup with the phone put
+  away; both hear each other and nobody else does; mute; the previous voice
+  channel comes back after hanging up; a call ends on death, disconnect and
+  after 30 seconds of ringing; the popup's text fits at other resolutions and
+  UI sizes. (Answering, the keys and push to talk were tried alone with a
+  simulated call and work.)
 - Async: a new player joining (fresh database), creating an organization
   (and a double click on create), disbanding one, and the registration fee
   refund when creation fails.
+
+## Phone calls: later
+
+Known in v1, only during a call with the phone open: clicks often need a
+second try and things highlight, and the player can walk but not turn.
+`fnc_updateFocus` takes the keyboard from the page every 0.25 s so push to talk
+works, and the click that gives it back seems to be lost. To try: leave it with
+the page while the mouse is moving, and take it once the mouse rests.
+
+Calls use Arma's own voice chat. Next, each on its own: TFAR and ACRE2 voice
+(another `CallVoice`, see `docs/CLIENT_PHONE_USAGE_GUIDE.md`), group calls,
+speakerphone, a ring that nearby players hear, and calls to dispatch.
 
 ## Async extension calls: what is left
 

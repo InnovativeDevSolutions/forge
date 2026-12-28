@@ -2,7 +2,7 @@
  * @format
  * @class Dialpad
  * @extends Component
- * @description A phone dialpad component providing a touch-tone keypad interface for making calls. Manages phone number input, formatting, call state, and integration with contacts.
+ * @description A phone dialpad component providing a touch-tone keypad interface for making calls. The call itself is shown by CallScreen.
  */
 
 class Dialpad extends Component {
@@ -12,208 +12,44 @@ class Dialpad extends Component {
     return PhoneMedia.imagePath('images', ...parts);
   }
 
-  /**
-   * @constructor
-   * @param {Object} props - Component properties
-   */
+  // The digits typed so far. Kept here because the page is redrawn, with a
+  // new Dialpad, whenever anything on the phone changes.
+  static typedNumber = '';
+
   constructor(props = {}) {
     super(props);
+    this.state = { phoneNumber: Dialpad.typedNumber };
 
-    this.state = {
-      phoneNumber: '', // Current phone number in the dialpad
-      isCallActive: false, // Whether a call is currently in progress
-      callDuration: 0, // Duration of active call in seconds
-    };
-
-    // Bind event handlers
-    this.handleNumberClick = this.handleNumberClick.bind(this);
     this.handleCall = this.handleCall.bind(this);
-    this.handleEndCall = this.handleEndCall.bind(this);
     this.handleDelete = this.handleDelete.bind(this);
     this.handleOpenContacts = this.handleOpenContacts.bind(this);
-    this.handleGlobalStateChange = this.handleGlobalStateChange.bind(this);
-
-    this.callTimer = null;
-
-    // Subscribe to global state changes
-    globalState.subscribe(this.handleGlobalStateChange);
-  }
-
-  // -------------------------------------------------------------------------
-  // Lifecycle Methods
-  // -------------------------------------------------------------------------
-
-  /**
-   * @method componentDidMount
-   * @description Initializes component after mounting, handling any existing phone number in global state
-   */
-  componentDidMount() {
-    const state = globalState.getState();
-    if (state.phoneNumber) {
-      this.setState(
-        {
-          phoneNumber: this.cleanPhoneNumber(state.phoneNumber),
-        },
-        () => {
-          globalState.setState({ phoneNumber: '' });
-        }
-      );
-    }
-  }
-
-  /**
-   * @method componentWillUnmount
-   * @description Cleanup resources and subscriptions when component unmounts
-   */
-  componentWillUnmount() {
-    if (this.callTimer) {
-      clearInterval(this.callTimer);
-    }
-    globalState.unsubscribe(this.handleGlobalStateChange);
-  }
-
-  // -------------------------------------------------------------------------
-  // Phone Number Utilities
-  // -------------------------------------------------------------------------
-
-  /**
-   * @method cleanPhoneNumber
-   * @description Removes all non-digit characters from a phone number
-   * @param {string} number - The phone number to clean
-   * @returns {string} The cleaned phone number containing only digits
-   */
-  cleanPhoneNumber(number) {
-    if (!number) return '';
-    return number.replace(/\D/g, '');
-  }
-
-  /**
-   * @method formatPhoneNumber
-   * @description Formats a phone number into a readable format
-   * @param {string} number - The phone number to format
-   * @returns {string} Formatted phone number as (XXX) XXX-XXXX
-   */
-  formatPhoneNumber(number) {
-    if (!number || number.length === 0) return '';
-
-    const cleaned = number.replace(/[^\d]/g, '');
-
-    if (cleaned.length <= 3) {
-      return cleaned;
-    } else if (cleaned.length <= 6) {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
-    } else if (cleaned.length <= 10) {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
-    } else {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;
-    }
-  }
-
-  /**
-   * @method formatTime
-   * @description Formats seconds into MM:SS format
-   * @param {number} seconds - Number of seconds to format
-   * @returns {string} Time formatted as MM:SS
-   */
-  formatTime(seconds) {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
   // -------------------------------------------------------------------------
   // Event Handlers
   // -------------------------------------------------------------------------
 
-  /**
-   * @method handleGlobalStateChange
-   * @description Handles changes in the global state, specifically phone number updates
-   * @param {Object} newState - The new global state
-   */
-  handleGlobalStateChange(newState) {
-    if (newState.phoneNumber) {
-      const cleaned = this.cleanPhoneNumber(newState.phoneNumber);
-      if (cleaned && cleaned !== this.state.phoneNumber) {
-        this.setState(
-          {
-            phoneNumber: cleaned,
-          },
-          () => {
-            globalState.setState({ phoneNumber: '' });
-          }
-        );
-      }
-    }
+  setNumber(phoneNumber) {
+    Dialpad.typedNumber = phoneNumber;
+    this.setState({ phoneNumber });
   }
 
-  /**
-   * @method handleNumberClick
-   * @description Handles digit button clicks on the dialpad
-   * @param {string} number - The digit that was clicked
-   */
   handleNumberClick(number) {
-    if (!this.state.isCallActive) {
-      this.setState({
-        phoneNumber: this.state.phoneNumber + number,
-      });
+    // Forge numbers are 10 digits; * and # aren't part of any.
+    if (/\d/.test(number) && this.state.phoneNumber.length < 10) {
+      this.setNumber(this.state.phoneNumber + number);
     }
   }
 
-  /**
-   * @method handleDelete
-   * @description Handles the delete button click, removing the last digit
-   */
   handleDelete() {
-    if (!this.state.isCallActive) {
-      this.setState({
-        phoneNumber: this.state.phoneNumber.slice(0, -1),
-      });
-    }
+    this.setNumber(this.state.phoneNumber.slice(0, -1));
   }
 
-  /**
-   * @method handleCall
-   * @description Initiates a phone call and starts the call timer
-   */
   handleCall() {
-    if (
-      this.state.phoneNumber &&
-      !this.state.isCallActive &&
-      this.cleanPhoneNumber(this.state.phoneNumber) !== Dialpad.fieldCommanderPhoneNumber
-    ) {
-      this.setState({
-        isCallActive: true,
-        callDuration: 0,
-      });
-
-      this.callTimer = setInterval(() => {
-        // Update state directly to avoid re-render during call
-        this.state.callDuration = this.state.callDuration + 1;
-        
-        // Update only the call duration display element
-        const durationElement = document.querySelector('.call-duration');
-        if (durationElement) {
-          durationElement.textContent = this.formatTime(this.state.callDuration);
-        }
-      }, 1000);
-    }
-  }
-
-  /**
-   * @method handleEndCall
-   * @description Ends the current call and resets the dialpad state
-   */
-  handleEndCall() {
-    if (this.callTimer) {
-      clearInterval(this.callTimer);
-      this.callTimer = null;
-    }
-
-    this.setState({
-      isCallActive: false,
-      callDuration: 0,
-      phoneNumber: '',
-    });
+    const { phoneNumber } = this.state;
+    if (!phoneNumber || phoneNumber === Dialpad.fieldCommanderPhoneNumber) return;
+    Dialpad.typedNumber = '';
+    dialNumber(phoneNumber);
   }
 
   /**
@@ -237,7 +73,7 @@ class Dialpad extends Component {
    * @returns {Object} Virtual DOM representation of the component
    */
   render() {
-    const { phoneNumber, isCallActive, callDuration } = this.state;
+    const { phoneNumber } = this.state;
     const isPhoneNumberEmpty = phoneNumber.length === 0;
 
     const dialpadNumbers = [
@@ -255,62 +91,13 @@ class Dialpad extends Component {
       ['#', ''],
     ];
 
-    if (isCallActive) {
-      return this.createElement(
-        'div',
-        {
-          className: 'phone-dialpad call-active',
-          role: 'region',
-          'aria-label': 'Active call interface',
-        },
-        this.createElement(
-          'div',
-          {
-            className: 'call-info',
-            role: 'status',
-            'aria-live': 'polite',
-          },
-          this.createElement('div', { className: 'call-status' }, 'Calling...'),
-          this.createElement('div', { className: 'call-number' }, this.formatPhoneNumber(phoneNumber)),
-          this.createElement('div', { className: 'call-duration' }, this.formatTime(callDuration))
-        ),
-        this.createElement(
-          'div',
-          { className: 'call-actions' },
-          this.createElement(
-            'button',
-            {
-              className: 'end-call-btn',
-              onClick: this.handleEndCall,
-              'aria-label': 'End call',
-            },
-            (() => {
-              const imgElement = this.createElement('img', { 
-                alt: 'End call',
-                style: { display: 'none' }
-              });
-              
-              PhoneMedia.loadImage(Dialpad.assetPath('light', 'HangUp.png')).then(imageContent => {
-                imgElement.src = imageContent;
-                imgElement.style.display = 'block';
-              }).catch(error => {
-                console.error('Failed to load hang up icon:', error);
-              });
-              
-              return imgElement;
-            })()
-          )
-        )
-      );
-    }
-
     const callButtonProps = {
       className: 'action-btn call-btn',
       onClick: this.handleCall,
       'aria-label': 'Make call',
     };
 
-    if (isPhoneNumberEmpty || this.cleanPhoneNumber(phoneNumber) === Dialpad.fieldCommanderPhoneNumber) {
+    if (isPhoneNumberEmpty || phoneNumber === Dialpad.fieldCommanderPhoneNumber) {
       callButtonProps.disabled = true;
     }
 
@@ -328,7 +115,7 @@ class Dialpad extends Component {
           role: 'textbox',
           'aria-label': 'Phone number display',
         },
-        this.createElement('div', { className: 'phone-number' }, this.formatPhoneNumber(phoneNumber) || 'Enter a number')
+        this.createElement('div', { className: 'phone-number' }, formatDialedNumber(phoneNumber) || 'Enter a number')
       ),
       this.createElement(
         'div',

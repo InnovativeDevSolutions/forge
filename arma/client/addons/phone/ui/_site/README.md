@@ -130,7 +130,7 @@ a few KB.
 ## Available Components
 
 - `StatusBar`, `NavigationBar`, `Modal`, `HomeScreen`, `HomeIndicator`, `Header`, `SearchBar`
-- App-specific: `ContactList`, `ContactItem`, `AddContactForm`, `MessagesList`, `MessageItem`, `ConversationView`, `Dialpad`, `Settings`
+- App-specific: `ContactList`, `ContactItem`, `AddContactForm`, `MessagesList`, `MessageItem`, `ConversationView`, `PhoneApp`, `Dialpad`, `RecentCalls`, `CallScreen`, `Settings`
 
 ## Scripts
 

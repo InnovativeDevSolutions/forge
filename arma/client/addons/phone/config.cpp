@@ -17,5 +17,7 @@ class CfgPatches {
 };
 
 #include "CfgEventHandlers.hpp"
+#include "CfgSounds.hpp"
 #include "ui\RscCommon.hpp"
 #include "ui\RscPhone.hpp"
+#include "ui\RscPhoneCall.hpp"
