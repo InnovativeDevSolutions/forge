@@ -10,8 +10,8 @@ configuration used by browser-based feature addons.
 ## Main Components
 - `fnc_initWebUIBridge.sqf` provides shared bridge behavior for web browser UI
   controls.
-- `WEB_UI_FRAMEWORK.md` documents the proposed shared browser runtime and event
-  API for Forge web UIs.
+- `WEB_UI_FRAMEWORK.md` is the guide to the shared browser runtime, the bridge
+  between pages and SQF, and the build.
 - `fnc_handleUIMessage.sqf` runs first in every web page's `JSDialog`
   handler: it sends the theme to a page that reports ready, then passes
   `ui::perf` reports on.

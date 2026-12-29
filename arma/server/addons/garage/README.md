@@ -27,7 +27,9 @@ objects.
 
 ## Runtime Notes
 `forge_server_main_fnc_saveHotState` saves both `GarageStore` and
-`VGarageStore` on disconnect and mission shutdown.
+`VGarageStore` on autosave, on disconnect, when a host opens the pause menu,
+and at mission end (see "Hot State Flush" in the
+[main README](../main/README.md)).
 
 Garage listens for sync events through the event bus:
 - `garage.vgarage.sync.requested` - updates client vehicles and unlock state when granted by store/task checkout

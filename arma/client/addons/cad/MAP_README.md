@@ -1,214 +1,62 @@
-# Integrated Map Display System (A3API Pattern)
+# CAD Map Layout
 
-This system integrates the Arma 3 native map control (`RscMapControl`) within an HTML/CSS/JS UI using Arma's proper WebBrowser control (type 106) and A3API communication pattern.
+How the CAD app puts Arma's own map and four web pages on the tablet screen.
+For the CAD's features see the [README](./README.md).
 
-## How It Works
+## Controls
 
-### Layered Architecture
+`ui/TabletApp.hpp` registers the app in `CfgForgeTablet` and adds these
+controls to `RscTablet`. The map is in `controlsBackground`, so the pages are
+always drawn over it.
 
-1. **IFrame Control (type 106)** - Loads HTML content using `ctrlWebBrowserAction`
-2. **Map Control (RscMapControl)** - Native Arma map positioned behind/within the UI
-3. **A3API Communication** - Bidirectional communication between JavaScript and SQF
+| IDC | Control | Page | Where |
+| --- | --- | --- | --- |
+| 1001 | `CadMap` | Arma's map (`RscMapControl`) | Between the two bars |
+| 1002 | `CadTopBar` | `topbar.html` | Top. The bar is 56 px, the control 130 px, so its menus can open over the map |
+| 1003 | `CadBottomBar` | `bottombar.html` | Bottom, 30 px |
+| 1005 | `CadSidePanel` | `sidepanel.html` | Right side, 24% of the screen, 300 to 440 px wide |
+| 1006 | `CadDispatcher` | `dispatcher.html` | Between the bars, full width (the dispatch board) |
 
-### Communication Flow
+Sizes use `pixelW` and `pixelH`, the same pixels as the pages, so the layout
+does not change with Arma's Interface Size. The screen area comes from
+`TABLET_SCREEN_*` in `main/script_macros.hpp`.
 
-**JavaScript → SQF:**
-```javascript
-// Send alert (no response expected)
-A3API.SendAlert(JSON.stringify({
-    event: "map::zoomIn",
-    data: null
-}));
+## Opening and closing
 
-// Send confirm (expects response via ExecJS)
-A3API.SendConfirm(JSON.stringify({
-    event: "map::getPosition",
-    data: null
-}));
-```
+`fnc_openUI` opens the tablet on the CAD app. The tablet then calls
+`fnc_tabletApp`:
 
-**SQF → JavaScript:**
-```sqf
-_control ctrlWebBrowserAction ["ExecJS", "updateMapState({center: [1000, 2000], scale: 0.5});"];
-```
+| Action | What it does |
+| --- | --- |
+| `load` | First launch. Stores the controls in `uiNamespace`, adds the `JSDialog` handlers, loads the pages and centres the map on the player. |
+| `show`, `hide` | Shows the controls the current mode uses, or hides them all. |
+| `unload` | The tablet closed. Clears the stored controls. |
 
-## File Structure
+Which controls show depends on the mode: operations, dispatch board or
+dispatch map. `applyVisibility` in `fnc_initUIBridge.sqf` decides.
 
-```
-UI/map/
-├── _site/
-│   ├── index.html    # HTML with A3API dynamic loading
-│   ├── script.js     # JavaScript using A3API
-│   └── style.css     # Styling
-└── MAP_README.md     # This file
+## Messages
 
-functions/map/
-├── fn_openMap.sqf            # Opens the display
-├── fn_mapHandleUIEvents.sqf  # Handles JS events
-├── fn_mapDisplay.sqf         # Display initialization
-└── fn_mapDisplayUpdate.sqf   # Update loop
+Pages send `{ event, data }` with `mapUI.sendEvent` (`ui/src/shared.js`), and
+`fnc_handleUIEvents.sqf` handles them. The map's own events are:
 
-UI/MapDisplay.h               # Dialog definition
-```
+| Event | What it does |
+| --- | --- |
+| `map::zoomIn`, `map::zoomOut` | Zoom the map |
+| `map::search` | Search from the top bar |
+| `map::close` | Back to the tablet's home screen |
 
-## Usage
+Everything else is `cad::*`: contracts, groups, requests and dispatch. How
+messages work in general is in the
+[web UI framework guide](../common/WEB_UI_FRAMEWORK.md).
 
-### Opening the Map
+## Changing it
 
-```sqf
-[] call FORGE_fnc_openMap;
-```
-
-### From Init or Action
-
-```sqf
-// Add player action
-player addAction ["Open Map", {[] call FORGE_fnc_openMap;}];
-
-// In init.sqf
-[] call FORGE_fnc_openMap;
-```
-
-## Key Differences from Standard HTML/CSS/JS
-
-### 1. Dynamic Resource Loading
-
-Instead of `<link>` and `<script>` tags, files are loaded using A3API:
-
-```html
-<script>
-    Promise.all([
-        A3API.RequestFile("UI\\map\\_site\\style.css"),
-        A3API.RequestFile("UI\\map\\_site\\script.js")
-    ]).then(([css, js]) => {
-        // Apply CSS
-        const style = document.createElement('style');
-        style.textContent = css;
-        document.head.appendChild(style);
-
-        // Execute JavaScript
-        const script = document.createElement('script');
-        script.text = js;
-        document.head.appendChild(script);
-    });
-</script>
-```
-
-### 2. Event Communication
-
-Use **A3API.SendAlert()** for one-way messages:
-```javascript
-A3API.SendAlert(JSON.stringify({event: "map::action", data: value}));
-```
-
-Use **A3API.SendConfirm()** for messages expecting a response:
-```javascript
-A3API.SendConfirm(JSON.stringify({event: "map::getdata", data: null}));
-```
-
-### 3. Pointer Events
-
-UI elements need `pointer-events: auto` while the body has `pointer-events: none`:
-
-```css
-body {
-    pointer-events: none;  /* Allows clicks through to map */
-}
-
-#topBar {
-    pointer-events: auto;   /* UI elements catch clicks */
-}
-```
-
-## Dialog Definition Pattern
-
-```cpp
-class RscMapDisplay {
-    idd = 9000;
-    onLoad = "['onLoad', _this] call FORGE_fnc_mapDisplay;";
-    
-    class Controls {
-        class Browser: RscText {
-            type = 106;  // IFrame control type
-            idc = 9001;
-            x = "safeZoneX";
-            y = "safeZoneY";
-            w = "safeZoneW";
-            h = "safeZoneH";
-        };
-        
-        class MapControl: RscMapControl {
-            idc = 9002;
-            // Position to fit within HTML UI
-        };
-    };
-};
-```
-
-## Event Handler Pattern
-
-In `fn_openMap.sqf`:
-```sqf
-private _ctrl = _display displayCtrl 9001;
-
-// Add JSDialog event handler
-_ctrl ctrlAddEventHandler ["JSDialog", {
-    params ["_control", "_isConfirmDialog", "_message"];
-    [_control, _isConfirmDialog, _message] call FORGE_fnc_mapHandleUIEvents;
-}];
-
-// Load HTML file
-_ctrl ctrlWebBrowserAction ["LoadFile", "UI\\map\\_site\\index.html"];
-```
-
-In `fn_mapHandleUIEvents.sqf`:
-```sqf
-params ["_control", "_isConfirmDialog", "_message"];
-
-private _eventData = fromJSON _message;
-private _event = _eventData get "event";
-private _data = _eventData get "data";
-
-switch (_event) do {
-    case "map::ready": {
-        // Initialize
-    };
-    case "map::zoomIn": {
-        // Handle zoom
-    };
-};
-```
-
-## Benefits of This Pattern
-
-1. **Proper Arma Integration** - Uses native WebBrowser control (type 106)
-2. **File System Compatibility** - A3API.RequestFile() works with Arma's file system
-3. **Reliable Communication** - JSDialog event handler is more stable than htmlLoad
-4. **Modular** - CSS and JS in separate files, dynamically loaded
-5. **Consistent** - Matches bank module pattern used in FORGE
-
-## Troubleshooting
-
-**Files not loading:**
-- Check paths use double backslashes: `"UI\\map\\_site\\style.css"`
-- Verify files exist in the correct directory
-- Check .rpt log for file loading errors
-
-**Events not firing:**
-- Verify JSDialog event handler is attached
-- Check JSON formatting in A3API calls
-- Look for JavaScript console errors (use OpenDevConsole)
-
-**Map not showing:**
-- Verify MapControl idc matches (9002)
-- Check map control positioning in MapDisplay.h
-- Ensure map control is rendered after browser control
-
-## Developer Tools
-
-Enable dev console in `fn_openMap.sqf`:
-```sqf
-_ctrl ctrlWebBrowserAction ["OpenDevConsole"];
-```
-
-This opens Chromium dev tools for debugging JavaScript, CSS, and network requests.
+- **A page:** edit `ui/src`, then run `npm run build:webui` from the
+  repository root. `ui/_site` is built.
+- **Size or position:** edit `ui/TabletApp.hpp`. If a bar's height changes,
+  change it in the map, side panel and dispatcher as well.
+- **Debugging a page:** call
+  `_ctrl ctrlWebBrowserAction ["OpenDevConsole"]` on its control. They are in
+  `uiNamespace`, for example
+  `uiNamespace getVariable "forge_client_cad_SidePanelCtrl"`.

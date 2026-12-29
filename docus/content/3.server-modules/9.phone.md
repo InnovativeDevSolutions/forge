@@ -129,6 +129,31 @@ private _result = "forge_server" callExtension ["phone:emails:send", [
 ]];
 ```
 
+## Voice Calls
+
+Calls are not saved and do not use the extension. The server addon's
+`CallService` (`fnc_initCallService.sqf`) owns every call in memory. A player
+can be in one call at a time.
+
+| Event to the server | Arguments |
+| --- | --- |
+| `forge_server_phone_requestCall` | `[_player, _phoneNumber]` |
+| `forge_server_phone_requestAnswerCall` | `[_player, _callId]` |
+| `forge_server_phone_requestHangUpCall` | `[_player, _callId]` |
+
+The server answers both players with `forge_client_phone_responseCall` and a
+hashmap: `id`, `state`, `uid`, `phone`, `channel`, `elapsed` and `reason`.
+
+- States: `outgoing`, `incoming`, `active`, `ended`, and `missed` for a call
+  that never rang because the player was busy or dead.
+- Reasons: `ended`, `declined`, `noAnswer` (after 30 seconds), `busy`,
+  `unavailable`, `unknown`, `self`, `noLine` and `disconnected`.
+
+Voice uses Arma's custom radio channels (`radioChannelCreate`), one per call.
+Arma allows 50 of them, or 10 before version 2.22, shared with the mission and
+other mods, so channels are used again after a call. With none left, answering
+ends the call with `noLine` and logs an error.
+
 ## Error Handling
 
 ```sqf

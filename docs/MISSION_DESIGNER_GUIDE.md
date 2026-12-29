@@ -304,6 +304,19 @@ Minimum Eden setup:
 3. Set additional medical spawns to `med_spawn_1`, `med_spawn_2`, and so on.
 4. Keep each spawn position clear enough for a revived player to occupy.
 
+## Player Gear
+
+Forge saves what each player wears and carries and gives it back when they
+join. This is on by default; `forge_client_actor_enableGear` in the CBA
+settings turns it off. New players start with the mission's
+`CfgStartingEquipment`.
+
+With Task Force Arrowhead Radio (TFAR), players no longer get a free microDAGR
+when they spawn, because it replaced the watch Forge had restored. If your
+players need one to program their radios, sell `TFAR_microdagr` in a store, or
+use it instead of `ItemWatch` in `CfgStartingEquipment`. With
+`forge_client_actor_enableGear` off, TFAR's own setting decides again.
+
 ## CAD Access
 
 The CAD UI is currently opened from the actor menu action path, but there is no

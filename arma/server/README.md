@@ -1,30 +1,55 @@
-<h1 align="center">Forge Server</h1>
-<p align="center">
-    <a href="https://gitea.innovativedevsolutions.org/IDSolutions/forge/releases/latest"><img src="https://img.shields.io/gitea/v/release/IDSolutions/forge?gitea_url=https%3A%2F%2Fgitea.innovativedevsolutions.org&label=Version" alt="Version"></a>
-    <a href="https://gitea.innovativedevsolutions.org/IDSolutions/forge/issues"><img src="https://img.shields.io/gitea/issues/open/IDSolutions/forge?gitea_url=https%3A%2F%2Fgitea.innovativedevsolutions.org&label=Issues" alt="Issues"></a>
-    <!-- <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=MOD_ID"><img src="https://img.shields.io/steam/downloads/MOD_ID.svg?&label=Downloads" alt="Downloads"></a> -->
-    <a href="https://gitea.innovativedevsolutions.org/IDSolutions/forge/src/branch/master/arma/server/LICENSE.md"><img src="https://img.shields.io/badge/License-APL%20SA-red?label=License" alt="License"></a>
-    <br>
-    <img src="https://img.shields.io/github/v/release/brettmayson/hemtt?label=HEMTT" alt="HEMTT">
-    <img src="https://img.shields.io/github/v/release/cbateam/cba_a3?label=CBA%20A3" alt="CBA A3">
-</p>
+# Forge Server
 
-<p align="center">
-    <b>Requires the latest version of <img src="https://img.shields.io/github/v/release/cbateam/cba_a3?style=flat-square&label=CBA A3" alt="CBA A3">
-</p>
+Forge Server contains the Arma server-side addons for Forge and the Rust
+extension they use. It owns the rules and the live state of the game: money,
+gear, vehicles, organizations, contracts and messages. Client addons only show
+that state and ask for changes.
 
-**Forge Server** aims to...
+Saved data lives in [forge-webapi](../../docs/forge-webapi-setup.md), a
+separate web API with its own database.
 
-The project is entirely **open-source** and any contributions are welcome.
+## Requirements
+- CBA A3
+- `@forge_mod` on the server and on every client
+- Forge Client on every player's computer
+- forge-webapi running, with its address in the extension's `config.toml`
+- Optional: ACE3, supported by `compat_ace`
 
-## Core Features
+Load `@forge_server` as a server-only mod (`-serverMod`).
 
-- Feature
+## Addons
+- `main`: startup, settings and saving player data
+- `common`: shared helpers and the event bus
+- `extension`: the link between SQF and the Rust extension
+- `actor`: player identity, position, loadout and state
+- `bank`: accounts, transfers, PINs, earnings and credit repayment
+- `cad`: contracts, their groups, and accepting or declining them
+- `chat`: global chat
+- `compat_ace`: loads only with ACE; connects ACE's explosives to defuse tasks
+- `dispatch`: optional; dispatch orders and support requests
+- `economy`: fuel, service and medical costs, and medical respawn
+- `garage`: stored vehicles and vehicle unlocks
+- `locker`: stored items and equipment unlocks
+- `org`: organizations, members, funds, reputation and standing
+- `phone`: contacts, messages, email and phone calls
+- `store`: store catalog and checkout
+- `task`: contracts, generated missions, rewards and player pay
+- `transport`: paid travel between points
 
-## Contributing
+Each addon has its own `README.md`.
 
-For new contributers, see the [Contributing Setup & Guidelines](./.github/CONTRIBUTING.md).
+## Other folders
+- `extension/`: the Rust extension, `forge_server_x64.dll`
+- `docs/`: [extension commands and examples](./docs/README.md)
+- `surrealdb/`: database folder used by Forge Host in Local mode
+
+## Building
+Run `hemtt build` in this folder for the addons, and this from the repository
+root for the extension:
+
+```sh
+cargo build --release -p forge-server
+```
 
 ## License
-
-Forge Server is licensed under [APL-SA](./LICENSE.md).
+[APL-SA](./LICENSE.md)
