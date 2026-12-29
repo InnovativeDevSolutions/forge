@@ -1,7 +1,7 @@
 dir = "@forge_mod";
 author = "J.Schmidt";
 name = "Forge Mod";
-description = "Forge Shared Mod - Version 1.0.0";
+description = "Forge Shared Mod - Version 0.0.0";
 overview = "";
 overviewPicture = "title_ca.paa";
 picture = "title_ca.paa";
