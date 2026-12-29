@@ -1,7 +1,7 @@
 dir = "@forge_server";
 author = "J.Schmidt";
 name = "Forge Server";
-description = "Forge Server - Version 1.0.0";
+description = "Forge Server - Version 0.0.0";
 overview = "";
 overviewPicture = "title_ca.paa";
 picture = "title_ca.paa";
