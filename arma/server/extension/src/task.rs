@@ -10,9 +10,7 @@
 //! contract is mostly Arma world state (spawned units, waypoints,
 //! vehicles, objectives) that only exists on this server, so persisting
 //! the catalog record alone would leave dead `active` contracts after a
-//! restart. The API's CAD endpoints (`POST /cad/contracts` seed plus
-//! assign/accept/decline/complete) are there for a future cross-server
-//! contract board.
+//! restart.
 //!
 //! What IS sent to the API is the history: `task:completion:log` posts one
 //! record per finished task (succeeded, failed or aborted) to
