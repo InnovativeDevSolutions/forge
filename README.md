@@ -36,6 +36,10 @@ lib/
 tools/         Web UI build tooling
 ```
 
+The Forge Launcher, which players use to install and update the mods, has its
+own repository:
+[InnovativeDevSolutions/launcher](https://github.com/InnovativeDevSolutions/launcher).
+
 ## Common Commands
 
 ```powershell
