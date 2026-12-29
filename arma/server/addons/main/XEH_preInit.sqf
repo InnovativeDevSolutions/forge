@@ -142,13 +142,18 @@ GVAR(lastAutosave) = diag_tickTime;
 
     GVAR(lastAutosave) = diag_tickTime;
 
-    // Connected players only: anyone who left was saved on disconnect.
-    private _uids = (allPlayers apply { getPlayerUID _x }) select { _x isNotEqualTo "" };
-    if (_uids isEqualTo []) exitWith {};
-
-    { [_x] call FUNC(saveHotState); } forEach _uids;
-    ["INFO", format ["Autosave: hot state written for %1 player(s).", count _uids]] call EFUNC(common,log);
+    ["Autosave"] call FUNC(saveConnected);
 }, 30] call CFUNC(addPerFrameHandler);
+
+// A player who hosts the game and leaves through the pause menu gets no
+// HandleDisconnect, Ended or MPEnded. The menu opens while everyone is still
+// in the game, so save then. It is handled in CfgEventHandlers.hpp
+// (Extended_DisplayLoad_EventHandlers), and never opens on a dedicated server.
+GVAR(onPauseMenu) = {
+    if (isServer && { hasInterface } && { isMultiplayer }) then {
+        ["Pause menu"] call FUNC(saveConnected);
+    };
+};
 
 // Mission end and server shutdown: save everyone once and wait for the
 // database writes before the process can exit. Ended and MPEnded can both fire.

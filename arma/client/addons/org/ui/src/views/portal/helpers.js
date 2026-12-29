@@ -31,7 +31,7 @@
     }
 
     function creditLimit(line) {
-        return Number(line.approvedAmount || line.amount || 0);
+        return Number(line.approvedAmount || 0);
     }
 
     function statusPill(status) {

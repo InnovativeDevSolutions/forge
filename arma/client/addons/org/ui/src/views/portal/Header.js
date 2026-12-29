@@ -14,7 +14,7 @@
         {
             id: "members",
             label: "Members",
-            count: () => getters.getRosterMembers(store.getMembers()).length,
+            count: () => store.getMembers().length,
         },
         { id: "fleet", label: "Fleet and assets" },
         { id: "treasury", label: "Treasury" },

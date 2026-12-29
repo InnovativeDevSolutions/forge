@@ -8,7 +8,7 @@ use forge_repositories::InMemoryActorHotRepository;
 use forge_services::{ActorHotStateService, ActorService};
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::helpers::resolve_uid;
 use crate::log::log;
 use crate::storage::ApiActorRepository;
@@ -119,7 +119,7 @@ pub(crate) fn save_hot_actor(call_context: CallContext, key: String) -> String {
 
     match HOT_ACTOR_SERVICE.get_actor(resolved_uid.clone()) {
         Ok(actor) => {
-            enqueue_persistence_task("actor", move || {
+            enqueue_save("actor", &resolved_uid.clone(), move || {
                 HOT_ACTOR_SERVICE.save_actor(resolved_uid).map(|_| ())
             });
             serialize_hot_actor(actor)

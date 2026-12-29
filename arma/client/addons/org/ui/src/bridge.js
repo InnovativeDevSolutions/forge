@@ -305,24 +305,23 @@
         }
 
         OrgPortal.store.setCreditLines((currentLines) => {
-            const nextLine = {
-                amount: payloadData.availableAmount || payloadData.amount || 0,
-                amountDue: payloadData.amountDue || 0,
-                approvedAmount:
-                    payloadData.approvedAmount ||
-                    payloadData.availableAmount ||
-                    payloadData.amount ||
-                    0,
-                availableAmount:
-                    payloadData.availableAmount || payloadData.amount || 0,
-                interestRate: payloadData.interestRate || 0.1,
-                member: payloadData.memberName || "",
-                outstandingPrincipal: payloadData.outstandingPrincipal || 0,
-                uid: payloadData.memberUid || "",
-            };
+            // The event only carries the amount assigned; anything already
+            // owed on the line stays.
+            const amount = payloadData.amount || 0;
+            const uid = payloadData.memberUid || "";
             const matchIndex = currentLines.findIndex(
-                (line) => line.uid === nextLine.uid,
+                (line) => line.uid === uid,
             );
+            const nextLine = {
+                amountDue: 0,
+                interestRate: 0.1,
+                outstandingPrincipal: 0,
+                ...currentLines[matchIndex],
+                approvedAmount: amount,
+                availableAmount: amount,
+                member: payloadData.memberName || "",
+                uid,
+            };
 
             if (matchIndex === -1) {
                 return [...currentLines, nextLine];

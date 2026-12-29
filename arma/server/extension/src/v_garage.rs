@@ -4,7 +4,7 @@ use forge_repositories::InMemoryVGarageHotRepository;
 use forge_services::{VGarageHotStateService, VGarageService};
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::helpers::resolve_uid;
 use crate::log::log;
 use crate::storage::ApiVGarageRepository;
@@ -121,7 +121,7 @@ pub(crate) fn save_hot_vgarage(call_context: CallContext, key: String) -> String
 
     match HOT_VGARAGE_SERVICE.fetch_garage(&resolved_uid) {
         Ok(garage) => {
-            enqueue_persistence_task("owned_garage", move || {
+            enqueue_save("owned_garage", &resolved_uid.clone(), move || {
                 HOT_VGARAGE_SERVICE.save_garage(&resolved_uid).map(|_| ())
             });
             serialize_hot_vgarage(garage)

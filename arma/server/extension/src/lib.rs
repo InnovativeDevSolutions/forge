@@ -6,8 +6,9 @@
 #![allow(future_incompatible)] // Future-incompatible lint is triggered by arma_rs
 
 use arma_rs::{Context, Extension, Group, arma};
-use std::sync::LazyLock;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tokio::runtime::{Builder, Runtime};
 use tokio::sync::RwLock as TokioRwLock;
@@ -50,6 +51,10 @@ pub(crate) static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
 /// them (see `persistence:flush`).
 static PENDING_PERSISTENCE: AtomicUsize = AtomicUsize::new(0);
 
+/// One lock per saved record (module and key), see `enqueue_save`.
+static SAVE_LOCKS: LazyLock<Mutex<HashMap<(&'static str, String), Arc<Mutex<()>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
 /// Upper bound for `persistence:flush` so a stuck database never hangs the server.
 const MAX_FLUSH_TIMEOUT_MS: u64 = 30_000;
 const DEFAULT_FLUSH_TIMEOUT_MS: u64 = 10_000;
@@ -77,6 +82,25 @@ where
                 &format!("Async persistence failed: {}", error),
             );
         }
+    });
+}
+
+/// Queues a save of one record. Saves of the same record run one at a time,
+/// and each reads the record when its turn comes, so an older copy is never
+/// written over a newer one.
+pub(crate) fn enqueue_save<F>(module: &'static str, key: &str, job: F)
+where
+    F: FnOnce() -> Result<(), String> + Send + 'static,
+{
+    let lock = SAVE_LOCKS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .entry((module, key.to_string()))
+        .or_default()
+        .clone();
+    enqueue_persistence_task(module, move || {
+        let _saving = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        job()
     });
 }
 
@@ -168,7 +192,8 @@ pub fn get_version() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{enqueue_persistence_task, pending_persistence, wait_for_pending};
+    use super::{enqueue_persistence_task, enqueue_save, pending_persistence, wait_for_pending};
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     // One test so the shared pending counter is not touched by others in parallel.
@@ -188,5 +213,23 @@ mod tests {
         });
         assert!(wait_for_pending(Duration::from_millis(20)).starts_with("Error:"));
         assert_eq!(wait_for_pending(Duration::from_secs(5)), "OK");
+
+        // Saves of one record never overlap, however slow the first is, so
+        // the last write always holds the newest value.
+        let memory = Arc::new(Mutex::new(0));
+        let stored = Arc::new(Mutex::new(0));
+        for value in 1..=5u64 {
+            *memory.lock().unwrap() = value;
+            let (memory, stored) = (memory.clone(), stored.clone());
+            enqueue_save("test", "record", move || {
+                let snapshot = *memory.lock().unwrap();
+                std::thread::sleep(Duration::from_millis(60 - value * 10));
+                *stored.lock().unwrap() = snapshot;
+                Ok(())
+            });
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(wait_for_pending(Duration::from_secs(5)), "OK");
+        assert_eq!(*stored.lock().unwrap(), 5);
     }
 }

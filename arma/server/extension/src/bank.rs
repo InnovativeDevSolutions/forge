@@ -12,7 +12,7 @@ use forge_repositories::InMemoryBankHotRepository;
 use forge_services::{BankHotStateService, BankService};
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::helpers::resolve_uid;
 use crate::log::log;
 use crate::storage::ApiBankRepository;
@@ -348,7 +348,7 @@ pub(crate) fn save_hot_bank(call_context: CallContext, key: String) -> String {
 
     match HOT_BANK_SERVICE.get_bank(resolved_uid.clone()) {
         Ok(bank) => {
-            enqueue_persistence_task("bank", move || {
+            enqueue_save("bank", &resolved_uid.clone(), move || {
                 HOT_BANK_SERVICE.save_bank(resolved_uid).map(|_| ())
             });
             serialize_hot_bank(bank)

@@ -70,10 +70,7 @@ GVAR(StorefrontBaseStore) = compileFinal createHashMapFromArray [
         if (_orgCreditLines isEqualType createHashMap) then {
             private _playerCreditLine = _orgCreditLines getOrDefault [_uid, createHashMap];
             if (_playerCreditLine isEqualType createHashMap) then {
-                _creditLine = _playerCreditLine getOrDefault [
-                    "available_amount",
-                    _playerCreditLine getOrDefault ["amount", 0]
-                ];
+                _creditLine = _playerCreditLine getOrDefault ["available_amount", 0];
                 _creditLineDue = _playerCreditLine getOrDefault ["amount_due", 0];
             };
         };

@@ -380,9 +380,8 @@ impl<R: BankRepository, H: BankHotRepository> BankHotStateService<R, H> {
         let bank_json =
             serde_json::to_string(&bank).map_err(|e| format!("Failed to serialize bank: {}", e))?;
 
-        let saved_bank = self.service.update_bank(key, bank_json)?;
-        self.repository.save(&saved_bank)?;
-        Ok(saved_bank)
+        // Memory is left alone: it may have changed while this was writing.
+        self.service.update_bank(key, bank_json)
     }
 
     pub fn remove_bank(&self, key: String) -> Result<(), String> {

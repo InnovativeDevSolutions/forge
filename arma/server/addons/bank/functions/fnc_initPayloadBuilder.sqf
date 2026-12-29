@@ -83,14 +83,8 @@ GVAR(BankPayloadBuilder) = createHashMapObject [[
             ["funds", _org getOrDefault ["funds", 0]],
             ["name", _org getOrDefault ["name", ""]],
             ["creditLine", createHashMapFromArray [
-                ["approvedAmount", _creditLine getOrDefault [
-                    "approved_amount",
-                    _creditLine getOrDefault ["amount", 0]
-                ]],
-                ["availableAmount", _creditLine getOrDefault [
-                    "available_amount",
-                    _creditLine getOrDefault ["amount", 0]
-                ]],
+                ["approvedAmount", _creditLine getOrDefault ["approved_amount", 0]],
+                ["availableAmount", _creditLine getOrDefault ["available_amount", 0]],
                 ["outstandingPrincipal", _creditLine getOrDefault ["outstanding_principal", 0]],
                 ["interestRate", _creditLine getOrDefault ["interest_rate", 0.1]],
                 ["amountDue", _creditLine getOrDefault ["amount_due", 0]]

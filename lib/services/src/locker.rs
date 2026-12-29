@@ -191,11 +191,8 @@ impl<R: LockerRepository, H: LockerHotRepository> LockerHotStateService<R, H> {
             .repository
             .get(&uid)?
             .ok_or_else(|| format!("No locker found for player '{}'", uid))?;
-        let saved = self
-            .service
-            .update_locker(uid.clone(), locker.items.clone())?;
-        self.repository.save(&saved, &uid)?;
-        Ok(saved)
+        // Memory is left alone: it may have changed while this was writing.
+        self.service.update_locker(uid, locker.items)
     }
 
     pub fn remove_locker(&self, uid: String) -> Result<(), String> {

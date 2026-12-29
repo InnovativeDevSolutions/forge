@@ -94,7 +94,7 @@
                           h(
                               "span",
                               { className: "org-grow" },
-                              `Disbanding removes the organization for all ${getters.getRosterMembers(store.getMembers()).length} members. It can't be undone.`,
+                              `Disbanding removes the organization for all ${store.getMembers().length} members. It can't be undone.`,
                           ),
                           h(
                               "button",

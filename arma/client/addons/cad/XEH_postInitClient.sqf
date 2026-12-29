@@ -6,10 +6,6 @@ if !(IN_MISSION) exitWith {};
 if (isNil QGVAR(CADRepository)) then { call FUNC(initRepository); true };
 if (isNil QGVAR(CADUIBridge)) then { call FUNC(initUIBridge); true };
 
-[QGVAR(openCAD), {
-    call FUNC(openUI);
-}] call CFUNC(addEventHandler);
-
 [QGVAR(responseHydrateCad), {
     params [["_payload", createHashMap, [createHashMap]]];
 

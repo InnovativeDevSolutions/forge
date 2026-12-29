@@ -4,7 +4,7 @@ use forge_repositories::InMemoryVLockerHotRepository;
 use forge_services::{VLockerHotStateService, VLockerService};
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::helpers::resolve_uid;
 use crate::log::log;
 use crate::storage::ApiVLockerRepository;
@@ -120,7 +120,7 @@ pub(crate) fn save_hot_vlocker(call_context: CallContext, key: String) -> String
 
     match HOT_VLOCKER_SERVICE.fetch_locker(&resolved_uid) {
         Ok(locker) => {
-            enqueue_persistence_task("owned_locker", move || {
+            enqueue_save("owned_locker", &resolved_uid.clone(), move || {
                 HOT_VLOCKER_SERVICE.save_locker(&resolved_uid).map(|_| ())
             });
             serialize_hot_vlocker(locker)

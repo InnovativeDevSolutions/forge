@@ -1,6 +1,6 @@
 use arma_rs::{FromArma, IntoArma};
 use forge_shared::GarageValidationError;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -17,21 +17,12 @@ pub struct Vehicle {
     pub hit_points: HitPoints,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct HitPoints {
     pub names: Vec<String>,
     pub selections: Vec<String>,
     pub values: Vec<f64>,
-}
-
-#[derive(Deserialize)]
-struct HitPointsWire {
-    #[serde(default)]
-    names: Vec<String>,
-    #[serde(default)]
-    selections: Vec<String>,
-    #[serde(default)]
-    values: Vec<f64>,
 }
 
 impl HitPoints {
@@ -40,22 +31,6 @@ impl HitPoints {
             names: Vec::new(),
             selections: Vec::new(),
             values: Vec::new(),
-        }
-    }
-
-    fn normalize_legacy_fields(&mut self) {
-        if self.names.is_empty()
-            && !self.selections.is_empty()
-            && self.selections.len() == self.values.len()
-        {
-            self.names = self.selections.clone();
-        }
-
-        if self.selections.is_empty()
-            && !self.names.is_empty()
-            && self.names.len() == self.values.len()
-        {
-            self.selections = self.names.clone();
         }
     }
 
@@ -74,22 +49,6 @@ impl HitPoints {
             ));
         }
 
-        Ok(hit_points)
-    }
-}
-
-impl<'de> Deserialize<'de> for HitPoints {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let wire = HitPointsWire::deserialize(deserializer)?;
-        let mut hit_points = Self {
-            names: wire.names,
-            selections: wire.selections,
-            values: wire.values,
-        };
-        hit_points.normalize_legacy_fields();
         Ok(hit_points)
     }
 }
@@ -207,20 +166,21 @@ mod tests {
     use super::HitPoints;
 
     #[test]
-    fn deserializes_legacy_hit_points_missing_names() {
-        let hit_points =
-            HitPoints::from_json_str(r#"{"selections":["engine_hitpoint"],"values":[0.35]}"#)
-                .expect("legacy hit points should deserialize");
+    fn reads_the_hit_points_the_game_sends() {
+        let hit_points = HitPoints::from_json_str(
+            r#"{"names":["HitEngine"],"selections":["engine_hitpoint"],"values":[0.35]}"#,
+        )
+        .expect("hit points should deserialize");
 
-        assert_eq!(hit_points.names, vec!["engine_hitpoint"]);
+        assert_eq!(hit_points.names, vec!["HitEngine"]);
         assert_eq!(hit_points.selections, vec!["engine_hitpoint"]);
         assert_eq!(hit_points.values, vec![0.35]);
     }
 
     #[test]
-    fn deserializes_empty_legacy_hit_points_object() {
+    fn reads_empty_hit_points() {
         let hit_points =
-            HitPoints::from_json_str(r#"{}"#).expect("empty legacy hit points should deserialize");
+            HitPoints::from_json_str(r#"{}"#).expect("empty hit points should deserialize");
 
         assert!(hit_points.names.is_empty());
         assert!(hit_points.selections.is_empty());
@@ -228,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unbalanced_legacy_hit_points() {
+    fn rejects_unbalanced_hit_points() {
         let error =
             HitPoints::from_json_str(r#"{"selections":["engine_hitpoint"],"values":[0.35,0.5]}"#)
                 .expect_err("unbalanced hit points should be rejected");

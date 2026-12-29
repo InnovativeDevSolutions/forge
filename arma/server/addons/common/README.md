@@ -18,9 +18,6 @@ the specific domain addons or the Rust extension.
 - `fnc_log.sqf` standardizes server log messages.
 - `fnc_getPlayer.sqf` resolves online players by UID.
 - `fnc_formatNumber.sqf` formats numeric values for notifications and UI text.
-- `fnc_generateHash.sqf` and `fnc_generateSecureData.sqf` provide hashing and
-  random data helpers.
-- `fnc_timeToSeconds.sqf` converts time values into seconds.
 
 ## Stores
 A store is a hash-map object that holds one kind of state (bank accounts,
