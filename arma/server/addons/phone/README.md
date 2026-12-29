@@ -14,6 +14,8 @@ event-facing API and synchronize client UI state.
 
 ## Main Components
 - `fnc_initPhoneStore.sqf` coordinates the phone facade.
+- `fnc_initCallService.sqf` runs voice calls and their voice channels (in
+  memory only).
 - `fnc_initContactStore.sqf` manages contacts.
 - `fnc_initMessageStore.sqf` manages SMS messages and threads.
 - `fnc_initEmailStore.sqf` manages email messages.
@@ -29,7 +31,7 @@ event-facing API and synchronize client UI state.
 
 ## Event Surface
 The addon handles client requests to initialize phone state, add/remove/refresh
-contacts, send/read/delete messages, send/read/delete emails, and remove phone
+contacts, call/answer/hang up, send/read/delete messages, send/read/delete emails, and remove phone
 state.
 
 Every phone command reads or writes forge-webapi. The request handlers run

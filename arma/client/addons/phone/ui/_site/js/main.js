@@ -86,6 +86,13 @@ const initializeApp = () => {
         };
         A3API.SendAlert(JSON.stringify(alarmsAlert));
 
+        // Request recent calls, and the current call if there is one
+        const callsAlert = {
+            "event": "phone::get::calls",
+            "data": {}
+        };
+        A3API.SendAlert(JSON.stringify(callsAlert));
+
         // Initialize phone app
         const app = new App();
         app.mount(appContainer);

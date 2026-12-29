@@ -205,6 +205,32 @@ switch (_event) do {
     case "phone::toggle::alarm": {
         GVAR(PhoneRepository) call ["toggleAlarm", [_data getOrDefault ["id", ""]]];
     };
+    case "phone::get::calls": {
+        // The page has just loaded: recent calls, and any call in progress.
+        GVAR(CallService) call ["pushRecents", []];
+        GVAR(CallService) call ["push", []];
+    };
+    case "phone::call::dial": {
+        GVAR(CallService) call ["dial", [_data getOrDefault ["phone", ""]]];
+    };
+    case "phone::call::answer": {
+        GVAR(CallService) call ["answer", []];
+    };
+    case "phone::call::hangup": {
+        GVAR(CallService) call ["hangUp", []];
+    };
+    case "phone::call::mute": {
+        GVAR(CallService) call ["toggleMute", []];
+    };
+    case "phone::typing": {
+        // A text field was entered or left.
+        GVAR(isTyping) = _data getOrDefault ["active", false];
+        GVAR(CallService) call ["updateFocus", []];
+    };
+    case "phone::clear::calls": {
+        GVAR(PhoneRepository) call ["clearCalls", []];
+        GVAR(CallService) call ["pushRecents", []];
+    };
     case "phone::bank::refresh": {
         ["forge_server_bank_requestHydrateBank", [getPlayerUID player, "bank", false]] call CFUNC(serverEvent);
     };

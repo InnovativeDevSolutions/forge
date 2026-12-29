@@ -419,6 +419,11 @@ const initialAppState = {
     currentEvent: null,
     showEventEditor: false,
 
+    // Phone calls (see apps/phone/calls.js)
+    call: null,
+    recentCalls: [],
+    phoneTab: 'keypad',
+
     // Mobile bank state
     mobileBank: {
         account: {
@@ -1669,12 +1674,341 @@ class HomeScreen extends Component {
  */
 
 
+// ---- ../js/apps/phone/calls.js ----
+/**
+ * @format
+ * @fileoverview Phone calls: requests to the game, the state it sends back,
+ * and the helpers the call screens share.
+ *
+ * globalState.call is null, or the current call: id, state (dialing, outgoing,
+ * incoming, active or ended), uid, phone, name, muted, startedAt and reason.
+ */
+
+const CALL_ENDED_MS = 2000;
+
+function sendPhoneEvent(event, data = {}) {
+    if (typeof A3API === 'undefined') {
+        console.warn(`A3API not available, cannot send ${event}`);
+        return;
+    }
+    A3API.SendAlert(JSON.stringify({ event, data }));
+}
+
+/** action: answer, hangup or mute. */
+function sendCallAction(action) {
+    sendPhoneEvent(`phone::call::${action}`);
+}
+
+function dialNumber(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    const { call } = globalState.getState();
+    if (!digits || (call && call.state !== 'ended')) return;
+    sendPhoneEvent('phone::call::dial', { phone: digits });
+}
+
+function clearRecentCalls() {
+    sendPhoneEvent('phone::clear::calls');
+}
+
+/** The game sends this whenever the call changes (SQF -> JS). */
+function updateCall(data) {
+    if (!data || typeof data !== 'object') return;
+
+    const previous = globalState.getState().call;
+    const isNew = !previous || previous.state === 'ended' || (data.state === 'incoming' && previous.id !== data.id);
+    const updates = {
+        call: { ...data, startedAt: Date.now() - (Number(data.elapsed) || 0) * 1000 }
+    };
+    // A new call comes to the front, over any open dialog. After that the
+    // player can use other apps and return through the bar at the top.
+    if (isNew) {
+        Object.assign(updates, { currentApp: 'phone', showModal: false, showDeleteModal: false, selectedContact: null });
+    }
+    globalState.setState(updates);
+}
+
+/** The call is over; shows why for a moment (SQF -> JS). */
+function endCall(reason) {
+    const { call } = globalState.getState();
+    if (!call) return;
+
+    const ended = { ...call, state: 'ended', reason };
+    globalState.setState({ call: ended });
+    setTimeout(() => {
+        // Unless another call has started since.
+        if (globalState.getState().call === ended) {
+            globalState.setState({ call: null });
+        }
+    }, CALL_ENDED_MS);
+}
+
+function loadRecentCalls(calls) {
+    globalState.setState({ recentCalls: Array.isArray(calls) ? calls : [] });
+}
+
+/** A contact's name for a call, or '' when the number isn't a contact. */
+function findCallName({ uid, phone }) {
+    const contact = globalState.getState().contacts.find(
+        (entry) => (uid && entry.uid === uid) || (phone && entry.phone === phone)
+    );
+    return contact ? contact.fullName || contact.name : '';
+}
+
+/** "0160123456" as "(016) 012-3456"; shorter numbers as far as they go. */
+function formatDialedNumber(number) {
+    const digits = String(number || '').replace(/\D/g, '');
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
+}
+
+/** Seconds as MM:SS. */
+function formatCallTime(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}
+
+/**
+ * Tells the game when a text field is in use. During a call the game keeps
+ * the keyboard, so push to talk works, except while the player types.
+ */
+let isTyping = false;
+function reportTyping() {
+    // Later, so a field that a redraw replaces has its focus back.
+    setTimeout(() => {
+        const field = document.activeElement;
+        const active = Boolean(field && field.matches(Component.TEXT_FIELDS));
+        if (active !== isTyping) {
+            isTyping = active;
+            sendPhoneEvent('phone::typing', { active });
+        }
+    }, 0);
+}
+document.addEventListener('focusin', reportTyping);
+document.addEventListener('focusout', reportTyping);
+// A field that is removed while in use sends no focusout.
+setInterval(reportTyping, 500);
+
+window.updateCall = updateCall;
+window.endCall = endCall;
+window.loadRecentCalls = loadRecentCalls;
+
+
+// ---- ../js/apps/phone/components/CallScreen.js ----
+/**
+ * @format
+ * @class CallScreen
+ * @extends Component
+ * @description Shows the current call: calling, incoming, connected or just
+ * ended. The game owns the call; the buttons ask it to act, and it sends the
+ * new state back through updateCall and endCall (see global.js).
+ */
+class CallScreen extends Component {
+    constructor(props = {}) {
+        super(props);
+        this.timer = null;
+        this.statusElement = null;
+        this.tick = this.tick.bind(this);
+    }
+
+    componentDidMount() {
+        if (this.props.call.state === 'active') {
+            this.timer = setInterval(this.tick, 500);
+        }
+    }
+
+    componentWillUnmount() {
+        clearInterval(this.timer);
+    }
+
+    // Changes only the text, so the buttons aren't redrawn every second.
+    tick() {
+        if (this.statusElement) {
+            this.statusElement.textContent = CallScreen.statusText(this.props.call);
+        }
+    }
+
+    static statusText(call) {
+        switch (call.state) {
+            case 'incoming':
+                return 'Incoming call';
+            case 'active':
+                return formatCallTime((Date.now() - call.startedAt) / 1000) + (call.muted ? ' - Muted' : '');
+            case 'ended':
+                return call.reason || 'Call ended';
+            default:
+                return 'Calling...';
+        }
+    }
+
+    renderButton({ label, className, onClick, icon, text }) {
+        const button = this.createElement(
+            'button',
+            { className: `call-button ${className}`, onClick, 'aria-label': label },
+            text || ''
+        );
+        if (icon) {
+            const image = this.createElement('img', { alt: '', style: { display: 'none' } });
+            button.appendChild(image);
+            PhoneMedia.loadImage(PhoneMedia.imagePath('images', 'light', icon)).then((content) => {
+                image.src = content;
+                image.style.display = 'block';
+            }).catch((error) => console.error(`Failed to load ${icon}:`, error));
+        }
+        return this.createElement(
+            'div',
+            { className: 'call-button-group' },
+            button,
+            this.createElement('span', { 'aria-hidden': 'true' }, label)
+        );
+    }
+
+    renderButtons(call) {
+        const hangUp = (label) =>
+            this.renderButton({ label, className: 'end', icon: 'HangUp.png', onClick: () => sendCallAction('hangup') });
+
+        switch (call.state) {
+            case 'incoming':
+                return [
+                    hangUp('Decline'),
+                    this.renderButton({
+                        label: 'Answer',
+                        className: 'answer',
+                        icon: 'Call.png',
+                        onClick: () => sendCallAction('answer')
+                    })
+                ];
+            case 'active':
+                return [
+                    this.renderButton({
+                        label: call.muted ? 'Unmute' : 'Mute',
+                        className: call.muted ? 'mute on' : 'mute',
+                        text: CallScreen.micIcon(call.muted),
+                        onClick: () => sendCallAction('mute')
+                    }),
+                    hangUp('Hang up')
+                ];
+            case 'ended':
+                return [];
+            default:
+                return [hangUp('Cancel')];
+        }
+    }
+
+    static micIcon(muted) {
+        const holder = document.createElement('span');
+        holder.className = 'call-mic';
+        holder.innerHTML =
+            '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>' +
+            (muted ? '<path d="M3 3l18 18"/>' : '') +
+            '</svg>';
+        return holder;
+    }
+
+    render() {
+        const { call } = this.props;
+        const number = formatDialedNumber(call.phone);
+        const name = findCallName(call) || number || 'Unknown number';
+
+        this.statusElement = this.createElement('div', { className: 'call-status' }, CallScreen.statusText(call));
+
+        return this.createElement(
+            'div',
+            { className: `call-screen ${call.state}`, role: 'region', 'aria-label': 'Phone call' },
+            this.createElement(
+                'div',
+                { className: 'call-info' },
+                this.createElement('div', { className: 'call-avatar', 'aria-hidden': 'true' }, findCallName(call) ? getInitials(name) : '#'),
+                this.createElement('div', { className: 'call-name' }, name),
+                name !== number && this.createElement('div', { className: 'call-number' }, number),
+                this.statusElement
+            ),
+            this.createElement('div', { className: 'call-actions' }, ...this.renderButtons(call))
+        );
+    }
+}
+
+
+// ---- ../js/apps/phone/components/RecentCalls.js ----
+/**
+ * @format
+ * @class RecentCalls
+ * @extends Component
+ * @description Lists the player's last calls, newest first. Clicking one calls
+ * that number back. The game keeps the list in the player's profile.
+ */
+class RecentCalls extends Component {
+    static labels = {
+        outgoing: 'Outgoing',
+        incoming: 'Incoming',
+        missed: 'Missed',
+        declined: 'Declined'
+    };
+
+    // Time for today's calls, otherwise the date.
+    static whenText(at) {
+        const date = new Date(at);
+        if (Number.isNaN(date.getTime())) return '';
+        return date.toDateString() === new Date().toDateString()
+            ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+
+    renderCall(call) {
+        const name = findCallName(call) || formatDialedNumber(call.phone) || 'Unknown number';
+        const label = RecentCalls.labels[call.type] || 'Call';
+        const detail = call.duration > 0 ? `${label}, ${formatCallTime(call.duration)}` : label;
+
+        return this.createElement(
+            'button',
+            {
+                className: `recent-call ${call.type}`,
+                onClick: () => dialNumber(call.phone),
+                disabled: !call.phone,
+                'aria-label': `Call ${name}. ${detail}`
+            },
+            this.createElement(
+                'span',
+                { className: 'recent-call-main' },
+                this.createElement('span', { className: 'recent-call-name' }, name),
+                this.createElement('span', { className: 'recent-call-detail' }, detail)
+            ),
+            this.createElement('span', { className: 'recent-call-when' }, RecentCalls.whenText(call.at))
+        );
+    }
+
+    render() {
+        const calls = globalState.getState().recentCalls;
+
+        return this.createElement(
+            'div',
+            { className: 'recent-calls' },
+            this.createElement(
+                'div',
+                { className: 'recent-calls-header' },
+                this.createElement('h2', {}, 'Recents'),
+                calls.length > 0 && this.createElement(
+                    'button',
+                    { className: 'recent-calls-clear', onClick: () => clearRecentCalls() },
+                    'Clear'
+                )
+            ),
+            calls.length === 0
+                ? this.createElement('p', { className: 'recent-calls-empty' }, 'No recent calls')
+                : this.createElement('div', { className: 'recent-calls-list' }, ...calls.map((call) => this.renderCall(call)))
+        );
+    }
+}
+
+
 // ---- ../js/apps/phone/components/Dialpad.js ----
 /**
  * @format
  * @class Dialpad
  * @extends Component
- * @description A phone dialpad component providing a touch-tone keypad interface for making calls. Manages phone number input, formatting, call state, and integration with contacts.
+ * @description A phone dialpad component providing a touch-tone keypad interface for making calls. The call itself is shown by CallScreen.
  */
 
 class Dialpad extends Component {
@@ -1684,208 +2018,44 @@ class Dialpad extends Component {
     return PhoneMedia.imagePath('images', ...parts);
   }
 
-  /**
-   * @constructor
-   * @param {Object} props - Component properties
-   */
+  // The digits typed so far. Kept here because the page is redrawn, with a
+  // new Dialpad, whenever anything on the phone changes.
+  static typedNumber = '';
+
   constructor(props = {}) {
     super(props);
+    this.state = { phoneNumber: Dialpad.typedNumber };
 
-    this.state = {
-      phoneNumber: '', // Current phone number in the dialpad
-      isCallActive: false, // Whether a call is currently in progress
-      callDuration: 0, // Duration of active call in seconds
-    };
-
-    // Bind event handlers
-    this.handleNumberClick = this.handleNumberClick.bind(this);
     this.handleCall = this.handleCall.bind(this);
-    this.handleEndCall = this.handleEndCall.bind(this);
     this.handleDelete = this.handleDelete.bind(this);
     this.handleOpenContacts = this.handleOpenContacts.bind(this);
-    this.handleGlobalStateChange = this.handleGlobalStateChange.bind(this);
-
-    this.callTimer = null;
-
-    // Subscribe to global state changes
-    globalState.subscribe(this.handleGlobalStateChange);
-  }
-
-  // -------------------------------------------------------------------------
-  // Lifecycle Methods
-  // -------------------------------------------------------------------------
-
-  /**
-   * @method componentDidMount
-   * @description Initializes component after mounting, handling any existing phone number in global state
-   */
-  componentDidMount() {
-    const state = globalState.getState();
-    if (state.phoneNumber) {
-      this.setState(
-        {
-          phoneNumber: this.cleanPhoneNumber(state.phoneNumber),
-        },
-        () => {
-          globalState.setState({ phoneNumber: '' });
-        }
-      );
-    }
-  }
-
-  /**
-   * @method componentWillUnmount
-   * @description Cleanup resources and subscriptions when component unmounts
-   */
-  componentWillUnmount() {
-    if (this.callTimer) {
-      clearInterval(this.callTimer);
-    }
-    globalState.unsubscribe(this.handleGlobalStateChange);
-  }
-
-  // -------------------------------------------------------------------------
-  // Phone Number Utilities
-  // -------------------------------------------------------------------------
-
-  /**
-   * @method cleanPhoneNumber
-   * @description Removes all non-digit characters from a phone number
-   * @param {string} number - The phone number to clean
-   * @returns {string} The cleaned phone number containing only digits
-   */
-  cleanPhoneNumber(number) {
-    if (!number) return '';
-    return number.replace(/\D/g, '');
-  }
-
-  /**
-   * @method formatPhoneNumber
-   * @description Formats a phone number into a readable format
-   * @param {string} number - The phone number to format
-   * @returns {string} Formatted phone number as (XXX) XXX-XXXX
-   */
-  formatPhoneNumber(number) {
-    if (!number || number.length === 0) return '';
-
-    const cleaned = number.replace(/[^\d]/g, '');
-
-    if (cleaned.length <= 3) {
-      return cleaned;
-    } else if (cleaned.length <= 6) {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
-    } else if (cleaned.length <= 10) {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
-    } else {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;
-    }
-  }
-
-  /**
-   * @method formatTime
-   * @description Formats seconds into MM:SS format
-   * @param {number} seconds - Number of seconds to format
-   * @returns {string} Time formatted as MM:SS
-   */
-  formatTime(seconds) {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
   // -------------------------------------------------------------------------
   // Event Handlers
   // -------------------------------------------------------------------------
 
-  /**
-   * @method handleGlobalStateChange
-   * @description Handles changes in the global state, specifically phone number updates
-   * @param {Object} newState - The new global state
-   */
-  handleGlobalStateChange(newState) {
-    if (newState.phoneNumber) {
-      const cleaned = this.cleanPhoneNumber(newState.phoneNumber);
-      if (cleaned && cleaned !== this.state.phoneNumber) {
-        this.setState(
-          {
-            phoneNumber: cleaned,
-          },
-          () => {
-            globalState.setState({ phoneNumber: '' });
-          }
-        );
-      }
-    }
+  setNumber(phoneNumber) {
+    Dialpad.typedNumber = phoneNumber;
+    this.setState({ phoneNumber });
   }
 
-  /**
-   * @method handleNumberClick
-   * @description Handles digit button clicks on the dialpad
-   * @param {string} number - The digit that was clicked
-   */
   handleNumberClick(number) {
-    if (!this.state.isCallActive) {
-      this.setState({
-        phoneNumber: this.state.phoneNumber + number,
-      });
+    // Forge numbers are 10 digits; * and # aren't part of any.
+    if (/\d/.test(number) && this.state.phoneNumber.length < 10) {
+      this.setNumber(this.state.phoneNumber + number);
     }
   }
 
-  /**
-   * @method handleDelete
-   * @description Handles the delete button click, removing the last digit
-   */
   handleDelete() {
-    if (!this.state.isCallActive) {
-      this.setState({
-        phoneNumber: this.state.phoneNumber.slice(0, -1),
-      });
-    }
+    this.setNumber(this.state.phoneNumber.slice(0, -1));
   }
 
-  /**
-   * @method handleCall
-   * @description Initiates a phone call and starts the call timer
-   */
   handleCall() {
-    if (
-      this.state.phoneNumber &&
-      !this.state.isCallActive &&
-      this.cleanPhoneNumber(this.state.phoneNumber) !== Dialpad.fieldCommanderPhoneNumber
-    ) {
-      this.setState({
-        isCallActive: true,
-        callDuration: 0,
-      });
-
-      this.callTimer = setInterval(() => {
-        // Update state directly to avoid re-render during call
-        this.state.callDuration = this.state.callDuration + 1;
-        
-        // Update only the call duration display element
-        const durationElement = document.querySelector('.call-duration');
-        if (durationElement) {
-          durationElement.textContent = this.formatTime(this.state.callDuration);
-        }
-      }, 1000);
-    }
-  }
-
-  /**
-   * @method handleEndCall
-   * @description Ends the current call and resets the dialpad state
-   */
-  handleEndCall() {
-    if (this.callTimer) {
-      clearInterval(this.callTimer);
-      this.callTimer = null;
-    }
-
-    this.setState({
-      isCallActive: false,
-      callDuration: 0,
-      phoneNumber: '',
-    });
+    const { phoneNumber } = this.state;
+    if (!phoneNumber || phoneNumber === Dialpad.fieldCommanderPhoneNumber) return;
+    Dialpad.typedNumber = '';
+    dialNumber(phoneNumber);
   }
 
   /**
@@ -1909,7 +2079,7 @@ class Dialpad extends Component {
    * @returns {Object} Virtual DOM representation of the component
    */
   render() {
-    const { phoneNumber, isCallActive, callDuration } = this.state;
+    const { phoneNumber } = this.state;
     const isPhoneNumberEmpty = phoneNumber.length === 0;
 
     const dialpadNumbers = [
@@ -1927,62 +2097,13 @@ class Dialpad extends Component {
       ['#', ''],
     ];
 
-    if (isCallActive) {
-      return this.createElement(
-        'div',
-        {
-          className: 'phone-dialpad call-active',
-          role: 'region',
-          'aria-label': 'Active call interface',
-        },
-        this.createElement(
-          'div',
-          {
-            className: 'call-info',
-            role: 'status',
-            'aria-live': 'polite',
-          },
-          this.createElement('div', { className: 'call-status' }, 'Calling...'),
-          this.createElement('div', { className: 'call-number' }, this.formatPhoneNumber(phoneNumber)),
-          this.createElement('div', { className: 'call-duration' }, this.formatTime(callDuration))
-        ),
-        this.createElement(
-          'div',
-          { className: 'call-actions' },
-          this.createElement(
-            'button',
-            {
-              className: 'end-call-btn',
-              onClick: this.handleEndCall,
-              'aria-label': 'End call',
-            },
-            (() => {
-              const imgElement = this.createElement('img', { 
-                alt: 'End call',
-                style: { display: 'none' }
-              });
-              
-              PhoneMedia.loadImage(Dialpad.assetPath('light', 'HangUp.png')).then(imageContent => {
-                imgElement.src = imageContent;
-                imgElement.style.display = 'block';
-              }).catch(error => {
-                console.error('Failed to load hang up icon:', error);
-              });
-              
-              return imgElement;
-            })()
-          )
-        )
-      );
-    }
-
     const callButtonProps = {
       className: 'action-btn call-btn',
       onClick: this.handleCall,
       'aria-label': 'Make call',
     };
 
-    if (isPhoneNumberEmpty || this.cleanPhoneNumber(phoneNumber) === Dialpad.fieldCommanderPhoneNumber) {
+    if (isPhoneNumberEmpty || phoneNumber === Dialpad.fieldCommanderPhoneNumber) {
       callButtonProps.disabled = true;
     }
 
@@ -2000,7 +2121,7 @@ class Dialpad extends Component {
           role: 'textbox',
           'aria-label': 'Phone number display',
         },
-        this.createElement('div', { className: 'phone-number' }, this.formatPhoneNumber(phoneNumber) || 'Enter a number')
+        this.createElement('div', { className: 'phone-number' }, formatDialedNumber(phoneNumber) || 'Enter a number')
       ),
       this.createElement(
         'div',
@@ -2092,22 +2213,52 @@ class Dialpad extends Component {
 /**
  * @fileoverview Main entry point for the Phone application
  *
- * This module initializes the Phone app UI, including:
- * - Rendering the dialpad component
- * - Mounting the dialpad into the provided container
- *
- * The initializePhoneApp function is exposed globally for use by the main app.
+ * Shows the current call if there is one, otherwise the keypad or the list of
+ * recent calls. Exposed globally for use by the main app.
  */
 
-// Initialize the phone app
+class PhoneApp extends Component {
+    renderTab(tab, label) {
+        const isSelected = globalState.getState().phoneTab === tab;
+        return this.createElement(
+            'button',
+            {
+                className: isSelected ? 'phone-tab active' : 'phone-tab',
+                role: 'tab',
+                'aria-selected': String(isSelected),
+                onClick: () => globalState.setState({ phoneTab: tab })
+            },
+            label
+        );
+    }
+
+    render() {
+        const { call, phoneTab } = globalState.getState();
+        if (call) {
+            return this.createElement('div', { className: 'phone-app' }, new CallScreen({ call }));
+        }
+
+        return this.createElement(
+            'div',
+            { className: 'phone-app' },
+            phoneTab === 'recents' ? new RecentCalls() : new Dialpad(),
+            this.createElement(
+                'div',
+                { className: 'phone-tabs', role: 'tablist' },
+                this.renderTab('recents', 'Recents'),
+                this.renderTab('keypad', 'Keypad')
+            )
+        );
+    }
+}
+
 function initializePhoneApp(container) {
-    // Create and mount the dialpad component
-    const phoneDialpad = new Dialpad();
-    phoneDialpad.mount(container);
+    new PhoneApp().mount(container);
 }
 
 // Make initialization function globally available
 window.initializePhoneApp = initializePhoneApp;
+
 
 // ---- ../js/apps/messages/components/MessagesList.js ----
 /** @format */
@@ -7303,7 +7454,7 @@ class App extends Component {
      * @returns {HTMLElement} The rendered phone app
      */
     render() {
-        const { currentApp, selectedContact, showModal, showDeleteModal, noteToDelete, eventToDelete } = this.state;
+        const { currentApp, call, selectedContact, showModal, showDeleteModal, noteToDelete, eventToDelete } = this.state;
         const openMessageThread = (contact) => {
             if (!contact || contact.canMessage === false) return;
 
@@ -7376,6 +7527,13 @@ class App extends Component {
                 // Status bar
                 new StatusBar(),
 
+                // Back to a call from another app
+                call && currentApp !== 'phone' && this.createElement(
+                    'button',
+                    { className: 'call-bar', onClick: () => globalState.setState({ currentApp: 'phone' }) },
+                    'Return to call'
+                ),
+
                 // Main app content
                 this.renderCurrentApp(),
 
@@ -7403,12 +7561,8 @@ class App extends Component {
                             return;
                         }
 
-                        globalState.setState({
-                            phoneNumber: selectedContact.phone,
-                            showModal: false,
-                            selectedContact: null,
-                            currentApp: 'phone'
-                        });
+                        globalState.setState({ showModal: false, selectedContact: null });
+                        dialNumber(selectedContact.phone);
                     },
                     children: [
                         this.createElement(
@@ -7575,6 +7729,13 @@ const initializeApp = () => {
             "data": {}
         };
         A3API.SendAlert(JSON.stringify(alarmsAlert));
+
+        // Request recent calls, and the current call if there is one
+        const callsAlert = {
+            "event": "phone::get::calls",
+            "data": {}
+        };
+        A3API.SendAlert(JSON.stringify(callsAlert));
 
         // Initialize phone app
         const app = new App();

@@ -50,6 +50,11 @@ const initialAppState = {
     currentEvent: null,
     showEventEditor: false,
 
+    // Phone calls (see apps/phone/calls.js)
+    call: null,
+    recentCalls: [],
+    phoneTab: 'keypad',
+
     // Mobile bank state
     mobileBank: {
         account: {

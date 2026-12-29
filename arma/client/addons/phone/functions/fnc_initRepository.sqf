@@ -8,7 +8,7 @@
  *
  * The repository is the only code that reads or writes the phone's
  * profileNamespace variables (notes, calendar events, world clocks, alarms,
- * theme and settings). Each change is written with saveProfileNamespace, so
+ * recent calls, theme and settings). Each change is written with saveProfileNamespace, so
  * it survives a crash or Alt+F4 and not only a normal game exit.
  *
  * Arguments:
@@ -31,6 +31,7 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self set ["events", []];
         _self set ["worldClocks", []];
         _self set ["alarms", []];
+        _self set ["calls", []];
         _self set ["darkMode", true];
         _self set ["isLoaded", false];
         _self set ["lastSave", time];
@@ -48,6 +49,7 @@ GVAR(PhoneRepository) = createHashMapObject [[
         _self set ["events", +(profileNamespace getVariable ["FORGE_Phone_Events", []])];
         _self set ["worldClocks", +(profileNamespace getVariable ["FORGE_Phone_WorldClocks", []])];
         _self set ["alarms", +(profileNamespace getVariable ["FORGE_Phone_Alarms", []])];
+        _self set ["calls", +(profileNamespace getVariable ["FORGE_Phone_Calls", []])];
         _self set ["darkMode", profileNamespace getVariable ["FORGE_Phone_isDark", true]];
 
         private _settings = _self get "settings";
@@ -80,6 +82,7 @@ GVAR(PhoneRepository) = createHashMapObject [[
         profileNamespace setVariable ["FORGE_Phone_Events", _self get "events"];
         profileNamespace setVariable ["FORGE_Phone_WorldClocks", _self get "worldClocks"];
         profileNamespace setVariable ["FORGE_Phone_Alarms", _self get "alarms"];
+        profileNamespace setVariable ["FORGE_Phone_Calls", _self get "calls"];
         profileNamespace setVariable ["FORGE_Phone_isDark", _self get "darkMode"];
         profileNamespace setVariable ["FORGE_Phone_Settings", _self get "settings"];
 
@@ -272,6 +275,32 @@ GVAR(PhoneRepository) = createHashMapObject [[
         ];
 
         _self call ["getEventsByDate", [_todayDate]]
+    }],
+
+    // Recent calls, newest first
+    ["getCalls", {
+        _self call ["ensureLoaded", []];
+        _self get "calls";
+    }],
+    ["addCall", {
+        // _data: uid, phone, type (outgoing, incoming, missed, declined) and
+        // duration in seconds. The time is added here, in UTC.
+        params [["_data", createHashMap, [createHashMap]]];
+
+        _self call ["ensureLoaded", []];
+        (systemTimeUTC apply { _self call ["_padString", [_x, 2]] }) params ["_year", "_month", "_day", "_hour", "_minute", "_second"];
+        _data set ["at", format ["%1-%2-%3T%4:%5:%6Z", _year, _month, _day, _hour, _minute, _second]];
+
+        private _calls = [_data] + (_self get "calls");
+        _self set ["calls", _calls select [0, 50]];
+        _self call ["save", []];
+        true
+    }],
+    ["clearCalls", {
+        _self call ["ensureLoaded", []];
+        _self set ["calls", []];
+        _self call ["save", []];
+        true
     }],
 
     // World clocks

@@ -26,6 +26,9 @@ const files = [
     '../js/components/HomeScreen.js',
 
     // Phone App
+    '../js/apps/phone/calls.js',
+    '../js/apps/phone/components/CallScreen.js',
+    '../js/apps/phone/components/RecentCalls.js',
     '../js/apps/phone/components/Dialpad.js',
     '../js/apps/phone/index.js',
 

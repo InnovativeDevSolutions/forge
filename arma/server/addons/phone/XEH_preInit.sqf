@@ -7,6 +7,7 @@ PREP_RECOMPILE_END;
 // private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
 
 if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
+if (isNil QGVAR(CallService)) then { [] call FUNC(initCallService); true };
 
 // Every phone request reads or writes forge-webapi. The handlers run spawned so
 // the store's extension calls (async mode in extCall) wait for the API off the
@@ -233,6 +234,36 @@ if (isNil QGVAR(PhoneStore)) then { [] call FUNC(initPhoneStore); true };
 
     if (!isNull _player) then { ["forge_client_phone_responseDeleteEmail", [_result, _emailId], _player] call CFUNC(targetEvent); };
 }; }] call CFUNC(addEventHandler);
+
+// Call Events
+[QGVAR(requestCall), { _this spawn {
+    params [["_player", objNull, [objNull]], ["_phone", "", [""]]];
+
+    private _uid = getPlayerUID _player;
+    if (_uid isEqualTo "" || { _phone isEqualTo "" }) exitWith { diag_log "[FORGE:Server:Phone] Invalid parameters for requestCall"; };
+
+    // Looking up numbers can wait on the extension; the call itself is
+    // made unscheduled.
+    private _callerPhone = EGVAR(actor,ActorStore) call ["getFieldOrDefault", [_uid, "phone_number", ""]];
+    private _calleeUid = GVAR(ContactStore) call ["resolveUidByActorField", ["phone_number", _phone, _uid]];
+    if !(_callerPhone isEqualType "") then { _callerPhone = ""; };
+    isNil { GVAR(CallService) call ["dial", [_player, _callerPhone, _calleeUid, _phone]]; };
+}; }] call CFUNC(addEventHandler);
+
+[QGVAR(requestAnswerCall), {
+    params [["_player", objNull, [objNull]], ["_id", -1, [0]]];
+    GVAR(CallService) call ["answer", [_player, _id]];
+}] call CFUNC(addEventHandler);
+
+[QGVAR(requestHangUpCall), {
+    params [["_player", objNull, [objNull]], ["_id", -1, [0]]];
+    GVAR(CallService) call ["hangUp", [_player, _id]];
+}] call CFUNC(addEventHandler);
+
+addMissionEventHandler ["PlayerDisconnected", {
+    params ["", "_uid"];
+    GVAR(CallService) call ["onDisconnect", [_uid]];
+}];
 
 // Cleanup Event
 [QGVAR(requestRemovePhone), { _this spawn {

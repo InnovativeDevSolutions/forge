@@ -146,7 +146,7 @@ class App extends Component {
      * @returns {HTMLElement} The rendered phone app
      */
     render() {
-        const { currentApp, selectedContact, showModal, showDeleteModal, noteToDelete, eventToDelete } = this.state;
+        const { currentApp, call, selectedContact, showModal, showDeleteModal, noteToDelete, eventToDelete } = this.state;
         const openMessageThread = (contact) => {
             if (!contact || contact.canMessage === false) return;
 
@@ -219,6 +219,13 @@ class App extends Component {
                 // Status bar
                 new StatusBar(),
 
+                // Back to a call from another app
+                call && currentApp !== 'phone' && this.createElement(
+                    'button',
+                    { className: 'call-bar', onClick: () => globalState.setState({ currentApp: 'phone' }) },
+                    'Return to call'
+                ),
+
                 // Main app content
                 this.renderCurrentApp(),
 
@@ -246,12 +253,8 @@ class App extends Component {
                             return;
                         }
 
-                        globalState.setState({
-                            phoneNumber: selectedContact.phone,
-                            showModal: false,
-                            selectedContact: null,
-                            currentApp: 'phone'
-                        });
+                        globalState.setState({ showModal: false, selectedContact: null });
+                        dialNumber(selectedContact.phone);
                     },
                     children: [
                         this.createElement(

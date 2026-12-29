@@ -868,21 +868,16 @@ body::-webkit-scrollbar {
 .phone-dialpad {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1;
     padding: 20px;
     background: var(--bg-primary);
     color: var(--text-primary);
-
-    &.call-active {
-        justify-content: center;
-        text-align: center;
-    }
 }
 
 .phone-display {
     text-align: center;
-    padding: 40px 20px;
-    margin-bottom: 20px;
+    padding: 20px;
+    margin-bottom: 12px;
 }
 
 .phone-number {
@@ -1057,50 +1052,210 @@ body::-webkit-scrollbar {
     }
 }
 
-/* Call Active State */
-.call-info {
-    margin-bottom: 60px;
+/* Phone app: keypad, recents or the current call */
+.phone-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg-primary);
+    color: var(--text-primary);
 }
 
-.call-status {
-    font-size: 18px;
+.phone-tabs {
+    display: flex;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border-color);
+    background: var(--nav-bg);
+}
+
+.phone-tab {
+    flex: 1;
+    padding: 12px 0;
+    border: none;
+    background: none;
     color: var(--text-secondary);
-    margin-bottom: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.active {
+        color: var(--accent-color);
+    }
+}
+
+/* Recent calls */
+.recent-calls {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.recent-calls-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+
+    h2 {
+        font-size: 24px;
+    }
+}
+
+.recent-calls-clear {
+    border: none;
+    background: none;
+    color: var(--accent-color);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.recent-calls-empty {
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.recent-calls-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.recent-call {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 20px;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    background: none;
+    color: var(--text-primary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: var(--bg-secondary);
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &.missed .recent-call-name {
+        color: #ff3b30;
+    }
+}
+
+.recent-call-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.recent-call-name {
+    font-size: 16px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recent-call-detail,
+.recent-call-when {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.recent-call-when {
+    flex-shrink: 0;
+}
+
+/* The current call */
+.call-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 60px 20px 50px;
+    text-align: center;
+}
+
+.call-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    background: var(--border-color);
+    font-size: 36px;
+    font-weight: 600;
+}
+
+.call-name {
+    font-size: 28px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .call-number {
-    font-size: 36px;
-    font-weight: 300;
-    color: var(--text-primary);
-    margin-bottom: 10px;
+    margin-top: 6px;
+    font-size: 16px;
+    color: var(--text-secondary);
 }
 
-.call-duration {
-    font-size: 20px;
+.call-status {
+    margin-top: 16px;
+    font-size: 18px;
     color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.call-screen.active .call-status {
+    color: #34c759;
 }
 
 .call-actions {
     display: flex;
-    justify-content: center;
+    justify-content: space-evenly;
+    min-height: 92px;
 }
 
-.end-call-btn {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    border: none;
-    background: #ff3b30;
-    color: white;
-    font-size: 28px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(255, 59, 48, 0.2);
+.call-button-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 90px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.call-button {
     display: flex;
     align-items: center;
     justify-content: center;
-    position: relative;
-    padding: 0;
+    width: 68px;
+    height: 68px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+
+    &:hover {
+        transform: scale(1.06);
+    }
+
+    &:active {
+        transform: scale(0.94);
+    }
 
     img {
         width: 32px;
@@ -1108,32 +1263,43 @@ body::-webkit-scrollbar {
         filter: brightness(0) invert(1);
     }
 
-    &:hover {
-        background: #ff453a;
-        transform: scale(1.1);
-        box-shadow: 0 6px 16px rgba(255, 59, 48, 0.3);
+    &.end {
+        background: #ff3b30;
     }
 
-    &:active {
-        transform: scale(0.9);
-        background: #ff2d55;
+    &.answer {
+        background: #34c759;
     }
 
-    &::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: linear-gradient(135deg,
-                rgba(255, 255, 255, 0.1) 0%,
-                rgba(255, 255, 255, 0) 40%,
-                rgba(0, 0, 0, 0.05) 100%);
-        border-radius: 50%;
-        opacity: 0.5;
+    &.mute {
+        background: var(--border-color);
+        color: var(--text-primary);
+    }
+
+    &.mute.on {
+        background: var(--text-primary);
+        color: var(--bg-primary);
     }
 }
+
+.call-mic {
+    display: flex;
+}
+
+/* Returns to the call from another app */
+.call-bar {
+    flex-shrink: 0;
+    width: 100%;
+    padding: 8px;
+    border: none;
+    background: #248a3d;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 10;
+}
+
 
 /* ---- ../styles/components/messages.css ---- */
 /* Messages App */

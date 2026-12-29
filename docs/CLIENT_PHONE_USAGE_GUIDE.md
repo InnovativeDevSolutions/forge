@@ -24,6 +24,7 @@ Local utility app state is stored in `profileNamespace`:
 - calendar events
 - world clocks
 - alarms
+- recent calls (the last 50)
 - theme/preferences
 
 ## Phone Repository
@@ -65,6 +66,29 @@ events.
 | `phone::send::message` | Send SMS through server. |
 | `phone::mark::message::read` | Mark message read on server. |
 | `phone::delete::message` | Delete message on server. |
+
+### Calls
+
+| Event | Client behavior |
+| --- | --- |
+| `phone::get::calls` | Send recent calls and the current call to the browser. |
+| `phone::call::dial` | Call the number in `phone`. |
+| `phone::call::answer` | Answer the incoming call. |
+| `phone::call::hangup` | Hang up, cancel or decline. |
+| `phone::call::mute` | Toggle the microphone for the call. |
+| `phone::clear::calls` | Clear recent calls. |
+| `phone::typing` | A text field was entered or left (`active`). |
+
+`GVAR(CallService)` follows the call and sends it to the page with
+`updateCall`, `endCall` and `loadRecentCalls`. While the phone is put away,
+`fnc_updateCallPopup` shows the call at the top of the screen. Ringing follows
+the phone's `sound` setting.
+
+`GVAR(CallVoice)` (`fnc_initCallVoice.sqf`) is the voice side, using Arma's own
+voice chat. To support another voice mod, create an object with the same
+methods: `connect`, `disconnect`, `setMuted` and `update`.
+
+The call sounds are made by `tools/make-phone-sounds.py`.
 
 ### Email
 

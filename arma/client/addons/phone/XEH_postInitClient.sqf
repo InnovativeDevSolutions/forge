@@ -10,6 +10,12 @@ if !(IN_MISSION) exitWith {};
 }] call CFUNC(waitUntilAndExecute);
 
 if (isNil QGVAR(PhoneRepository)) then { [] call FUNC(initRepository); true };
+if (isNil QGVAR(CallService)) then { [] call FUNC(initCallService); true };
+
+[QGVAR(responseCall), {
+    params [["_payload", createHashMap, [createHashMap]]];
+    GVAR(CallService) call ["onServerState", [_payload]];
+}] call CFUNC(addEventHandler);
 
 [QGVAR(initPhone), {
     GVAR(PhoneRepository) call ["init", []];
