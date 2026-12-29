@@ -30,8 +30,9 @@ life state, phone number, email, organization, and holster state.
   Field Commander text messages, and a `$2,000` starting credit in their bank
   account.
 - Hot actor reads are migrated and hydrated before use.
-- `saveHotState` in the main addon snapshots and saves actor state on player
-  disconnect and mission end.
+- `saveHotState` in the main addon snapshots and saves actor state on autosave,
+  on disconnect, when a host opens the pause menu, and at mission end. See "Hot
+  State Flush" in the [main README](../main/README.md).
 
 ## Starting Equipment
 Missions can include `CfgStartingEquipment.hpp` from `description.ext` to

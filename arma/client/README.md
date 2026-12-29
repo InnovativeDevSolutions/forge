@@ -29,6 +29,7 @@ state and persistence.
 - `compat_tfar`: loads only with TFAR; stops it replacing the player's saved watch
 - `garage`: vehicle storage and virtual garage UI
 - `locker`: locker and virtual arsenal repositories
+- `mission_setup`: optional setup screen for generated missions
 - `notifications`: notification HUD and sounds
 - `org`: organization portal, an app on the tablet
 - `chat`: global chat, an app on the tablet

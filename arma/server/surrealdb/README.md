@@ -1,13 +1,18 @@
 # Forge Host SurrealDB Working Directory
 
-This folder is the working directory Forge Host uses for its managed local
-SurrealDB process (`[surrealdb]` in `bin/host/config.example.toml`). The
-database files (`forge.db/`) are gitignored.
+Forge Host uses this folder for the SurrealDB it runs itself (`[surrealdb]` in
+`bin/host/config.example.toml`). The database files (`forge.db/`) are
+gitignored.
 
-The Arma server extension no longer connects to SurrealDB. Durable data goes
-through forge-webapi, which runs its own SurrealDB in its `docker compose`
-stack. See [forge-webapi Setup](../../../docs/forge-webapi-setup.md).
+Whether it is used depends on how Forge Host runs forge-webapi (`[webapi]
+mode`):
 
-Forge Host does not manage forge-webapi yet, so a SurrealDB started from this
-folder is not used by Forge persistence. The extension reads only the `[api]`
-section of `config.toml`.
+| Mode | Database |
+| --- | --- |
+| `local` | The one in this folder. Forge Host starts it, then forge-webapi. |
+| `docker` | The one in forge-webapi's own `docker compose` stack. This folder is not used. |
+| `external` | Whatever that forge-webapi uses. This folder is not used. |
+
+The Arma server extension never connects to SurrealDB. It only talks to
+forge-webapi, using the `[api]` section of `config.toml`. See
+[forge-webapi Setup](../../../docs/forge-webapi-setup.md).

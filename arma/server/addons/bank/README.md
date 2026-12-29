@@ -35,8 +35,9 @@ server addons.
 - save hot bank state to durable storage
 
 ## Runtime Notes
-`forge_server_main_fnc_saveHotState` saves bank hot state on disconnect and
-mission shutdown. Store checkout and task rewards use this addon for
+`forge_server_main_fnc_saveHotState` saves bank hot state on autosave, on
+disconnect, when a host opens the pause menu, and at mission end (see "Hot
+State Flush" in the [main README](../main/README.md)). Store checkout and task rewards use this addon for
 authoritative player balance changes.
 
 Account syncs and notifications route through the event bus:

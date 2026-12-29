@@ -26,7 +26,8 @@ validation, synchronization, and save calls.
 
 ## Runtime Notes
 `forge_server_main_fnc_saveHotState` saves both `LockerStore` and `VAStore` on
-disconnect and mission shutdown. Store checkout and task rewards can grant
+autosave, on disconnect, when a host opens the pause menu, and at mission end
+(see "Hot State Flush" in the [main README](../main/README.md)). Store checkout and task rewards can grant
 assets into organization-owned storage through the org addon.
 
 Locker listens for sync events through the event bus:

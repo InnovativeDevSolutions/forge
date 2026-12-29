@@ -38,7 +38,7 @@ Game systems should call the domain APIs instead of raw database operations:
 - `transport:*`
 
 Large request and response payloads are routed through the transport layer when
-needed by `forge_server_addons_extension_fnc_extCall`.
+needed by `forge_server_extension_fnc_extCall`.
 
 ## Module Guides
 
