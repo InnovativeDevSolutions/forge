@@ -80,7 +80,7 @@
                 return false;
             }
 
-            if (getters.isProtectedMember(member)) {
+            if (getters.isCurrentMember(member)) {
                 return false;
             }
 

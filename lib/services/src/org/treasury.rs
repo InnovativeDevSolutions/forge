@@ -63,7 +63,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                 outstanding_principal: 0.0,
                 interest_rate: DEFAULT_CREDIT_LINE_INTEREST_RATE,
                 amount_due: 0.0,
-                amount: 0.0,
             });
         credit_line.normalize();
 
@@ -79,7 +78,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         credit_line.name = member_name.clone();
         credit_line.approved_amount = next_reserved_amount;
         credit_line.available_amount = next_reserved_amount;
-        credit_line.amount = next_reserved_amount;
         if credit_line.interest_rate <= 0.0 {
             credit_line.interest_rate = DEFAULT_CREDIT_LINE_INTEREST_RATE;
         }
@@ -155,7 +153,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                             outstanding_principal: 0.0,
                             interest_rate: DEFAULT_CREDIT_LINE_INTEREST_RATE,
                             amount_due: 0.0,
-                            amount: 0.0,
                         });
                     credit_line.normalize();
                     credit_line.uid = context.requester_uid.clone();
@@ -167,7 +164,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                         round_currency(credit_line.outstanding_principal + charged_amount);
                     credit_line.amount_due =
                         round_currency(credit_line.amount_due + charged_amount);
-                    credit_line.amount = credit_line.available_amount;
                     org.credit_lines
                         .insert(context.requester_uid.clone(), credit_line);
                 }
@@ -210,7 +206,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                 credit_line.amount_due = round_currency(
                     credit_line.amount_due + (charged_amount * (1.0 + credit_line.interest_rate)),
                 );
-                credit_line.amount = credit_line.available_amount;
                 org.credit_lines
                     .insert(context.requester_uid.clone(), credit_line);
                 self.repository.save(&org)?;
@@ -271,7 +266,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         if credit_line.amount_due <= 0.0 {
             credit_line.amount_due = 0.0;
         }
-        credit_line.amount = credit_line.available_amount;
 
         org.funds = round_currency(org.funds + paid_amount);
         org.credit_lines

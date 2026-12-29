@@ -21,8 +21,8 @@
  * - EmailStore (for email functionality)
  * - ContactStore (for contact management)
  *
- * Phone runtime state is owned by the extension. SQF stores are bridge objects
- * that preserve the legacy event-facing API.
+ * Phone runtime state is owned by the extension. The SQF stores pass events on
+ * to it.
  */
 
 // Initialize the sub-stores

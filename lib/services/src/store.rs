@@ -484,7 +484,6 @@ where
                             credit_line.amount_due
                                 + (charged_total * (1.0 + credit_line.interest_rate)),
                         );
-                        credit_line.amount = credit_line.available_amount;
                         org_patch.insert("credit_lines".to_string(), json!(org.credit_lines));
                     }
                     _ => unreachable!(),

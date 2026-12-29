@@ -138,17 +138,6 @@
             return "";
         }
 
-        // The owner is separate from members; this only matches a
-        // legacy roster row for the owner, by UID.
-        isOwnerMember(member) {
-            const memberUid = this.getMemberUid(member).trim().toLowerCase();
-            const ownerUid = String(portalData.org.ownerUid || "")
-                .trim()
-                .toLowerCase();
-
-            return Boolean(memberUid && ownerUid && memberUid === ownerUid);
-        }
-
         getOwner() {
             const uid = String(portalData.org.ownerUid || "").trim();
             const name = String(portalData.org.owner || "").trim();
@@ -156,13 +145,6 @@
                 return null;
             }
             return { uid, name: name || "Unknown Owner" };
-        }
-
-        // Members excluding any legacy owner row; owner not counted.
-        getRosterMembers(members) {
-            return (members || []).filter(
-                (member) => !this.isOwnerMember(member),
-            );
         }
 
         // A member or the owner, by UID: someone who can be paid.
@@ -175,10 +157,7 @@
 
         // Payroll pays members plus the owner.
         getPayrollRecipientCount(members) {
-            return (
-                this.getRosterMembers(members).length +
-                (this.getOwner() ? 1 : 0)
-            );
+            return (members || []).length + (this.getOwner() ? 1 : 0);
         }
 
         isCurrentMember(member) {
@@ -197,10 +176,6 @@
                     .trim()
                     .toLowerCase()
             );
-        }
-
-        isProtectedMember(member) {
-            return this.isOwnerMember(member) || this.isCurrentMember(member);
         }
     }
 

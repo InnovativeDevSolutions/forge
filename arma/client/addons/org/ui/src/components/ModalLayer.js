@@ -56,8 +56,8 @@
         const owner = getters.getOwner();
         const options = [
             ...(owner ? [owner] : []),
-            ...getters
-                .getRosterMembers(store.getMembers())
+            ...store
+                .getMembers()
                 .filter((member) => getters.getMemberUid(member)),
         ];
 
@@ -305,7 +305,7 @@
                     h(
                         "p",
                         null,
-                        `This removes ${name} for all ${getters.getRosterMembers(store.getMembers()).length} members and can't be undone.`,
+                        `This removes ${name} for all ${store.getMembers().length} members and can't be undone.`,
                     ),
                     field(
                         "Type the organization name to confirm",

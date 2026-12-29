@@ -179,17 +179,9 @@ fn register_org_does_not_add_owner_as_member() {
 }
 
 #[test]
-fn ensure_member_skips_owner_and_drops_legacy_owner_row() {
+fn ensure_member_does_not_add_the_owner() {
     let hot_repository = InMemoryOrgHotRepository::new();
-    let mut org = test_hot_org();
-    org.members.insert(
-        "owner".to_string(),
-        MemberSummary {
-            uid: "owner".to_string(),
-            name: "Olivia Owner".to_string(),
-        },
-    );
-    hot_repository.save(&org).unwrap();
+    hot_repository.save(&test_hot_org()).unwrap();
     let service = test_service(hot_repository);
 
     let result = service
@@ -202,6 +194,47 @@ fn ensure_member_skips_owner_and_drops_legacy_owner_row() {
 
     assert!(!result.members.contains_key("owner"));
     assert!(result.members.contains_key("member"));
+}
+
+#[test]
+fn disbanding_moves_members_and_the_owner_to_default() {
+    let hot_repository = InMemoryOrgHotRepository::new();
+    hot_repository.save(&test_hot_org()).unwrap();
+    let mut default_org = test_hot_org();
+    default_org.id = "default".to_string();
+    default_org.owner = "server".to_string();
+    default_org.members.clear();
+    hot_repository.save(&default_org).unwrap();
+    let service = test_service(hot_repository);
+
+    let result = service
+        .disband_org(OrgLeaveContext {
+            requester_uid: "owner".to_string(),
+            requester_name: "Olivia Owner".to_string(),
+            org_id: "org".to_string(),
+        })
+        .unwrap();
+
+    assert_eq!(result.members.len(), 2);
+    let default_org = service.get_org("default".to_string()).unwrap();
+    assert_eq!(default_org.members["owner"].name, "Olivia Owner");
+    assert!(default_org.members.contains_key("member"));
+}
+
+// The test repository has no stored orgs, so reading from it would fail.
+#[test]
+fn an_org_without_members_is_read_from_memory() {
+    let hot_repository = InMemoryOrgHotRepository::new();
+    let mut org = test_hot_org();
+    org.members.clear();
+    hot_repository.save(&org).unwrap();
+
+    let loaded = test_service(hot_repository)
+        .get_org("org".to_string())
+        .unwrap();
+
+    assert_eq!(loaded.funds, 500.0);
+    assert!(loaded.members.is_empty());
 }
 
 #[test]

@@ -516,10 +516,7 @@ function updateAvailableActions(actionList) {
     render();
 }
 
-// Kept for compatibility with older callers.
-const handleGetActionsResponse = updateAvailableActions;
 window.updateAvailableActions = updateAvailableActions;
-window.handleGetActionsResponse = handleGetActionsResponse;
 
 //=============================================================================
 // #region INITIALIZATION

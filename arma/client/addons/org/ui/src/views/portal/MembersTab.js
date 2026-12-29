@@ -67,7 +67,7 @@
     }
 
     function membersTab() {
-        const members = getters.getRosterMembers(store.getMembers());
+        const members = store.getMembers();
         const owner = getters.getOwner();
         const invites = store.getPendingInvites();
         const canManage = getters.canManageMembers();
@@ -158,8 +158,7 @@
             const name = getters.getMemberName(member);
             const uid = getters.getMemberUid(member);
             const line = creditFor(member);
-            const isOwner = getters.isOwnerMember(member);
-            const isProtected = getters.isProtectedMember(member);
+            const isSelf = getters.isCurrentMember(member);
 
             return h(
                 "div",
@@ -169,7 +168,7 @@
                     "span",
                     { className: "org-grow" },
                     h("strong", null, name),
-                    getters.isCurrentMember(member)
+                    isSelf
                         ? h(
                               "span",
                               { className: "org-muted org-small" },
@@ -184,11 +183,7 @@
                           )
                         : null,
                 ),
-                h(
-                    "span",
-                    { className: "org-pill" + (isOwner ? "" : " is-ok") },
-                    isOwner ? "Owner" : "Member",
-                ),
+                h("span", { className: "org-pill is-ok" }, "Member"),
                 h(
                     "span",
                     {
@@ -229,7 +224,7 @@
                                     ui.icon("credit"),
                                 )
                               : null,
-                          canManage && !isProtected
+                          canManage && !isSelf
                               ? h(
                                     "button",
                                     {
