@@ -83,13 +83,6 @@
             },
             emit,
             host,
-            installCompatibility(name) {
-                if (name) {
-                    global[name] = globalBridge;
-                }
-
-                return api;
-            },
             off(eventName, listener) {
                 const eventListeners = listeners.get(eventName);
                 if (!eventListeners) {

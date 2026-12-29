@@ -253,10 +253,7 @@ GVAR(StandingService) = createHashMapObject [[
             createHashMap
         };
 
-        private _members = _org getOrDefault ["members", createHashMap];
-        if (_members isEqualType createHashMap) then {
-            [keys _members, createHashMapFromArray [["standings", +_standings]]] call GVAR(RequestOrgSync);
-        };
+        [GVAR(OrgStore) call ["getSyncUids", [_org]], createHashMapFromArray [["standings", +_standings]]] call GVAR(RequestOrgSync);
 
         if (_save && { (GVAR(OrgStore) call ["saveById", [_orgID]]) isEqualTo createHashMap }) then {
             ["ERROR", format ["Standings for organization %1 changed, but the durable save failed.", _orgID]] call EFUNC(common,log);

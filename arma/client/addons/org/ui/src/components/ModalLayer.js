@@ -50,15 +50,16 @@
         });
     }
 
-    // Members other than the owner, for transfers and credit lines.
+    // Members plus the owner (separate from members, but can receive
+    // funds and hold a credit line), for transfers and credit lines.
     function memberSelect(id, selectedUid) {
-        const options = store
-            .getMembers()
-            .filter(
-                (member) =>
-                    getters.getMemberUid(member) &&
-                    !getters.isOwnerMember(member),
-            );
+        const owner = getters.getOwner();
+        const options = [
+            ...(owner ? [owner] : []),
+            ...store
+                .getMembers()
+                .filter((member) => getters.getMemberUid(member)),
+        ];
 
         return h(
             "select",
@@ -85,7 +86,7 @@
 
     const DIALOGS = {
         payroll() {
-            const count = store.getMembers().length;
+            const count = getters.getPayrollRecipientCount(store.getMembers());
             const updateTotal = () => {
                 const el = document.getElementById("org-payroll-total");
                 if (el) {
@@ -101,10 +102,10 @@
                     h(
                         "p",
                         null,
-                        "Pays the same amount to every member, including you.",
+                        "Pays the same amount to every member and the owner.",
                     ),
                     field(
-                        "Amount per member",
+                        "Amount per person",
                         amountInput("org-payroll-amount", "1500", updateTotal),
                     ),
                     h(
@@ -113,12 +114,12 @@
                         h(
                             "span",
                             null,
-                            `${count} ${count === 1 ? "member" : "members"}`,
+                            `${count} ${count === 1 ? "person" : "people"}`,
                         ),
                         h("strong", { id: "org-payroll-total" }, ui.money(0)),
                     ),
                 ],
-                confirm: "Pay members",
+                confirm: "Run payroll",
                 submit() {
                     const each = amount("org-payroll-amount");
                     if (each <= 0) {

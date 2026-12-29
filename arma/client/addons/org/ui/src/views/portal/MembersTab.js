@@ -68,16 +68,97 @@
 
     function membersTab() {
         const members = store.getMembers();
+        const owner = getters.getOwner();
         const invites = store.getPendingInvites();
         const canManage = getters.canManageMembers();
         const canPay = getters.canManageTreasury();
+
+        const ownerRow = owner
+            ? (() => {
+                  const line = creditFor(owner);
+                  return h(
+                      "div",
+                      { className: "org-row" },
+                      h(
+                          "span",
+                          { className: "org-avatar" },
+                          ui.initials(owner.name),
+                      ),
+                      h(
+                          "span",
+                          { className: "org-grow" },
+                          h("strong", null, owner.name),
+                          getters.isOrgOwner()
+                              ? h(
+                                    "span",
+                                    { className: "org-muted org-small" },
+                                    " (you)",
+                                )
+                              : null,
+                          h(
+                              "div",
+                              { className: "org-muted org-small org-num" },
+                              owner.uid,
+                          ),
+                      ),
+                      h("span", { className: "org-pill" }, "Owner"),
+                      h(
+                          "span",
+                          {
+                              className: "org-col org-muted org-small",
+                              style: { width: "170px" },
+                          },
+                          line
+                              ? `Credit ${ui.money(line.availableAmount)} of ${ui.money(creditLimit(line))}`
+                              : "No credit line",
+                      ),
+                      canManage || canPay
+                          ? h(
+                                "span",
+                                { className: "org-row-actions" },
+                                canPay
+                                    ? h(
+                                          "button",
+                                          {
+                                              type: "button",
+                                              className: "org-icon-btn",
+                                              title: `Send funds to ${owner.name}`,
+                                              onClick: () =>
+                                                  actions.openModal(
+                                                      "transfer",
+                                                      owner.uid,
+                                                  ),
+                                          },
+                                          ui.icon("send"),
+                                      )
+                                    : null,
+                                canPay
+                                    ? h(
+                                          "button",
+                                          {
+                                              type: "button",
+                                              className: "org-icon-btn",
+                                              title: `Credit line for ${owner.name}`,
+                                              onClick: () =>
+                                                  actions.openModal(
+                                                      "credit",
+                                                      owner.uid,
+                                                  ),
+                                          },
+                                          ui.icon("credit"),
+                                      )
+                                    : null,
+                            )
+                          : null,
+                  );
+              })()
+            : null;
 
         const rows = members.map((member) => {
             const name = getters.getMemberName(member);
             const uid = getters.getMemberUid(member);
             const line = creditFor(member);
-            const isOwner = getters.isOwnerMember(member);
-            const isProtected = getters.isProtectedMember(member);
+            const isSelf = getters.isCurrentMember(member);
 
             return h(
                 "div",
@@ -87,7 +168,7 @@
                     "span",
                     { className: "org-grow" },
                     h("strong", null, name),
-                    getters.isCurrentMember(member)
+                    isSelf
                         ? h(
                               "span",
                               { className: "org-muted org-small" },
@@ -102,11 +183,7 @@
                           )
                         : null,
                 ),
-                h(
-                    "span",
-                    { className: "org-pill" + (isOwner ? "" : " is-ok") },
-                    isOwner ? "Owner" : "Member",
-                ),
+                h("span", { className: "org-pill is-ok" }, "Member"),
                 h(
                     "span",
                     {
@@ -147,7 +224,7 @@
                                     ui.icon("credit"),
                                 )
                               : null,
-                          canManage && !isProtected
+                          canManage && !isSelf
                               ? h(
                                     "button",
                                     {
@@ -195,7 +272,9 @@
                     h(
                         "div",
                         { className: "org-list" },
-                        ...(rows.length ? rows : [ui.empty("No members.")]),
+                        ...(ownerRow || rows.length
+                            ? [ownerRow, ...rows].filter(Boolean)
+                            : [ui.empty("No members.")]),
                     ),
                 ),
                 invitationsCard(invites),

@@ -14,6 +14,7 @@ state and persistence.
   uses the vanilla arsenal and fuel is not billed)
 - Forge Server running the matching server-side addons
 - Optional: AIO - Arma Inventory Overhaul, supported by `compat_aio`
+- Optional: TFAR, supported by `compat_tfar`
 
 ## Addons
 - `main`: shared client mod config and macros
@@ -25,6 +26,7 @@ state and persistence.
 - `compat_ace`: loads only with ACE; ACE arsenal, weapon select and refuel
   billing
 - `compat_aio`: loads only with AIO; keeps lockers working with its inventory
+- `compat_tfar`: loads only with TFAR; stops it replacing the player's saved watch
 - `garage`: vehicle storage and virtual garage UI
 - `locker`: locker and virtual arsenal repositories
 - `notifications`: notification HUD and sounds

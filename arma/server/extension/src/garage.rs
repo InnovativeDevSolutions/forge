@@ -9,7 +9,7 @@ use forge_services::{GarageHotStateService, GarageService};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::helpers::resolve_uid;
 use crate::log::log;
 use crate::storage::ApiGarageRepository;
@@ -109,7 +109,7 @@ pub(crate) fn save_hot_garage(call_context: CallContext, key: String) -> String 
 
     match HOT_GARAGE_SERVICE.get_garage(resolved_uid.clone()) {
         Ok(garage) => {
-            enqueue_persistence_task("garage", move || {
+            enqueue_save("garage", &resolved_uid.clone(), move || {
                 HOT_GARAGE_SERVICE.save_garage(resolved_uid).map(|_| ())
             });
             serialize_hot_vehicles(garage)
@@ -169,7 +169,7 @@ pub(crate) fn add_hot_vehicle(call_context: CallContext, key: String, json_data:
         hit_points_json,
     ) {
         Ok(garage) => {
-            enqueue_persistence_task("garage", move || {
+            enqueue_save("garage", &resolved_uid.clone(), move || {
                 HOT_GARAGE_SERVICE.save_garage(resolved_uid).map(|_| ())
             });
             serialize_hot_vehicles(garage)
@@ -200,7 +200,7 @@ pub(crate) fn remove_hot_vehicle(
 
     match HOT_GARAGE_SERVICE.remove_vehicle(resolved_uid.clone(), plate) {
         Ok(garage) => {
-            enqueue_persistence_task("garage", move || {
+            enqueue_save("garage", &resolved_uid.clone(), move || {
                 HOT_GARAGE_SERVICE.save_garage(resolved_uid).map(|_| ())
             });
             serialize_hot_vehicles(garage)

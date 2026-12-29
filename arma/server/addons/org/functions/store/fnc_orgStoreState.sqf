@@ -90,11 +90,11 @@ createHashMapFromArray [
 
         if !(_org isEqualType createHashMap) exitWith { createHashMap };
 
-        private _migratedOrg = GVAR(OrgModel) call ["migrate", [+_org]];
-        private _orgID = _migratedOrg getOrDefault ["id", ""];
+        private _filledOrg = GVAR(OrgModel) call ["fillDefaults", [+_org]];
+        private _orgID = _filledOrg getOrDefault ["id", ""];
         if (_orgID isEqualTo "") exitWith { createHashMap };
 
-        _migratedOrg
+        _filledOrg
     }],
     ["loadHotOrg", compileFinal {
         params [["_orgID", "", [""]], ["_initialize", false, [false]]];

@@ -259,7 +259,8 @@ Default organization:
 
 Player-owned organizations:
 
-- The player who created the organization is its owner or CEO.
+- The player who created the organization is its owner or CEO. The owner is not
+  counted as a member, but is paid by payroll and can have a credit line.
 - The owner can administer the organization, including treasury and roster
   actions exposed by the organization interface.
 - Organization owners can invite players, manage members, assign credit lines,

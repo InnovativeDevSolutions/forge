@@ -37,19 +37,10 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         let json_data = serde_json::to_string(&org)
             .map_err(|error| format!("Failed to serialize org: {}", error))?;
         let persisted_org = self.service.create_org(context.org_id.clone(), json_data)?;
-        let mut hot_org =
+        // The owner is separate from members (Dec 26, 2026): registering
+        // does not put the owner on the roster.
+        let hot_org =
             HotOrgRecord::from_parts(persisted_org, HashMap::new(), HashMap::new(), Vec::new());
-        hot_org.members.insert(
-            context.requester_uid.clone(),
-            MemberSummary {
-                uid: context.requester_uid.clone(),
-                name: if context.requester_name.trim().is_empty() {
-                    "Unknown".to_string()
-                } else {
-                    context.requester_name
-                },
-            },
-        );
         self.repository.save(&hot_org)?;
 
         if context.existing_org_id.eq_ignore_ascii_case("default") {
@@ -71,6 +62,11 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
 
         let mut org = self.get_org(context.org_id)?;
+        if org.owner == context.member_uid {
+            // The owner is separate from members: never added to the
+            // roster.
+            return Ok(org);
+        }
         let member_name = if context.member_name.trim().is_empty() {
             "Unknown".to_string()
         } else {
@@ -140,6 +136,9 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
         if context.target_uid == context.requester_uid {
             return Err("You cannot invite yourself to the organization.".to_string());
+        }
+        if org.owner == context.target_uid {
+            return Err("Selected player already owns this organization.".to_string());
         }
         if org.members.contains_key(&context.target_uid) {
             return Err("Selected player is already a member of this organization.".to_string());
@@ -336,45 +335,37 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         let org_name = org.name.clone();
         let mut default_org = self.init_org("default".to_string())?;
         let mut member_results = Vec::new();
-        let mut seen = HashSet::new();
 
         for (member_uid, member) in &org.members {
-            if seen.insert(member_uid.clone()) {
-                default_org
-                    .members
-                    .insert(member_uid.clone(), member.clone());
-                member_results.push(OrgDisbandMemberResult {
-                    uid: member_uid.clone(),
-                    requester: member_uid == &context.requester_uid,
-                    actor_organization: "default".to_string(),
-                    message: if member_uid == &context.requester_uid {
-                        format!("Your organization, {}, has been disbanded.", org_name)
-                    } else {
-                        format!("{} has been disbanded.", org_name)
-                    },
-                });
-            }
-        }
-
-        if seen.insert(context.requester_uid.clone()) {
-            default_org.members.insert(
-                context.requester_uid.clone(),
-                MemberSummary {
-                    uid: context.requester_uid.clone(),
-                    name: if context.requester_name.trim().is_empty() {
-                        "Unknown".to_string()
-                    } else {
-                        context.requester_name
-                    },
-                },
-            );
+            default_org
+                .members
+                .insert(member_uid.clone(), member.clone());
             member_results.push(OrgDisbandMemberResult {
-                uid: context.requester_uid,
-                requester: true,
+                uid: member_uid.clone(),
+                requester: false,
                 actor_organization: "default".to_string(),
-                message: format!("Your organization, {}, has been disbanded.", org_name),
+                message: format!("{} has been disbanded.", org_name),
             });
         }
+
+        // The owner is not on the member list.
+        default_org.members.insert(
+            context.requester_uid.clone(),
+            MemberSummary {
+                uid: context.requester_uid.clone(),
+                name: if context.requester_name.trim().is_empty() {
+                    "Unknown".to_string()
+                } else {
+                    context.requester_name
+                },
+            },
+        );
+        member_results.push(OrgDisbandMemberResult {
+            uid: context.requester_uid,
+            requester: true,
+            actor_organization: "default".to_string(),
+            message: format!("Your organization, {}, has been disbanded.", org_name),
+        });
 
         self.repository.save(&default_org)?;
         self.service.delete_org(context.org_id.clone())?;

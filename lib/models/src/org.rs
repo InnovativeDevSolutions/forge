@@ -23,8 +23,6 @@ pub struct CreditLineSummary {
     pub interest_rate: f64,
     #[serde(default)]
     pub amount_due: f64,
-    #[serde(default)]
-    pub amount: f64,
 }
 
 fn default_credit_line_interest_rate() -> f64 {
@@ -184,6 +182,8 @@ pub struct OrgCreditLineContext {
 #[serde(rename_all = "camelCase")]
 pub struct OrgCheckoutContext {
     pub requester_uid: String,
+    #[serde(default)]
+    pub requester_name: String,
     pub org_id: String,
     pub requester_is_default_org_ceo: bool,
     #[serde(default)]
@@ -347,7 +347,6 @@ impl Org {
                 || credit_line.available_amount < 0.0
                 || credit_line.outstanding_principal < 0.0
                 || credit_line.amount_due < 0.0
-                || credit_line.amount < 0.0
             {
                 return Err(OrgValidationError::NegativeCreditLine(
                     resolved_uid.to_string(),
@@ -411,32 +410,14 @@ impl HotOrgRecord {
 
 impl CreditLineSummary {
     pub fn normalize(&mut self) {
-        let legacy_amount = round_currency(self.amount);
-
         self.approved_amount = round_currency(self.approved_amount);
         self.available_amount = round_currency(self.available_amount);
         self.outstanding_principal = round_currency(self.outstanding_principal);
         self.amount_due = round_currency(self.amount_due);
 
-        if self.approved_amount <= 0.0 && self.available_amount <= 0.0 && legacy_amount > 0.0 {
-            self.approved_amount = legacy_amount;
-            self.available_amount = legacy_amount;
-        } else if self.approved_amount <= 0.0 && self.available_amount > 0.0 {
-            self.approved_amount = self.available_amount;
-        } else if self.available_amount <= 0.0 && self.approved_amount > 0.0 {
-            self.available_amount = self.approved_amount;
-        }
-
         if self.interest_rate <= 0.0 {
             self.interest_rate = DEFAULT_CREDIT_LINE_INTEREST_RATE;
         }
-
-        if self.amount_due <= 0.0 && self.outstanding_principal > 0.0 {
-            self.amount_due =
-                round_currency(self.outstanding_principal * (1.0 + self.interest_rate));
-        }
-
-        self.amount = self.available_amount;
     }
 }
 

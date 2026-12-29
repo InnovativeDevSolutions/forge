@@ -30,6 +30,8 @@ Built and deployed, but not yet tried in Arma:
   after 30 seconds of ringing; the popup's text fits at other resolutions and
   UI sizes. (Answering, the keys and push to talk were tried alone with a
   simulated call and work.)
+- ATAK items with AIO - Arma Inventory Overhaul: move a phone in and out of a
+  shared crate on a dedicated server. (Works in a hosted game.)
 - Async: a new player joining (fresh database), creating an organization
   (and a double click on create), disbanding one, and the registration fee
   refund when creation fails.

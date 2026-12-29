@@ -204,13 +204,11 @@ impl<R: VGarageRepository, H: VGarageHotRepository> VGarageHotStateService<R, H>
             .repository
             .get(uid)?
             .ok_or_else(|| format!("No garage found for player '{}'", uid))?;
-        let saved = if self.service.garage_exists(uid)? {
-            self.service.update_garage(uid, &garage)?
-        } else {
-            self.service.create_garage(uid)?
-        };
-        self.repository.save(&saved, uid)?;
-        Ok(saved)
+        if !self.service.garage_exists(uid)? {
+            self.service.create_garage(uid)?;
+        }
+        // Memory is left alone: it may have changed while this was writing.
+        self.service.update_garage(uid, &garage)
     }
 
     pub fn add_garage(

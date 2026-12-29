@@ -29,26 +29,31 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         _org
     }],
     ["resolveOwnerName", compileFinal {
-        params [["_ownerUid", "", [""]], ["_uid", "", [""]], ["_playerName", "", [""]], ["_membersRaw", createHashMap, [createHashMap]]];
+        params [["_ownerUid", "", [""]], ["_uid", "", [""]], ["_playerName", "", [""]]];
 
         private _ownerName = ["", "Server"] select (toLowerANSI _ownerUid isEqualTo "server");
-        {
-            private _memberData = _y;
-            private _memberUid = _memberData getOrDefault ["uid", ""];
-            if (_memberUid isEqualTo _ownerUid && { _ownerName isEqualTo "" }) exitWith {
-                _ownerName = _memberData getOrDefault ["name", "Unknown"];
-            };
-        } forEach _membersRaw;
-
         if (_ownerName isEqualTo "" && { _ownerUid isEqualTo _uid }) then { _ownerName = _playerName; };
+        // The owner is separate from members, so resolve the name from
+        // the online player or their actor record instead of the roster.
+        if (_ownerName isEqualTo "" && { _ownerUid isNotEqualTo "" }) then {
+            private _ownerPlayer = [_ownerUid] call EFUNC(common,getPlayer);
+            if (_ownerPlayer isNotEqualTo objNull) then {
+                _ownerName = name _ownerPlayer;
+            } else {
+                private _ownerActor = EGVAR(actor,ActorStore) call ["load", [_ownerUid]];
+                if (_ownerActor isEqualType createHashMap) then {
+                    _ownerName = _ownerActor getOrDefault ["name", ""];
+                    if (toLowerANSI _ownerName isEqualTo "unknown") then { _ownerName = ""; };
+                };
+            };
+        };
         if (_ownerName isEqualTo "" && { _ownerUid isNotEqualTo "" }) then { _ownerName = "Unknown Owner"; };
         if !(_ownerName isEqualType "") then { _ownerName = str _ownerName; };
         _ownerName
     }],
     ["buildMembersList", compileFinal {
-        params [["_membersRaw", createHashMap, [createHashMap]], ["_uid", "", [""]], ["_ownerUid", "", [""]]];
+        params [["_membersRaw", createHashMap, [createHashMap]]];
 
-        private _sessionRole = "Member";
         private _membersList = [];
 
         {
@@ -56,19 +61,13 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
             private _memberName = _memberData getOrDefault ["name", "Unknown"];
             private _memberUid = _memberData getOrDefault ["uid", ""];
 
-            if (_memberUid isEqualTo _uid) then { _sessionRole = "Member"; };
-            if (_memberUid isEqualTo _ownerUid) then { _sessionRole = ["Member", "Leader"] select (_ownerUid isEqualTo _uid); };
-
             _membersList pushBack [
                 ["uid", _memberUid],
                 ["name", _memberName]
             ];
         } forEach _membersRaw;
 
-        createHashMapFromArray [
-            ["members", _membersList],
-            ["sessionRole", _sessionRole]
-        ]
+        _membersList
     }],
     ["resolveDisplayName", compileFinal {
         params [["_className", "", [""]], ["_configRoots", [], [[]]]];
@@ -153,19 +152,14 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         private _creditLinesList = [];
         {
             private _creditLineData = _y;
-            private _availableAmount = _creditLineData getOrDefault [
-                "available_amount",
-                _creditLineData getOrDefault ["amount", 0]
-            ];
             _creditLinesList pushBack [
                 ["uid", _creditLineData getOrDefault ["uid", _x]],
                 ["member", _creditLineData getOrDefault ["name", "Unknown Member"]],
-                ["approvedAmount", _creditLineData getOrDefault ["approved_amount", _availableAmount]],
-                ["availableAmount", _availableAmount],
+                ["approvedAmount", _creditLineData getOrDefault ["approved_amount", 0]],
+                ["availableAmount", _creditLineData getOrDefault ["available_amount", 0]],
                 ["outstandingPrincipal", _creditLineData getOrDefault ["outstanding_principal", 0]],
                 ["interestRate", _creditLineData getOrDefault ["interest_rate", 0.1]],
-                ["amountDue", _creditLineData getOrDefault ["amount_due", 0]],
-                ["amount", _availableAmount]
+                ["amountDue", _creditLineData getOrDefault ["amount_due", 0]]
             ];
         } forEach _creditLinesRaw;
 
@@ -266,11 +260,8 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         private _playerName = name _player;
         private _playerVar = vehicleVarName _player;
         private _sessionIsCeo = _isDefaultOrg && { _playerVar isEqualTo "ceo" };
-        private _memberShape = _self call ["buildMembersList", [_membersRaw, _uid, _ownerUid]];
-        private _sessionRole = _memberShape getOrDefault ["sessionRole", "Member"];
-        private _ownerName = _self call ["resolveOwnerName", [_ownerUid, _uid, _playerName, _membersRaw]];
-
-        if (_ownerUid isEqualTo _uid) then { _sessionRole = "Leader"; };
+        private _sessionRole = ["Member", "Leader"] select (_ownerUid isEqualTo _uid);
+        private _ownerName = _self call ["resolveOwnerName", [_ownerUid, _uid, _playerName]];
 
         createHashMapFromArray [
             ["session", createHashMapFromArray [
@@ -291,7 +282,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
                 ["reputation", _reputation],
                 ["standings", _self call ["buildStandingsList", [_id]]],
                 ["creditLines", _self call ["buildCreditLinesList", [_creditLinesRaw]]],
-                ["members", _memberShape getOrDefault ["members", []]],
+                ["members", _self call ["buildMembersList", [_membersRaw]]],
                 ["pendingInvites", _self call ["buildPendingInvitesList", [_memberInvites]]],
                 ["inviteablePlayers", _self call ["buildInviteablePlayers", [_uid, _id, _membersRaw, _pendingInvitesRaw]]],
                 ["fleet", _self call ["buildFleetList", [_fleetRaw]]],

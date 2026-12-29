@@ -7,7 +7,7 @@
  *
  * Description:
  * Creates the organization model (forge_server_org_OrgModel): an
- * organization's default fields, how older records are migrated, and
+ * organization's default fields, how missing fields are filled in, and
  * validation. The org store uses it when it reads an organization.
  *
  * Arguments:
@@ -39,7 +39,7 @@ GVAR(OrgModel) = compileFinal createHashMapObject [[
 
         _org
     }],
-    ["migrate", compileFinal {
+    ["fillDefaults", compileFinal {
         params [["_org", createHashMap, [createHashMap]]];
 
         private _defaults = _self call ["defaults", []];
@@ -52,62 +52,12 @@ GVAR(OrgModel) = compileFinal createHashMapObject [[
             _assets = createHashMap;
         };
 
-        private _migratedAssets = createHashMap;
-        {
-            private _categoryKey = _x;
-            private _value = _y;
-
-            if (_value isEqualType createHashMap) then {
-                private _categoryMap = createHashMap;
-
-                if (_categoryKey find ":" >= 0) then {
-                    private _legacyAsset = +_value;
-                    private _category = toLowerANSI (_legacyAsset getOrDefault ["type", "items"]);
-                    private _className = _legacyAsset getOrDefault ["classname", ""];
-                    if (_className isNotEqualTo "") then {
-                        _categoryMap = +(_migratedAssets getOrDefault [_category, createHashMap]);
-                        _categoryMap set [_className, _legacyAsset];
-                        _migratedAssets set [_category, _categoryMap];
-                    };
-                } else {
-                    {
-                        if (_y isEqualType createHashMap) then {
-                            _categoryMap set [_x, +_y];
-                        };
-                    } forEach _value;
-
-                    _migratedAssets set [toLowerANSI _categoryKey, _categoryMap];
-                };
-            };
-        } forEach _assets;
-
-        _org set ["assets", _migratedAssets];
+        _org set ["assets", _assets];
 
         private _creditLines = _org getOrDefault ["credit_lines", createHashMap];
         if !(_creditLines isEqualType createHashMap) then {
             _creditLines = createHashMap;
         };
-
-        {
-            if !(_y isEqualType createHashMap) then { continue; };
-
-            private _line = +_y;
-            private _legacyAmount = _line getOrDefault ["amount", 0];
-            private _approvedAmount = _line getOrDefault ["approved_amount", _legacyAmount];
-            private _availableAmount = _line getOrDefault ["available_amount", _approvedAmount];
-            private _outstandingPrincipal = _line getOrDefault ["outstanding_principal", 0];
-            private _interestRate = _line getOrDefault ["interest_rate", 0.1];
-            private _amountDue = _line getOrDefault ["amount_due", 0];
-
-            _line set ["uid", _line getOrDefault ["uid", _x]];
-            _line set ["approved_amount", _approvedAmount];
-            _line set ["available_amount", _availableAmount];
-            _line set ["outstanding_principal", _outstandingPrincipal];
-            _line set ["interest_rate", _interestRate];
-            _line set ["amount_due", _amountDue];
-            _line set ["amount", _availableAmount];
-            _creditLines set [_x, _line];
-        } forEach _creditLines;
 
         _org set ["credit_lines", _creditLines];
 

@@ -19,7 +19,6 @@ event-facing API and synchronize client UI state.
 - `fnc_initContactStore.sqf` manages contacts.
 - `fnc_initMessageStore.sqf` manages SMS messages and threads.
 - `fnc_initEmailStore.sqf` manages email messages.
-- `fnc_initPlayer.sqf` initializes phone data for a player.
 
 ## Persistent Extension Tables
 - `phone_user`: owner row for an initialized phone profile

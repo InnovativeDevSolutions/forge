@@ -21,7 +21,7 @@ player is assigned to the new organization.
 
 ## Main Components
 - `fnc_initOrgModel.sqf` creates `OrgModel`: an organization's defaults,
-  migration of older records, and validation.
+  filling in missing fields, and validation.
 - `fnc_initOrgStore.sqf` creates `OrgStore` from the modules in
   `functions\store`, one per topic:
   - `fnc_orgStoreState.sqf`: reading, syncing and saving organizations

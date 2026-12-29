@@ -13,19 +13,6 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
 
     pub fn init_org(&self, id: String) -> Result<HotOrgRecord, String> {
         if let Some(org) = self.repository.get(&id)? {
-            if !org.members.is_empty() || !org.assets.is_empty() || !org.fleet.is_empty() {
-                return Ok(org);
-            }
-
-            let hydrated_org = self.hydrate_org(&id)?;
-            if !hydrated_org.members.is_empty()
-                || !hydrated_org.assets.is_empty()
-                || !hydrated_org.fleet.is_empty()
-            {
-                self.repository.save(&hydrated_org)?;
-                return Ok(hydrated_org);
-            }
-
             return Ok(org);
         }
 
@@ -82,7 +69,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             self.service.repository.remove_member(&id, member_uid)?;
         }
 
-        self.repository.save(&hot_org)?;
+        // Memory is left alone: it may have changed while this was writing.
         Ok(hot_org)
     }
 

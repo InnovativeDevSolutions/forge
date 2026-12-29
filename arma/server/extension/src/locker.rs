@@ -5,7 +5,7 @@ use forge_services::{LockerHotStateService, LockerService};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::helpers::resolve_uid;
 use crate::log::log;
 use crate::storage::ApiLockerRepository;
@@ -101,7 +101,7 @@ pub(crate) fn save_hot_locker(call_context: CallContext, key: String) -> String 
 
     match HOT_LOCKER_SERVICE.get_locker(resolved_uid.clone()) {
         Ok(locker) => {
-            enqueue_persistence_task("locker", move || {
+            enqueue_save("locker", &resolved_uid.clone(), move || {
                 HOT_LOCKER_SERVICE.save_locker(resolved_uid).map(|_| ())
             });
             serialize_hot_items(locker)

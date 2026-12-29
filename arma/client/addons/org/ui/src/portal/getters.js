@@ -138,13 +138,26 @@
             return "";
         }
 
-        isOwnerMember(member) {
-            return (
-                this.getMemberName(member).trim().toLowerCase() ===
-                String(portalData.org.owner || "")
-                    .trim()
-                    .toLowerCase()
+        getOwner() {
+            const uid = String(portalData.org.ownerUid || "").trim();
+            const name = String(portalData.org.owner || "").trim();
+            if (!uid || uid.toLowerCase() === "server") {
+                return null;
+            }
+            return { uid, name: name || "Unknown Owner" };
+        }
+
+        // A member or the owner, by UID: someone who can be paid.
+        findRecipient(members, uid) {
+            const owner = this.getOwner();
+            return [...(owner ? [owner] : []), ...(members || [])].find(
+                (entry) => this.getMemberUid(entry) === String(uid),
             );
+        }
+
+        // Payroll pays members plus the owner.
+        getPayrollRecipientCount(members) {
+            return (members || []).length + (this.getOwner() ? 1 : 0);
         }
 
         isCurrentMember(member) {
@@ -163,10 +176,6 @@
                     .trim()
                     .toLowerCase()
             );
-        }
-
-        isProtectedMember(member) {
-            return this.isOwnerMember(member) || this.isCurrentMember(member);
         }
     }
 

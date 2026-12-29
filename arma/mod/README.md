@@ -13,6 +13,8 @@ Load `@forge_mod` on both clients and servers. Server runtime systems remain in
 - `forge_mod_task`: Forge Eden task module classes used by missions. The module
   config points at server-side task functions, but those functions are still
   provided by `@forge_server`.
+- `forge_mod_compat_aio`: loads only with AIO - Arma Inventory Overhaul; lets it
+  move ATAK items.
 
 Mission `requiredAddons` should reference `forge_mod_*` packages for shared
 classes. Clients should never need `@forge_server` just to load or edit a Forge

@@ -202,13 +202,11 @@ impl<R: VLockerRepository, H: VLockerHotRepository> VLockerHotStateService<R, H>
             .repository
             .get(uid)?
             .ok_or_else(|| format!("No locker found for player '{}'", uid))?;
-        let saved = if self.service.locker_exists(uid)? {
-            self.service.update_locker(uid, &locker)?
-        } else {
-            self.service.create_locker(uid)?
-        };
-        self.repository.save(&saved, uid)?;
-        Ok(saved)
+        if !self.service.locker_exists(uid)? {
+            self.service.create_locker(uid)?;
+        }
+        // Memory is left alone: it may have changed while this was writing.
+        self.service.update_locker(uid, &locker)
     }
 
     pub fn remove_locker(&self, uid: &str) -> Result<(), String> {

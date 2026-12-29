@@ -24,12 +24,6 @@ if (isNil QGVAR(CallService)) then { [] call FUNC(initCallService); true };
     ["forge_server_phone_requestRefreshContacts", [getPlayerUID player, player]] call CFUNC(serverEvent);
 }] call CFUNC(addEventHandler);
 
-[QGVAR(responseSyncPhone), {
-    params [["_data", createHashMap, [createHashMap]]];
-
-    GVAR(PhoneRepository) call ["sync", [_data]];
-}] call CFUNC(addEventHandler);
-
 // Contact Management Response Events
 [QGVAR(responseAddContact), {
     params [["_success", false, [false]]];
@@ -228,14 +222,6 @@ if (isNil QGVAR(CallService)) then { [] call FUNC(initCallService); true };
         diag_log format ["[FORGE:Client:Phone] Email %1 marked as read", _emailId];
         [QGVAR(updateEmailRead), [_emailId]] call CFUNC(localEvent);
     };
-}] call CFUNC(addEventHandler);
-
-[QGVAR(responseEmailRead), {
-    params [["_emailId", "", [""]]];
-
-    diag_log format ["[FORGE:Client:Phone] Email %1 marked as read", _emailId];
-
-    [QGVAR(updateEmailRead), [_emailId]] call CFUNC(localEvent);
 }] call CFUNC(addEventHandler);
 
 [QGVAR(responseDeleteEmail), {
