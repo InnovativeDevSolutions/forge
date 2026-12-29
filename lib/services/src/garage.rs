@@ -226,11 +226,8 @@ impl<R: GarageRepository, H: GarageHotRepository> GarageHotStateService<R, H> {
             .repository
             .get(&uid)?
             .ok_or_else(|| format!("No garage found for player '{}'", uid))?;
-        let saved = self
-            .service
-            .update_garage(uid.clone(), garage.vehicles.clone())?;
-        self.repository.save(&saved, &uid)?;
-        Ok(saved)
+        // Memory is left alone: it may have changed while this was writing.
+        self.service.update_garage(uid, garage.vehicles)
     }
 
     pub fn add_vehicle(

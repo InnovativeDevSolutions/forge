@@ -108,9 +108,8 @@ impl<R: ActorRepository, H: ActorHotRepository> ActorHotStateService<R, H> {
         let actor_json = serde_json::to_string(&actor)
             .map_err(|e| format!("Failed to serialize actor: {}", e))?;
 
-        let saved_actor = self.service.update_actor(key, actor_json)?;
-        self.repository.save(&saved_actor)?;
-        Ok(saved_actor)
+        // Memory is left alone: it may have changed while this was writing.
+        self.service.update_actor(key, actor_json)
     }
 
     pub fn list_actor_keys(&self) -> Result<Vec<String>, String> {

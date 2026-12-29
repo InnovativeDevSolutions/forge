@@ -9,10 +9,18 @@ fn format_currency_shows_cents_only_when_present() {
 }
 
 #[derive(Clone, Default)]
-struct TestOrgRepository;
+struct TestOrgRepository {
+    /// When set, the org's funds change here while it is being written.
+    changes_during_save: Option<InMemoryOrgHotRepository>,
+}
 
 impl OrgRepository for TestOrgRepository {
-    fn create(&self, _org: &Org) -> Result<(), String> {
+    fn create(&self, org: &Org) -> Result<(), String> {
+        if let Some(memory) = &self.changes_during_save {
+            let mut changed = memory.get(org.id())?.unwrap();
+            changed.funds = 555.0;
+            memory.save(&changed)?;
+        }
         Ok(())
     }
 
@@ -100,7 +108,7 @@ fn test_hot_org() -> HotOrgRecord {
 fn test_service(
     hot_repository: InMemoryOrgHotRepository,
 ) -> OrgHotStateService<TestOrgRepository, InMemoryOrgHotRepository> {
-    OrgHotStateService::new(TestOrgRepository, hot_repository)
+    OrgHotStateService::new(TestOrgRepository::default(), hot_repository)
 }
 
 #[test]
@@ -235,6 +243,22 @@ fn an_org_without_members_is_read_from_memory() {
 
     assert_eq!(loaded.funds, 500.0);
     assert!(loaded.members.is_empty());
+}
+
+#[test]
+fn a_change_made_while_saving_is_kept() {
+    let hot_repository = InMemoryOrgHotRepository::new();
+    hot_repository.save(&test_hot_org()).unwrap();
+    let service = OrgHotStateService::new(
+        TestOrgRepository {
+            changes_during_save: Some(hot_repository.clone()),
+        },
+        hot_repository,
+    );
+
+    service.save_org("org".to_string()).unwrap();
+
+    assert_eq!(service.get_org("org".to_string()).unwrap().funds, 555.0);
 }
 
 #[test]

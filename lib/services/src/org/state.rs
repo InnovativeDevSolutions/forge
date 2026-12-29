@@ -69,7 +69,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             self.service.repository.remove_member(&id, member_uid)?;
         }
 
-        self.repository.save(&hot_org)?;
+        // Memory is left alone: it may have changed while this was writing.
         Ok(hot_org)
     }
 

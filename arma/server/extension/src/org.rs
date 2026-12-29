@@ -15,7 +15,7 @@ use forge_repositories::InMemoryOrgHotRepository;
 use forge_services::{OrgHotStateService, OrgService};
 use std::sync::LazyLock;
 
-use crate::enqueue_persistence_task;
+use crate::enqueue_save;
 use crate::log::log;
 use crate::storage::ApiOrgRepository;
 
@@ -297,7 +297,9 @@ pub(crate) fn disband_hot_org(json_data: String) -> String {
 pub(crate) fn save_hot_org(org_id: String) -> String {
     match HOT_ORG_SERVICE.get_org(org_id.clone()) {
         Ok(org) => {
-            enqueue_persistence_task("org", move || HOT_ORG_SERVICE.save_org(org_id).map(|_| ()));
+            enqueue_save("org", &org_id.clone(), move || {
+                HOT_ORG_SERVICE.save_org(org_id).map(|_| ())
+            });
             serialize_hot_org(org)
         }
         Err(error) => format!("Error: {}", error),
