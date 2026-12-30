@@ -36,6 +36,8 @@ pub trait ActorHotRepository: Send + Sync {
     fn keys(&self) -> Result<Vec<String>, String>;
     fn save(&self, actor: &Actor) -> Result<(), String>;
     fn delete(&self, id: &str) -> Result<(), String>;
+    /// Forgets every loaded record.
+    fn clear(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -77,6 +79,14 @@ impl ActorHotRepository for InMemoryActorHotRepository {
             .write()
             .map_err(|_| "Actor hot state lock poisoned.".to_string())?
             .remove(id);
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.state
+            .write()
+            .map_err(|_| "Actor hot state lock poisoned.".to_string())?
+            .clear();
         Ok(())
     }
 }

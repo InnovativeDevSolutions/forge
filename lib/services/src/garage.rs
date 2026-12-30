@@ -184,6 +184,11 @@ impl<R: GarageRepository, H: GarageHotRepository> GarageHotStateService<R, H> {
         }
     }
 
+    /// Forgets every loaded record, so the next read comes from storage.
+    pub fn clear(&self) -> Result<(), String> {
+        self.repository.clear()
+    }
+
     pub fn init_garage(&self, uid: String) -> Result<Garage, String> {
         if let Some(garage) = self.repository.get(&uid)? {
             return Ok(garage);

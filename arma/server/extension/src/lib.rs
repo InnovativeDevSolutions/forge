@@ -121,6 +121,31 @@ fn flush_persistence(timeout_ms: String) -> String {
     wait_for_pending(Duration::from_millis(timeout_ms))
 }
 
+/// Forgets every loaded record (players, organizations, garages, lockers) so
+/// they are read again, once every queued write has finished. A game that also
+/// hosts calls this when a mission starts: memory lasts until Arma closes, and
+/// the saved data may have changed since. Keeps everything and returns
+/// `Error: ...` when the writes do not finish in time.
+fn reset_persistence(timeout_ms: String) -> String {
+    let flushed = flush_persistence(timeout_ms);
+    if flushed != "OK" {
+        return flushed;
+    }
+
+    let cleared = actor::hot_service()
+        .clear()
+        .and_then(|()| bank::hot_service().clear())
+        .and_then(|()| garage::hot_service().clear())
+        .and_then(|()| locker::hot_service().clear())
+        .and_then(|()| org::hot_service().clear())
+        .and_then(|()| v_garage::hot_service().clear())
+        .and_then(|()| v_locker::hot_service().clear());
+    match cleared {
+        Ok(()) => "OK".to_string(),
+        Err(error) => format!("Error: {error}"),
+    }
+}
+
 fn wait_for_pending(timeout: Duration) -> String {
     let deadline = Instant::now() + timeout;
     loop {
@@ -153,7 +178,8 @@ fn init() -> Extension {
             "persistence",
             Group::new()
                 .command("pending", pending_persistence)
-                .command("flush", flush_persistence),
+                .command("flush", flush_persistence)
+                .command("reset", reset_persistence),
         )
         .group("api", api::group())
         .group("actor", actor::group())
@@ -192,7 +218,10 @@ pub fn get_version() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{enqueue_persistence_task, enqueue_save, pending_persistence, wait_for_pending};
+    use super::{
+        enqueue_persistence_task, enqueue_save, pending_persistence, reset_persistence,
+        wait_for_pending,
+    };
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -231,5 +260,23 @@ mod tests {
         }
         assert_eq!(wait_for_pending(Duration::from_secs(5)), "OK");
         assert_eq!(*stored.lock().unwrap(), 5);
+
+        // A reset waits for the queued writes, and keeps the records when
+        // they do not finish in time.
+        let uid = "76561190000000001";
+        let bank = format!(
+            r#"{{"uid":"{uid}","name":"Test","bank":5.0,"cash":0.0,"earnings":0.0,"pin":1234,"transactions":[]}}"#
+        );
+        let banks = crate::bank::hot_service();
+        banks.override_bank(uid.to_string(), bank).unwrap();
+        enqueue_persistence_task("test", || {
+            std::thread::sleep(Duration::from_millis(200));
+            Ok(())
+        });
+        assert!(reset_persistence("10".to_string()).starts_with("Error:"));
+        assert!(banks.is_cached(uid).unwrap());
+        assert_eq!(reset_persistence("5000".to_string()), "OK");
+        assert_eq!(pending_persistence(), "0");
+        assert!(!banks.is_cached(uid).unwrap());
     }
 }

@@ -11,6 +11,11 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
     }
 
+    /// Forgets every loaded record, so the next read comes from storage.
+    pub fn clear(&self) -> Result<(), String> {
+        self.repository.clear()
+    }
+
     pub fn init_org(&self, id: String) -> Result<HotOrgRecord, String> {
         if let Some(org) = self.repository.get(&id)? {
             return Ok(org);

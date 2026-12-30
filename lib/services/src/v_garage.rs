@@ -141,6 +141,11 @@ impl<R: VGarageRepository, H: VGarageHotRepository> VGarageHotStateService<R, H>
         }
     }
 
+    /// Forgets every loaded record, so the next read comes from storage.
+    pub fn clear(&self) -> Result<(), String> {
+        self.repository.clear()
+    }
+
     /// Whether the virtual garage is in hot state. Never calls the backing repository.
     pub fn is_cached(&self, uid: &str) -> Result<bool, String> {
         Ok(self.repository.get(uid)?.is_some())

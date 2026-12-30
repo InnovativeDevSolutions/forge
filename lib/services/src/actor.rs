@@ -37,6 +37,11 @@ impl<R: ActorRepository, H: ActorHotRepository> ActorHotStateService<R, H> {
         }
     }
 
+    /// Forgets every loaded record, so the next read comes from storage.
+    pub fn clear(&self) -> Result<(), String> {
+        self.repository.clear()
+    }
+
     /// Whether the actor is in hot state. Never calls the backing repository.
     pub fn is_cached(&self, key: &str) -> Result<bool, String> {
         Ok(self.repository.get(key)?.is_some())

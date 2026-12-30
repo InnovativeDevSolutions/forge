@@ -68,6 +68,8 @@ pub trait OrgHotRepository: Send + Sync {
     fn keys(&self) -> Result<Vec<String>, String>;
     fn save(&self, org: &HotOrgRecord) -> Result<(), String>;
     fn delete(&self, id: &str) -> Result<(), String>;
+    /// Forgets every loaded record.
+    fn clear(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -109,6 +111,14 @@ impl OrgHotRepository for InMemoryOrgHotRepository {
             .write()
             .map_err(|_| "Org hot state lock poisoned.".to_string())?
             .remove(id);
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.state
+            .write()
+            .map_err(|_| "Org hot state lock poisoned.".to_string())?
+            .clear();
         Ok(())
     }
 }

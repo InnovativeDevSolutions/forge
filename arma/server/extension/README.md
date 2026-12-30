@@ -64,6 +64,7 @@ section from older builds, are ignored.
 "forge_server" callExtension ["api:status", []];      // same as "status"
 "forge_server" callExtension ["persistence:pending", []]; // queued saves not yet written
 "forge_server" callExtension ["persistence:flush", ["10000"]]; // wait (max 30 s) for queued saves
+"forge_server" callExtension ["persistence:reset", ["10000"]]; // the same, then forget loaded records
 ```
 
 ## Build
