@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod embedded_api;
 mod hosted;
-mod local_api;
 mod surrealdb;
 
 use forge_icom::hub::Hub;
@@ -53,7 +53,7 @@ struct HostConfig {
     /// How Forge Host runs forge-webapi (`[webapi]`).
     #[serde(default)]
     webapi: WebApiConfig,
-    /// SurrealDB for the API in Local mode (`health_*` is where it listens).
+    /// SurrealDB for the API in Embedded mode (`health_*` is where it listens).
     #[serde(default = "default_surrealdb_service")]
     surrealdb: ServiceConfig,
     #[serde(default)]
@@ -125,7 +125,8 @@ enum WebApiMode {
     /// The API runs inside Host, which also runs its SurrealDB
     /// (`[surrealdb]`).
     #[default]
-    Local,
+    #[serde(alias = "local")]
+    Embedded,
 }
 
 /// The `[webapi]` section: how Forge Host runs forge-webapi. Credentials are
@@ -210,8 +211,8 @@ struct AppState {
     config_path: PathBuf,
     config: Arc<Mutex<HostConfig>>,
     processes: Mutex<Processes>,
-    /// Local mode: the API running inside Host.
-    local_api: Mutex<Option<Hosted>>,
+    /// Embedded mode: the API running inside Host.
+    embedded_api: Mutex<Option<Hosted>>,
     /// The ICOM hub running inside Host.
     icom: Mutex<Option<Hosted>>,
     /// How much of SurrealDB has been downloaded, in percent, while it is.
@@ -301,7 +302,7 @@ fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 /// Whether Host itself runs something that stops with it.
 fn is_hosting(state: &AppState) -> bool {
-    is_running(&state.local_api)
+    is_running(&state.embedded_api)
         || is_running(&state.icom)
         || state.processes.lock().is_ok_and(|mut processes| {
             processes
@@ -339,24 +340,24 @@ fn confirm_quit(app: &tauri::AppHandle) {
                 tauri::async_runtime::spawn(async move {
                     let state = handle.state::<AppState>();
                     stop_hosted(&state, ServiceKind::Icom, &state.icom).await;
-                    stop_local(&state).await;
+                    stop_embedded(&state).await;
                     handle.exit(0);
                 });
             }
         });
 }
 
-/// Stops what Local mode runs: the API first, so it can finish its saves,
+/// Stops what Embedded mode runs: the API first, so it can finish its saves,
 /// then the database.
-async fn stop_local(state: &AppState) {
-    stop_local_api(state).await;
+async fn stop_embedded(state: &AppState) {
+    stop_embedded_api(state).await;
     if let Err(error) = stop_process(state, ServiceKind::SurrealDb) {
         append_log(&state.logs, format!("[surrealdb] {error}"));
     }
 }
 
-async fn stop_local_api(state: &AppState) {
-    stop_hosted(state, ServiceKind::WebApi, &state.local_api).await;
+async fn stop_embedded_api(state: &AppState) {
+    stop_hosted(state, ServiceKind::WebApi, &state.embedded_api).await;
 }
 
 async fn stop_hosted(state: &AppState, kind: ServiceKind, slot: &Mutex<Option<Hosted>>) {
@@ -373,7 +374,7 @@ async fn start_icom(state: &AppState, config: &HostConfig) -> Result<(), String>
         return Ok(());
     }
     let address = icom_address(config);
-    // Windows doesn't always report a used port, see `start_local_api`.
+    // Windows doesn't always report a used port, see `start_embedded_api`.
     let host = match config.server.host.trim() {
         "0.0.0.0" => "127.0.0.1",
         host => host,
@@ -416,7 +417,7 @@ fn icom_status(config: &HostConfig, running: bool) -> ServiceStatus {
         healthy: running,
         ping_ms: running.then_some(0),
         pid: None,
-        command: format!("inside Forge Host · {address}"),
+        command: format!("embedded · {address}"),
         health: address.clone(),
         managed: true,
         detail: address,
@@ -446,14 +447,14 @@ impl AppState {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
-        local_api::log_to(Arc::clone(&logs));
+        embedded_api::log_to(Arc::clone(&logs));
         spawn_file_log_follower(Arc::clone(&config), config_dir, Arc::clone(&logs));
 
         Self {
             config_path,
             config,
             processes: Mutex::new(Processes::default()),
-            local_api: Mutex::new(None),
+            embedded_api: Mutex::new(None),
             icom: Mutex::new(None),
             surreal_download: Mutex::new(None),
             logs,
@@ -485,7 +486,7 @@ async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
     let config = current_config(state)?;
     let api_health = check_api_health(&config.api).await;
     let config_dir = config_dir(state);
-    let local_api_running = is_running(&state.local_api);
+    let embedded_api_running = is_running(&state.embedded_api);
     let icom_running = is_running(&state.icom);
     let mut processes = state
         .processes
@@ -512,7 +513,7 @@ async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
     }
 
     let mut statuses = Vec::new();
-    if config.webapi.mode == WebApiMode::Local {
+    if config.webapi.mode == WebApiMode::Embedded {
         let mut status = service_status(ServiceKind::SurrealDb, &config.surrealdb, &mut processes);
         let download = state.surreal_download.lock().ok().and_then(|p| *p);
         if let Some(percent) = download {
@@ -523,7 +524,7 @@ async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
     statuses.push(webapi_status(
         &config,
         &config_dir,
-        local_api_running,
+        embedded_api_running,
         &api_health,
     ));
     statuses.push(icom_status(&config, icom_running));
@@ -568,9 +569,9 @@ async fn start_service(
     match kind {
         ServiceKind::WebApi => start_webapi(&state, &config).await?,
         ServiceKind::SurrealDb => {
-            if config.webapi.mode != WebApiMode::Local {
+            if config.webapi.mode != WebApiMode::Embedded {
                 return Err(
-                    "Forge Host runs SurrealDB only in Local mode; Docker runs its own and an External API brings its own."
+                    "Forge Host runs SurrealDB only in Embedded mode; Docker runs its own and an External API brings its own."
                         .to_string(),
                 );
             }
@@ -611,9 +612,12 @@ async fn start_surrealdb(state: &AppState, config: &HostConfig) -> Result<(), St
     let credentials = [
         (
             "SURREAL_USER".to_string(),
-            local_api::DATABASE_USER.to_string(),
+            embedded_api::DATABASE_USER.to_string(),
         ),
-        ("SURREAL_PASS".to_string(), local_api::database_password()?),
+        (
+            "SURREAL_PASS".to_string(),
+            embedded_api::database_password()?,
+        ),
     ];
     let args = strip_credential_args(&service.args);
     start_process(state, ServiceKind::SurrealDb, service, &args, &credentials)
@@ -756,8 +760,8 @@ async fn save_config(
         .map_err(|error| format!("Failed to serialize config: {error}"))?;
     fs::write(&state.config_path, text)
         .map_err(|error| format!("Failed to write config: {error}"))?;
-    if config.webapi.mode != WebApiMode::Local {
-        stop_local(&state).await;
+    if config.webapi.mode != WebApiMode::Embedded {
+        stop_embedded(&state).await;
     }
     *state
         .config
@@ -774,7 +778,7 @@ async fn save_config(
 /// Surrealist.
 #[tauri::command]
 fn get_database_password() -> Result<String, String> {
-    local_api::saved_password()?
+    embedded_api::saved_password()?
         .ok_or_else(|| "Host creates the password when it first starts SurrealDB".to_string())
 }
 
@@ -965,7 +969,7 @@ fn api_health_detail(health: &ApiHealth) -> String {
 fn webapi_status(
     config: &HostConfig,
     config_dir: &Path,
-    local_api_running: bool,
+    embedded_api_running: bool,
     health: &ApiHealth,
 ) -> ServiceStatus {
     let base_url = config.api.base_url.trim().trim_end_matches('/').to_string();
@@ -978,16 +982,16 @@ fn webapi_status(
             health.reachable,
             format!("docker compose · {}", display_folder(config, config_dir)),
         ),
-        WebApiMode::Local => (
+        WebApiMode::Embedded => (
             true,
-            local_api_running,
-            format!("inside Forge Host · {}", local_bind_address(config)),
+            embedded_api_running,
+            format!("embedded · {}", embedded_bind_address(config)),
         ),
     };
 
     let detail = match &problem {
         Some(problem) if !running => problem.clone(),
-        _ if config.webapi.mode == WebApiMode::Local && !running && health.reachable => {
+        _ if config.webapi.mode == WebApiMode::Embedded && !running && health.reachable => {
             "Another API answers at this URL".to_string()
         }
         _ => api_health_detail(health),
@@ -1218,16 +1222,16 @@ async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), Strin
             processes.webapi = follow_docker_logs(&folder, &state.logs);
             Ok(())
         }
-        WebApiMode::Local => start_local_api(state, config).await,
+        WebApiMode::Embedded => start_embedded_api(state, config).await,
     }
 }
 
-fn local_bind_address(config: &HostConfig) -> String {
-    local_api::bind_address(&config.api.base_url, api_port(&config.api.base_url))
+fn embedded_bind_address(config: &HostConfig) -> String {
+    embedded_api::bind_address(&config.api.base_url, api_port(&config.api.base_url))
 }
 
-async fn start_local_api(state: &AppState, config: &HostConfig) -> Result<(), String> {
-    if is_running(&state.local_api) {
+async fn start_embedded_api(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    if is_running(&state.embedded_api) {
         return Ok(());
     }
     // Windows lets two programs share a port when only one of them asks for a
@@ -1242,24 +1246,24 @@ async fn start_local_api(state: &AppState, config: &HostConfig) -> Result<(), St
         "{}:{}",
         config.surrealdb.health_host, config.surrealdb.health_port
     );
-    let bind_addr = local_bind_address(config);
+    let bind_addr = embedded_bind_address(config);
     append_log(
         &state.logs,
         format!(
             "[webapi] starting inside Host (listening on {bind_addr}, SurrealDB at {endpoint})"
         ),
     );
-    let api = local_api::start(forge_api::Config {
+    let api = embedded_api::start(forge_api::Config {
         bind_addr,
         surreal_endpoint: endpoint,
         surreal_namespace: "forge".to_string(),
         surreal_database: "main".to_string(),
-        surreal_user: local_api::DATABASE_USER.to_string(),
-        surreal_password: local_api::database_password()?,
+        surreal_user: embedded_api::DATABASE_USER.to_string(),
+        surreal_password: embedded_api::database_password()?,
     })
     .await?;
     *state
-        .local_api
+        .embedded_api
         .lock()
         .map_err(|_| "API lock poisoned".to_string())? = Some(api);
     Ok(())
@@ -1296,8 +1300,8 @@ async fn stop_webapi(state: &AppState, config: &HostConfig) -> Result<(), String
         WebApiMode::External => {
             Err("The Forge API runs externally; stop it where it is hosted.".to_string())
         }
-        WebApiMode::Local => {
-            stop_local_api(state).await;
+        WebApiMode::Embedded => {
+            stop_embedded_api(state).await;
             Ok(())
         }
         WebApiMode::Docker => {
@@ -1813,9 +1817,9 @@ note = "kept"
     }
 
     #[test]
-    fn webapi_section_defaults_to_local_and_round_trips() {
+    fn webapi_section_defaults_to_embedded_and_round_trips() {
         let config: HostConfig = toml::from_str(LEGACY).unwrap();
-        assert_eq!(config.webapi.mode, WebApiMode::Local);
+        assert_eq!(config.webapi.mode, WebApiMode::Embedded);
 
         let config: HostConfig =
             toml::from_str("[webapi]\nmode = \"docker\"\nfolder = \"../webapi-main\"\n").unwrap();
@@ -1823,6 +1827,12 @@ note = "kept"
         let text = toml::to_string_pretty(&config).unwrap();
         assert!(text.contains("mode = \"docker\""));
         assert!(text.contains("folder = \"../webapi-main\""));
+
+        // The name in Forge 2.0.0.
+        let config: HostConfig = toml::from_str("[webapi]\nmode = \"local\"\n").unwrap();
+        assert_eq!(config.webapi.mode, WebApiMode::Embedded);
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(text.contains("mode = \"embedded\""));
     }
 
     #[test]

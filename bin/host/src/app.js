@@ -527,12 +527,12 @@ const webApiModeHelp = {
         "The API runs somewhere else: another machine, a Windows service or a hosting provider. Host only checks its /health.",
     docker:
         "Host runs docker compose up -d and down in the forge-webapi folder. Needs Docker Desktop.",
-    local: "The API and its database run on this PC, without Docker. Host has to stay open: closing its window keeps it in the system tray.",
+    embedded: "The API runs inside Host, with its database on this PC, without Docker. Host has to stay open: closing its window keeps it in the system tray.",
 };
 
 function renderWebApiSettings(config) {
     const webapi = config.webapi;
-    const mode = webapi.mode || "local";
+    const mode = webapi.mode || "embedded";
     const option = (value, label) =>
         `<option value="${value}" ${mode === value ? "selected" : ""}>${label}</option>`;
 
@@ -554,7 +554,7 @@ function renderWebApiSettings(config) {
         <div class="field">
           <label>Runs As</label>
           <select data-service="webapi" data-field="mode">
-            ${option("local", "Inside Forge Host")}
+            ${option("embedded", "Embedded")}
             ${option("docker", "Docker Compose")}
             ${option("external", "External")}
           </select>
@@ -567,7 +567,7 @@ function renderWebApiSettings(config) {
         ${mode === "docker" ? folderField : ""}
       </div>
     </section>
-    ${mode === "local" ? renderSurrealSettings(config.surrealdb) : ""}
+    ${mode === "embedded" ? renderSurrealSettings(config.surrealdb) : ""}
   `;
 }
 

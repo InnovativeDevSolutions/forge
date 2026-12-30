@@ -9,7 +9,7 @@ name = "forge-host"
 path = "src/main.rs"
 
 [dependencies]
-# The API that Local mode runs inside Host. To build with a local checkout:
+# The API that Embedded mode runs inside Host. To build with a local checkout:
 # cargo build -p forge-host --config 'patch."https://github.com/InnovativeDevSolutions/forge-webapi".forge-api.path="../webapi-main/crates/forge-api"'
 forge-api = { git = "https://github.com/InnovativeDevSolutions/forge-webapi", branch = "main" }
 forge-icom = { path = "../../icom" }

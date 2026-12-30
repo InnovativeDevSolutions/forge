@@ -27,11 +27,11 @@ timeout_ms = 10000
 
 [webapi]
 # How Forge Host runs forge-webapi:
-# - "local":    the API runs inside Host, with the [surrealdb] service below.
+# - "embedded": the API runs inside Host, with the [surrealdb] service below.
 #               Host has to stay open.
 # - "docker":   docker compose up -d / down in `folder`.
 # - "external": it runs elsewhere; Host only checks GET <base_url>/health.
-mode = "local"
+mode = "embedded"
 
 # Docker: the forge-webapi folder, with docker-compose.yml and .env.
 # Credentials are read from its .env and never stored here. Relative paths are
@@ -39,7 +39,7 @@ mode = "local"
 folder = ""
 
 [surrealdb]
-# SurrealDB for the API in "local" mode (unused in the other modes). Forge Host
+# SurrealDB for the API in "embedded" mode (unused in the other modes). Forge Host
 # downloads its own copy, in the version the API needs, the first time it starts;
 # `command` is not used.
 enabled = true

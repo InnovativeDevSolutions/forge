@@ -1,4 +1,4 @@
-//! forge-webapi running inside Forge Host (Local mode), and the password of
+//! forge-webapi running inside Forge Host (Embedded mode), and the password of
 //! the SurrealDB that Host runs for it.
 
 use std::collections::VecDeque;
