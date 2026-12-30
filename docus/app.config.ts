@@ -16,6 +16,9 @@ export default defineAppConfig({
       github: 'InnovativeDevSolutions/forge'
     }
   },
+  header: {
+    title: 'Forge'
+  },
   github: {
     url: repoUrl,
     branch: repoBranch,

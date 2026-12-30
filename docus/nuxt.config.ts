@@ -12,6 +12,7 @@ export default defineNuxtConfig({
   extends: ['docus'],
 
   site: {
+    name: 'Forge',
     url: siteUrl
   },
 
