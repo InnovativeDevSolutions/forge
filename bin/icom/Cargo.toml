@@ -21,4 +21,4 @@ toml = "0.9.8"
 uuid = { workspace = true }
 
 [build-dependencies]
-winres = "0.1"
+embed-resource = "3"

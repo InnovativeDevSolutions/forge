@@ -457,7 +457,6 @@ button.icon-button {
 .service-card,
 .settings-panel,
 .log-output,
-.surreal-install,
 .no-results-content {
     border: 1px solid var(--border-muted);
     border-radius: 8px;
@@ -742,9 +741,7 @@ button.icon-button {
 }
 
 .field label,
-.arg-field label,
-.install-version span,
-.install-custom span {
+.arg-field label {
     color: var(--text-secondary);
     font-size: 0.82rem;
 }
@@ -812,60 +809,6 @@ button.icon-button {
     width: 18px;
     height: 18px;
     accent-color: var(--accent-color);
-}
-
-.surreal-install {
-    display: grid;
-    gap: 1rem;
-    padding: 0.9rem 1rem;
-    background: rgba(253, 230, 138, 0.04);
-}
-
-.install-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
-    gap: 1.5rem;
-    margin-bottom: 0;
-}
-
-.install-summary div,
-.install-version,
-.install-custom {
-    display: grid;
-    gap: 0.35rem;
-    min-width: 0;
-}
-
-.install-summary strong {
-    overflow-wrap: anywhere;
-    color: var(--text-primary);
-}
-
-.install-summary span {
-    overflow-wrap: anywhere;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-    line-height: 1.45;
-}
-
-.install-summary div:first-child span {
-    font-family: "Cascadia Mono", Consolas, monospace;
-    font-size: 0.82rem;
-}
-
-.install-action {
-    display: grid;
-    grid-template-columns: 120px minmax(220px, 1fr) auto;
-    align-items: end;
-    gap: 0.65rem;
-}
-
-.install-version {
-    min-width: 0;
-}
-
-.install-custom {
-    min-width: 0;
 }
 
 .log-output {

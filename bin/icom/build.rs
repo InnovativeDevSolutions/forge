@@ -1,7 +1,7 @@
 fn main() {
-    if cfg!(target_os = "windows") {
-        let mut res = winres::WindowsResource::new();
-        res.set_icon("assets/forge.ico");
-        res.compile().unwrap();
-    }
+    // Only for the program: attached to the library, they would also end up in
+    // Forge Host and the Arma extension.
+    embed_resource::compile_for("assets/forge-icom.rc", ["forge-icom"], embed_resource::NONE)
+        .manifest_optional()
+        .unwrap();
 }

@@ -1,6 +1,6 @@
 # Forge ICOM Server (Internal Communication)
 
-A standalone TCP server for inter-Arma3-server communication. ICOM enables multiple Arma 3 servers to communicate with each other, facilitating cross-server events like mission spawning, supply drops, and military reports.
+A TCP server for inter-Arma3-server communication. Forge Host runs it inside itself; the `forge-icom` program runs it on its own. ICOM enables multiple Arma 3 servers to communicate with each other, facilitating cross-server events like mission spawning, supply drops, and military reports.
 
 ## Architecture
 
@@ -21,9 +21,8 @@ cp bin/icom/config.example.toml config.toml
 ```
 
 Place `config.toml` in the same directory as the `forge-icom` executable or in
-the current working directory. If Forge Host manages the hub, use the shared
-repo-root `config.toml` created from `bin/host/config.example.toml`; it includes
-the same `[server]` section and the ICOM hub ignores unrelated sections.
+the current working directory. Forge Host uses the `[server]` section of its own
+`config.toml`; the hub ignores other sections.
 
 ### Configuration Options
 

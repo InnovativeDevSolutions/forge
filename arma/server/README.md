@@ -41,7 +41,7 @@ Each addon has its own `README.md`.
 ## Other folders
 - `extension/`: the Rust extension, `forge_server_x64.dll`
 - `docs/`: [extension commands and examples](./docs/README.md)
-- `surrealdb/`: database folder used by Forge Host in Local mode
+- `surrealdb/`: database folder used when the API runs inside Forge Host
 
 ## Building
 Run `hemtt build` in this folder for the addons, and this from the repository

@@ -74,13 +74,10 @@ reports how many background writes are still queued.
 ## Host Control Panel
 
 `bin/host` contains a Tauri control app for local Forge server hosting. It can
-start and stop SurrealDB, `forge-icom.exe`, and an Arma 3 dedicated server,
-edit their launch commands, and show basic TCP health plus captured logs.
+run the Forge API with its SurrealDB, the ICOM hub, and an Arma 3 dedicated
+server, edit their settings, and show their health and logs.
 
 ```powershell
-# Build ICOM first if the host config points at target/release/forge-icom.exe
-cargo build --release -p forge-icom
-
 # Run the host UI during development
 npm run host:dev
 
@@ -96,14 +93,17 @@ shared `config.toml`.
 
 The shared file includes:
 
-- `[server]` for the ICOM hub bind address.
+- `[server]` for the address the ICOM hub listens on.
 - `[api]` for the Arma extension's forge-webapi connection.
-- `[surrealdb]`, `[icom]`, and `[arma]` for Forge Host managed processes.
+- `[webapi]` for how Forge Host runs the API.
+- `[surrealdb]`, `[icom]`, and `[arma]` for the services Forge Host runs.
 
 Saving keeps `[api]` and any section Forge Host does not manage (such as an
-old `[surreal]`, which the extension ignores). Forge Host does not start
-forge-webapi itself; run it with `docker compose up` in the forge-webapi
-repository.
+old `[surreal]`, which the extension ignores).
+
+By default the API runs inside Forge Host, with a SurrealDB that Host installs
+and starts on the same PC. Docker Compose and an API running elsewhere work too;
+see [forge-webapi Setup](docs/forge-webapi-setup.md#from-forge-host).
 
 Forge Host manages the two Arma dedicated server config files separately:
 `server.cfg` is launched with `-config` for server rules, missions, passwords,

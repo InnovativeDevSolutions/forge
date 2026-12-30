@@ -7,8 +7,7 @@ const serviceNames = {
 
 const subtitles = {
     overview: "Start, stop, and check local Forge hosting services.",
-    settings:
-        "Edit process command, arguments, working directory, and health port.",
+    settings: "Change how this service runs.",
     logs: "Output from every service, the Arma RPT and the Forge extension logs.",
 };
 
@@ -19,7 +18,6 @@ let logFilter = localStorage.getItem("forgeHostLogFilter") || "all";
 let activeSettingsService = "webapi";
 let configDirty = false;
 let activeEditorPath = "";
-let surrealInstallInfo = null;
 
 const views = {
     overview: document.getElementById("overviewView"),
@@ -377,18 +375,18 @@ function renderSettings(force = false) {
         });
     });
 
-    form.querySelectorAll("[data-surreal-install]").forEach((button) => {
-        button.addEventListener("click", () => {
-            const version = selectedSurrealInstallVersion();
-            runAction(() => installSurrealDb(version));
-        });
-    });
-
-    form.querySelectorAll("[data-surreal-version-mode]").forEach((select) => {
-        select.addEventListener("change", () => {
-            syncSurrealCustomVersion();
-        });
-    });
+    form.querySelector("[data-copy-database-password]")?.addEventListener(
+        "click",
+        (event) => {
+            const button = event.currentTarget;
+            runAction(async () => {
+                await navigator.clipboard.writeText(
+                    await tauriInvoke("get_database_password"),
+                );
+                button.textContent = "Copied";
+            });
+        },
+    );
 
     // Switching mode shows that mode's fields.
     form.querySelector('[data-service="webapi"][data-field="mode"]')
@@ -396,20 +394,6 @@ function renderSettings(force = false) {
             persistActiveSettingsForm();
             renderSettings(true);
         });
-
-    if (isSurrealSectionShown() && !surrealInstallInfo) {
-        loadSurrealInstallInfo();
-    } else if (
-        isSurrealSectionShown() &&
-        surrealInstallInfo &&
-        !surrealInstallInfo.latest
-    ) {
-        loadLatestSurrealVersion();
-    }
-}
-
-function isSurrealSectionShown() {
-    return Boolean(document.querySelector("#configForm .surreal-install"));
 }
 
 function isSettingsViewActive() {
@@ -517,7 +501,7 @@ function readFormConfig() {
         const field = input.dataset.field;
         if (field === "enabled") {
             config[service][field] = input.checked;
-        } else if (field === "health_port" || field === "timeout_ms") {
+        } else if (["port", "health_port", "timeout_ms"].includes(field)) {
             config[service][field] = Number(input.value);
         } else if (field === "args") {
             config[service][field] = readArgumentFields(service, input);
@@ -533,7 +517,7 @@ function renderSettingsPanel(name, config) {
         return renderArmaSettings(config);
     }
     if (name === "icom") {
-        return renderIcomSettings(config);
+        return renderIcomSettings(config, snapshot.config.server);
     }
     return renderWebApiSettings(snapshot.config);
 }
@@ -543,12 +527,12 @@ const webApiModeHelp = {
         "The API runs somewhere else: another machine, a Windows service or a hosting provider. Host only checks its /health.",
     docker:
         "Host runs docker compose up -d and down in the forge-webapi folder. Needs Docker Desktop.",
-    local: "Host runs forge-api.exe and SurrealDB itself, without Docker. Both use the credentials in the forge-webapi .env.",
+    local: "The API and its database run on this PC, without Docker. Host has to stay open: closing its window keeps it in the system tray.",
 };
 
 function renderWebApiSettings(config) {
     const webapi = config.webapi;
-    const mode = webapi.mode || "docker";
+    const mode = webapi.mode || "local";
     const option = (value, label) =>
         `<option value="${value}" ${mode === value ? "selected" : ""}>${label}</option>`;
 
@@ -558,14 +542,6 @@ function renderWebApiSettings(config) {
           <div class="input-action action-one">
             <input data-service="webapi" data-field="folder" value="${escapeAttr(webapi.folder)}" placeholder="Folder with docker-compose.yml and .env" />
             <button class="icon-button" type="button" data-picker="directory" data-service-target="webapi" data-target='[data-service="webapi"][data-field="folder"]' title="Select folder" aria-label="Select folder"><span class="svg-icon icon-browse"></span></button>
-          </div>
-        </div>`;
-    const executableField = `
-        <div class="field with-button full">
-          <label>forge-api Executable</label>
-          <div class="input-action action-one">
-            <input data-service="webapi" data-field="api_command" value="${escapeAttr(webapi.api_command)}" placeholder="target/release/forge-api.exe" />
-            <button class="icon-button" type="button" data-picker="file" data-service-target="webapi" data-target='[data-service="webapi"][data-field="api_command"]' title="Select executable" aria-label="Select executable"><span class="svg-icon icon-browse"></span></button>
           </div>
         </div>`;
 
@@ -578,9 +554,9 @@ function renderWebApiSettings(config) {
         <div class="field">
           <label>Runs As</label>
           <select data-service="webapi" data-field="mode">
-            ${option("external", "External")}
+            ${option("local", "Inside Forge Host")}
             ${option("docker", "Docker Compose")}
-            ${option("local", "Local executable")}
+            ${option("external", "External")}
           </select>
         </div>
         <div class="field">
@@ -588,8 +564,7 @@ function renderWebApiSettings(config) {
           <input data-service="api" data-field="base_url" value="${escapeAttr(config.api.base_url)}" placeholder="http://127.0.0.1:8080" />
         </div>
         <p class="field full field-help">${escapeHtml(webApiModeHelp[mode] || "")} The Arma server extension uses the API URL too.</p>
-        ${mode === "external" ? "" : folderField}
-        ${mode === "local" ? executableField : ""}
+        ${mode === "docker" ? folderField : ""}
       </div>
     </section>
     ${mode === "local" ? renderSurrealSettings(config.surrealdb) : ""}
@@ -608,7 +583,7 @@ function renderSurrealSettings(config) {
         </label>
       </div>
       <div class="field-grid">
-        ${renderSurrealInstallControls()}
+        <p class="field full field-help">Host downloads its own copy of SurrealDB the first time you start it (about 320 MB), in the version the API needs. A SurrealDB you installed yourself isn't used or changed.</p>
         <div class="field full">
           <label>Working Directory</label>
           <input data-service="surrealdb" data-field="working_dir" value="${escapeAttr(config.working_dir)}" />
@@ -627,141 +602,17 @@ function renderSurrealSettings(config) {
             ${renderArgumentFields("surrealdb", config.args)}
           </div>
         </div>
-        <p class="field full field-help">The user and password come from the forge-webapi .env, so they match the API.</p>
+        <div class="field full">
+          <label>Password</label>
+          <button type="button" data-copy-database-password>Copy password</button>
+        </div>
+        <p class="field full field-help">Host creates the password and keeps it in this PC's credential store. To look at the data, connect Surrealist to http://${escapeHtml(config.health_host)}:${config.health_port} as root, namespace forge, database main.</p>
       </div>
     </section>
   `;
 }
 
-function renderSurrealInstallControls() {
-    const installed = surrealInstallInfo?.installed;
-    const version = surrealInstallInfo?.version || "Not installed";
-    const latest = surrealInstallInfo?.latest || "Checking...";
-    const path =
-        surrealInstallInfo?.path ||
-        "SurrealDB will be installed to the user-local default path.";
-
-    return `
-    <div class="field full surreal-install">
-      <div class="install-summary">
-        <div>
-          <label>SurrealDB Install</label>
-          <strong>${escapeHtml(version)}</strong>
-          <span>${escapeHtml(path)}</span>
-        </div>
-        <div>
-          <label>Latest</label>
-          <strong>${escapeHtml(latest)}</strong>
-          <span>${installed ? "Choose a target version when updating." : "Install before starting SurrealDB."}</span>
-        </div>
-      </div>
-      <div class="install-action">
-        <label class="install-version">
-          <span>Target</span>
-          <select data-surreal-version-mode>
-            <option value="3" selected>3.x</option>
-            <option value="2">2.x</option>
-            <option value="latest">Latest</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
-        <label class="install-custom" hidden>
-          <span>Custom Version</span>
-          <input data-surreal-custom-version placeholder="v3.1.3" />
-        </label>
-        <button type="button" data-surreal-install>${installed ? "Update" : "Install"}</button>
-      </div>
-    </div>
-  `;
-}
-
-function selectedSurrealInstallVersion() {
-    const mode =
-        document.querySelector("[data-surreal-version-mode]")?.value || "3";
-    if (mode !== "custom") {
-        return mode;
-    }
-    return (
-        document.querySelector("[data-surreal-custom-version]")?.value.trim() ||
-        "3"
-    );
-}
-
-function syncSurrealCustomVersion() {
-    const custom = document.querySelector(".install-custom");
-    if (!custom) return;
-    const isCustom =
-        document.querySelector("[data-surreal-version-mode]")?.value ===
-        "custom";
-    custom.hidden = !isCustom;
-    if (isCustom) {
-        custom.querySelector("input")?.focus();
-    }
-}
-
-async function loadSurrealInstallInfo() {
-    try {
-        surrealInstallInfo = await tauriInvoke("get_surrealdb_install_info");
-        if (
-            isSurrealSectionShown() &&
-            isSettingsViewActive() &&
-            !configDirty &&
-            !isSurrealInstallFocused()
-        ) {
-            renderSettings(true);
-        }
-        await loadLatestSurrealVersion();
-    } catch (error) {
-        surrealInstallInfo = {
-            installed: false,
-            version: "Unable to check",
-            path: String(error),
-            latest: "Unknown",
-        };
-    }
-}
-
-async function loadLatestSurrealVersion() {
-    try {
-        const latest = await tauriInvoke("get_latest_surrealdb_version");
-        surrealInstallInfo = { ...(surrealInstallInfo || {}), latest };
-        if (
-            isSurrealSectionShown() &&
-            isSettingsViewActive() &&
-            !configDirty &&
-            !isSurrealInstallFocused()
-        ) {
-            renderSettings(true);
-        }
-    } catch (error) {
-        surrealInstallInfo = {
-            ...(surrealInstallInfo || {}),
-            latest: "Unavailable",
-        };
-        if (
-            isSurrealSectionShown() &&
-            isSettingsViewActive() &&
-            !configDirty &&
-            !isSurrealInstallFocused()
-        ) {
-            renderSettings(true);
-        }
-    }
-}
-
-function isSurrealInstallFocused() {
-    return Boolean(document.activeElement?.closest?.(".surreal-install"));
-}
-
-async function installSurrealDb(version) {
-    surrealInstallInfo = await tauriInvoke("install_surrealdb", { version });
-    await refresh();
-    if (isSurrealSectionShown() && isSettingsViewActive()) {
-        renderSettings(true);
-    }
-}
-
-function renderIcomSettings(config) {
+function renderIcomSettings(config, server) {
     return `
     <section class="settings-panel active">
       <div class="settings-header">
@@ -773,34 +624,16 @@ function renderIcomSettings(config) {
         </label>
       </div>
       <div class="field-grid">
-        <div class="field with-button full">
-          <label>ICOM Executable</label>
-          <div class="input-action action-one">
-            <input data-service="icom" data-field="command" value="${escapeAttr(config.command)}" placeholder="forge-icom.exe" />
-            <button class="icon-button" type="button" data-picker="file" data-service-target="icom" data-target='[data-service="icom"][data-field="command"]' title="Select executable" aria-label="Select executable"><span class="svg-icon icon-browse"></span></button>
-          </div>
-        </div>
-        <div class="field with-button full">
-          <label>Working Directory</label>
-          <div class="input-action action-one">
-            <input data-service="icom" data-field="working_dir" value="${escapeAttr(config.working_dir)}" />
-            <button class="icon-button" type="button" data-picker="directory" data-service-target="icom" data-target='[data-service="icom"][data-field="working_dir"]' title="Select folder" aria-label="Select folder"><span class="svg-icon icon-browse"></span></button>
-          </div>
+        <p class="field full field-help">ICOM passes messages between your Arma servers. It runs inside Host, so Host has to stay open: closing its window keeps it in the system tray.</p>
+        <div class="field">
+          <label>Listen Address</label>
+          <input data-service="server" data-field="host" value="${escapeAttr(server.host)}" placeholder="0.0.0.0" />
         </div>
         <div class="field">
-          <label>Health Host</label>
-          <input data-service="icom" data-field="health_host" value="${escapeAttr(config.health_host)}" />
+          <label>Port</label>
+          <input data-service="server" data-field="port" type="number" min="1" max="65535" value="${server.port}" />
         </div>
-        <div class="field">
-          <label>Health Port</label>
-          <input data-service="icom" data-field="health_port" type="number" min="1" max="65535" value="${config.health_port}" />
-        </div>
-        <div class="field full">
-          <label>Arguments</label>
-          <div class="args-list" data-service="icom" data-field="args">
-            ${renderArgumentFields("icom", config.args)}
-          </div>
-        </div>
+        <p class="field full field-help">Use 127.0.0.1 when every Arma server runs on this PC, or 0.0.0.0 to let servers on other PCs connect. ICOM has no login, so only let your own servers through the firewall. Restart ICOM after a change.</p>
       </div>
     </section>
   `;
