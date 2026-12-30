@@ -1,11 +1,12 @@
 //! Forge Internal Communication (ICOM) - Message Types
 //!
 //! This library exposes the shared `Message` enum used for communication
-//! between the ICOM server and clients.
+//! between the ICOM server and clients, the [`client`], and the [`hub`].
 
 use serde::{Deserialize, Serialize};
 
 pub mod client;
+pub mod hub;
 
 /// Message types for inter-server communication via ICOM
 #[derive(Debug, Clone, Serialize, Deserialize)]

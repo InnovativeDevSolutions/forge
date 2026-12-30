@@ -67,36 +67,15 @@ the extension README). Still direct:
 `src/storage/org.rs`, and clippy has one collapsible `if` in `config.rs`.
 All were already on master.
 
-## Forge Host: embedded API mode (later)
+## Forge Host: online databases (later)
 
-Forge Host runs forge-webapi as External, Docker Compose or Local executable
-(`forge-api.exe` plus SurrealDB); see `docs/forge-webapi-setup.md`. Still to
-try in Host itself (built and unit tested, not yet run): each mode's start,
-stop, health and logs, and Start All / Stop All order in Local mode.
+The API can run inside Forge Host with a SurrealDB on the same PC; see
+`docs/forge-webapi-setup.md`. Next would be a SurrealDB somewhere else, on an
+own server or a hosted service. For that, forge-webapi needs:
 
-### Embedded API and database
-
-A possible replacement for Local mode: forge-webapi with SurrealDB
-embedded, so Host needs neither Docker nor `surreal.exe`. Docker stays the
-recommended production setup.
-
-- forge-webapi: switch `crates/forge-api/src/db.rs` from the HTTP-only engine
-  (`Surreal<Client>`) to `engine::any`, so the address picks the engine:
-  `http://surrealdb:8000` keeps the compose setup, `surrealkv://<folder>`
-  stores data in a local folder (pure Rust, builds on Windows without the C
-  toolchain RocksDB needs). Enable the `kv-surrealkv` feature.
-- forge-webapi: split `forge-api` into a library (`serve(config)`) plus the
-  existing binary.
-- Host, preferred: launch `forge-api.exe` as a bundled sidecar process (like
-  ICOM), so an API crash cannot take down the Host window and the binary also
-  runs on its own. Alternative: call `serve` in-process on Tauri's async
-  runtime (simpler, but the API stops whenever Host closes or crashes).
-- Health from `/health`; data folder set in Host settings.
-
-Trade-offs: only one process can open the data folder, so Surrealist cannot
-connect while the API runs (inspect through the API, or stop it first);
-noticeably longer compile time and a larger binary; two deployment modes to
-test.
+- a secure connection (`https://`); `db.rs` uses the plain `Http` engine and
+  `host:port` without a scheme
+- a namespace or database account; it only signs in as a root user
 
 ## Phone: custom wallpaper and notification sound (later)
 

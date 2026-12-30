@@ -1,5 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod embedded_api;
+mod hosted;
+mod surrealdb;
+
+use forge_icom::hub::Hub;
+use hosted::Hosted;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
@@ -10,6 +16,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tauri::Manager;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -24,8 +32,6 @@ const FILE_LOG_BACKLOG_LINES: usize = 20;
 const FILE_LOG_MAX_READ: u64 = 512 * 1024;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const SURREAL_VERSION_URL: &str = "https://version.surrealdb.com";
-const SURREAL_DOWNLOAD_BASE_URL: &str = "https://download.surrealdb.com";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct ServiceConfig {
@@ -47,11 +53,11 @@ struct HostConfig {
     /// How Forge Host runs forge-webapi (`[webapi]`).
     #[serde(default)]
     webapi: WebApiConfig,
-    /// SurrealDB for the API in Local mode.
+    /// SurrealDB for the API in Embedded mode (`health_*` is where it listens).
     #[serde(default = "default_surrealdb_service")]
     surrealdb: ServiceConfig,
-    #[serde(default = "default_icom_service")]
-    icom: ServiceConfig,
+    #[serde(default)]
+    icom: IcomConfig,
     #[serde(default = "default_arma_service")]
     arma: ServiceConfig,
     /// Sections Forge Host does not manage (for example an old
@@ -64,6 +70,19 @@ struct HostConfig {
 struct IcomServerConfig {
     host: String,
     port: u16,
+}
+
+/// The `[icom]` section. The hub runs inside Host and listens on `[server]`.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+struct IcomConfig {
+    enabled: bool,
+}
+
+impl Default for IcomConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
 }
 
 impl Default for IcomServerConfig {
@@ -102,33 +121,24 @@ enum WebApiMode {
     /// only checks `GET /health` at `[api] base_url`.
     External,
     /// `docker compose up -d` / `down` in the forge-webapi folder.
-    #[default]
     Docker,
-    /// Host runs `forge-api.exe` and SurrealDB (`[surrealdb]`) itself.
-    Local,
+    /// The API runs inside Host, which also runs its SurrealDB
+    /// (`[surrealdb]`).
+    #[default]
+    #[serde(alias = "local")]
+    Embedded,
 }
 
 /// The `[webapi]` section: how Forge Host runs forge-webapi. Credentials are
-/// never stored here; Docker and Local read them from `<folder>/.env`.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+/// never stored here: Docker reads `<folder>/.env`, and Local uses the
+/// system's credential store.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
 struct WebApiConfig {
     mode: WebApiMode,
-    /// The forge-webapi folder, with `docker-compose.yml` and `.env`.
+    /// Docker: the forge-webapi folder, with `docker-compose.yml` and `.env`.
     /// Relative paths are resolved from the config.toml directory.
     folder: String,
-    /// Local mode: the forge-api executable, relative to `folder` or absolute.
-    api_command: String,
-}
-
-impl Default for WebApiConfig {
-    fn default() -> Self {
-        Self {
-            mode: WebApiMode::Docker,
-            folder: String::new(),
-            api_command: "target/release/forge-api.exe".to_string(),
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -185,24 +195,15 @@ struct HostSnapshot {
     logs: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
-struct SurrealDbInstallInfo {
-    installed: bool,
-    version: Option<String>,
-    path: Option<String>,
-    latest: Option<String>,
-}
-
 struct ManagedProcess {
     child: Child,
 }
 
 #[derive(Default)]
 struct Processes {
-    /// Local mode: forge-api. Docker mode: the `docker compose logs -f` follower.
+    /// Docker mode: the `docker compose logs -f` follower.
     webapi: Option<ManagedProcess>,
     surrealdb: Option<ManagedProcess>,
-    icom: Option<ManagedProcess>,
     arma: Option<ManagedProcess>,
 }
 
@@ -210,6 +211,12 @@ struct AppState {
     config_path: PathBuf,
     config: Arc<Mutex<HostConfig>>,
     processes: Mutex<Processes>,
+    /// Embedded mode: the API running inside Host.
+    embedded_api: Mutex<Option<Hosted>>,
+    /// The ICOM hub running inside Host.
+    icom: Mutex<Option<Hosted>>,
+    /// How much of SurrealDB has been downloaded, in percent, while it is.
+    surreal_download: Mutex<Option<u64>>,
     logs: Arc<Mutex<VecDeque<String>>>,
     /// Set while `docker compose down` runs, so the snapshot does not attach
     /// a new log follower to containers that are going away.
@@ -218,22 +225,203 @@ struct AppState {
 
 fn main() {
     tauri::Builder::default()
+        // Host can be hidden in the tray, so opening it again shows it
+        // instead of starting a second one.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            show_window(app)
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new())
+        .setup(|app| {
+            create_tray(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && is_hosting(&window.state())
+            {
+                // Closing Host would stop the API that runs inside it.
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             start_service,
             stop_service,
             save_config,
-            get_surrealdb_install_info,
-            get_latest_surrealdb_version,
-            install_surrealdb,
+            get_database_password,
             create_arma_server_config,
             read_text_file,
             write_text_file
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Forge Host");
+}
+
+fn show_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder};
+    use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
+
+    let open = MenuItemBuilder::with_id("open", "Open Forge Host").build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+    let menu = MenuBuilder::new(app).items(&[&open, &quit]).build()?;
+
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("Forge Host")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open" => show_window(app),
+            "quit" => confirm_quit(app),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                ..
+            } = event
+            {
+                show_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+/// Whether Host itself runs something that stops with it.
+fn is_hosting(state: &AppState) -> bool {
+    is_running(&state.embedded_api)
+        || is_running(&state.icom)
+        || state.processes.lock().is_ok_and(|mut processes| {
+            processes
+                .surrealdb
+                .as_mut()
+                .is_some_and(|managed| matches!(managed.child.try_wait(), Ok(None)))
+        })
+}
+
+fn is_running(slot: &Mutex<Option<Hosted>>) -> bool {
+    slot.lock()
+        .is_ok_and(|hosted| hosted.as_ref().is_some_and(Hosted::is_running))
+}
+
+fn confirm_quit(app: &tauri::AppHandle) {
+    if !is_hosting(&app.state()) {
+        app.exit(0);
+        return;
+    }
+    let handle = app.clone();
+    app.dialog()
+        .message(
+            "The Forge API or ICOM is running inside Forge Host and stops if \
+             you quit. Until it runs again, Arma servers that use it can't \
+             load, save or reach each other.",
+        )
+        .title("Quit Forge Host?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Quit".to_string(),
+            "Keep running".to_string(),
+        ))
+        .show(move |quit| {
+            if quit {
+                tauri::async_runtime::spawn(async move {
+                    let state = handle.state::<AppState>();
+                    stop_hosted(&state, ServiceKind::Icom, &state.icom).await;
+                    stop_embedded(&state).await;
+                    handle.exit(0);
+                });
+            }
+        });
+}
+
+/// Stops what Embedded mode runs: the API first, so it can finish its saves,
+/// then the database.
+async fn stop_embedded(state: &AppState) {
+    stop_embedded_api(state).await;
+    if let Err(error) = stop_process(state, ServiceKind::SurrealDb) {
+        append_log(&state.logs, format!("[surrealdb] {error}"));
+    }
+}
+
+async fn stop_embedded_api(state: &AppState) {
+    stop_hosted(state, ServiceKind::WebApi, &state.embedded_api).await;
+}
+
+async fn stop_hosted(state: &AppState, kind: ServiceKind, slot: &Mutex<Option<Hosted>>) {
+    let hosted = slot.lock().ok().and_then(|mut hosted| hosted.take());
+    if let Some(hosted) = hosted {
+        append_log(&state.logs, format!("[{}] stopping", kind.name()));
+        hosted.stop().await;
+    }
+}
+
+/// Starts the ICOM hub inside Host.
+async fn start_icom(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    if is_running(&state.icom) {
+        return Ok(());
+    }
+    let address = icom_address(config);
+    // Windows doesn't always report a used port, see `start_embedded_api`.
+    let host = match config.server.host.trim() {
+        "0.0.0.0" => "127.0.0.1",
+        host => host,
+    };
+    if check_health(host, config.server.port).0 {
+        return Err(format!(
+            "Another program already uses port {}, for example another ICOM. Stop it first or pick another port.",
+            config.server.port
+        ));
+    }
+    let logs = Arc::clone(&state.logs);
+    let log = Arc::new(move |line| append_log(&logs, format!("[icom] {line}")));
+    let hub = Hub::bind(&address, log)
+        .await
+        .map_err(|error| format!("ICOM can't listen on {address}: {error}"))?;
+    append_log(&state.logs, format!("[icom] listening on {address}"));
+    let icom = Hosted::spawn(|stopped| {
+        hub.run(async {
+            let _ = stopped.await;
+        })
+    });
+    *state
+        .icom
+        .lock()
+        .map_err(|_| "ICOM lock poisoned".to_string())? = Some(icom);
+    Ok(())
+}
+
+fn icom_address(config: &HostConfig) -> String {
+    format!("{}:{}", config.server.host.trim(), config.server.port)
+}
+
+fn icom_status(config: &HostConfig, running: bool) -> ServiceStatus {
+    let address = icom_address(config);
+    ServiceStatus {
+        name: ServiceKind::Icom.name().to_string(),
+        enabled: config.icom.enabled,
+        configured: true,
+        running,
+        healthy: running,
+        ping_ms: running.then_some(0),
+        pid: None,
+        command: format!("embedded · {address}"),
+        health: address.clone(),
+        managed: true,
+        detail: address,
+    }
 }
 
 impl AppState {
@@ -259,12 +447,16 @@ impl AppState {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
+        embedded_api::log_to(Arc::clone(&logs));
         spawn_file_log_follower(Arc::clone(&config), config_dir, Arc::clone(&logs));
 
         Self {
             config_path,
             config,
             processes: Mutex::new(Processes::default()),
+            embedded_api: Mutex::new(None),
+            icom: Mutex::new(None),
+            surreal_download: Mutex::new(None),
             logs,
             webapi_stopping: AtomicBool::new(false),
         }
@@ -294,6 +486,8 @@ async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
     let config = current_config(state)?;
     let api_health = check_api_health(&config.api).await;
     let config_dir = config_dir(state);
+    let embedded_api_running = is_running(&state.embedded_api);
+    let icom_running = is_running(&state.icom);
     let mut processes = state
         .processes
         .lock()
@@ -319,24 +513,21 @@ async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
     }
 
     let mut statuses = Vec::new();
-    if config.webapi.mode == WebApiMode::Local {
-        statuses.push(service_status(
-            ServiceKind::SurrealDb,
-            &config.surrealdb,
-            &mut processes,
-        ));
+    if config.webapi.mode == WebApiMode::Embedded {
+        let mut status = service_status(ServiceKind::SurrealDb, &config.surrealdb, &mut processes);
+        let download = state.surreal_download.lock().ok().and_then(|p| *p);
+        if let Some(percent) = download {
+            status.detail = format!("Downloading SurrealDB: {percent}%");
+        }
+        statuses.push(status);
     }
     statuses.push(webapi_status(
         &config,
         &config_dir,
-        &mut processes,
+        embedded_api_running,
         &api_health,
     ));
-    statuses.push(service_status(
-        ServiceKind::Icom,
-        &config.icom,
-        &mut processes,
-    ));
+    statuses.push(icom_status(&config, icom_running));
     statuses.push(service_status(
         ServiceKind::Arma,
         &config.arma,
@@ -378,39 +569,58 @@ async fn start_service(
     match kind {
         ServiceKind::WebApi => start_webapi(&state, &config).await?,
         ServiceKind::SurrealDb => {
-            if config.webapi.mode != WebApiMode::Local {
+            if config.webapi.mode != WebApiMode::Embedded {
                 return Err(
-                    "Forge Host runs SurrealDB only in Local mode; Docker runs its own and an External API brings its own."
+                    "Forge Host runs SurrealDB only in Embedded mode; Docker runs its own and an External API brings its own."
                         .to_string(),
                 );
             }
-            // Same credentials as the API, from the forge-webapi .env,
-            // passed as SURREAL_USER / SURREAL_PASS so they are neither
-            // stored in config.toml nor visible on the command line.
-            let folder = webapi_folder(&config, &config_dir(&state))?;
-            let env = read_api_env(&folder)?;
-            let credentials = vec![
-                (
-                    "SURREAL_USER".to_string(),
-                    env_value(&env, "SURREAL_USER")
-                        .unwrap_or("root")
-                        .to_string(),
-                ),
-                (
-                    "SURREAL_PASS".to_string(),
-                    env_value(&env, "SURREAL_PASSWORD")
-                        .unwrap_or_default()
-                        .to_string(),
-                ),
-            ];
-            let args = strip_credential_args(&config.surrealdb.args);
-            start_process(&state, kind, &config.surrealdb, &args, &credentials)?;
+            start_surrealdb(&state, &config).await?;
         }
-        ServiceKind::Icom => start_process(&state, kind, &config.icom, &config.icom.args, &[])?,
+        ServiceKind::Icom => start_icom(&state, &config).await?,
         ServiceKind::Arma => start_process(&state, kind, &config.arma, &config.arma.args, &[])?,
     }
 
     snapshot(&state).await
+}
+
+/// Starts the SurrealDB for the API inside Host, downloading it the first time.
+/// Its password goes in as SURREAL_PASS, so it is neither stored in
+/// config.toml nor visible on the command line.
+async fn start_surrealdb(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    let service = &config.surrealdb;
+    let running = state
+        .processes
+        .lock()
+        .map_err(|_| "Process lock poisoned".to_string())?
+        .surrealdb
+        .is_some();
+    if running {
+        return Ok(());
+    }
+    if check_health(&service.health_host, service.health_port).0 {
+        return Err(format!(
+            "Another program already uses {}:{}, for example the Docker containers. Stop it first.",
+            service.health_host, service.health_port
+        ));
+    }
+    surrealdb::ensure_installed(state).await?;
+    let working_dir = resolve_optional_path(&config_dir(state), &service.working_dir);
+    fs::create_dir_all(&working_dir)
+        .map_err(|error| format!("Failed to create {}: {error}", working_dir.display()))?;
+
+    let credentials = [
+        (
+            "SURREAL_USER".to_string(),
+            embedded_api::DATABASE_USER.to_string(),
+        ),
+        (
+            "SURREAL_PASS".to_string(),
+            embedded_api::database_password()?,
+        ),
+    ];
+    let args = strip_credential_args(&service.args);
+    start_process(state, ServiceKind::SurrealDb, service, &args, &credentials)
 }
 
 /// Starts a managed process, piping its output into the log panel. Does
@@ -459,8 +669,35 @@ fn start_process(
         .envs(envs.iter().cloned());
     let child = spawn_logged(kind, &mut command, &state.logs)
         .map_err(|error| format!("Failed to start {}: {}", kind.name(), error))?;
+    #[cfg(windows)]
+    if matches!(kind, ServiceKind::SurrealDb)
+        && let Err(error) = stop_with_host(&child)
+    {
+        append_log(&state.logs, format!("[surrealdb] {error}"));
+    }
     *process_slot(kind, &mut processes) = Some(ManagedProcess { child });
     Ok(())
+}
+
+/// Has Windows stop a process when Host ends for any reason, even a crash.
+/// Without it, SurrealDB would live on and keep its port and data locked.
+#[cfg(windows)]
+fn stop_with_host(child: &Child) -> Result<(), String> {
+    use std::os::windows::io::AsRawHandle;
+    use std::sync::OnceLock;
+    use win32job::{ExtendedLimitInfo, Job};
+
+    // Never dropped: Windows closes it when Host ends.
+    static JOB: OnceLock<Result<Job, String>> = OnceLock::new();
+    JOB.get_or_init(|| {
+        let mut limits = ExtendedLimitInfo::new();
+        limits.limit_kill_on_job_close();
+        Job::create_with_limit_info(&limits).map_err(|error| error.to_string())
+    })
+    .as_ref()
+    .map_err(Clone::clone)?
+    .assign_process(child.as_raw_handle() as isize)
+    .map_err(|error| error.to_string())
 }
 
 /// Spawns a command with stdout and stderr piped into the log panel.
@@ -487,11 +724,13 @@ async fn stop_service(
     state: tauri::State<'_, AppState>,
 ) -> Result<HostSnapshot, String> {
     let kind = ServiceKind::from_name(&name)?;
-    if matches!(kind, ServiceKind::WebApi) {
-        let config = current_config(&state)?;
-        stop_webapi(&state, &config).await?;
-    } else {
-        stop_process(&state, kind)?;
+    match kind {
+        ServiceKind::WebApi => {
+            let config = current_config(&state)?;
+            stop_webapi(&state, &config).await?;
+        }
+        ServiceKind::Icom => stop_hosted(&state, kind, &state.icom).await,
+        ServiceKind::SurrealDb | ServiceKind::Arma => stop_process(&state, kind)?,
     }
     snapshot(&state).await
 }
@@ -521,6 +760,9 @@ async fn save_config(
         .map_err(|error| format!("Failed to serialize config: {error}"))?;
     fs::write(&state.config_path, text)
         .map_err(|error| format!("Failed to write config: {error}"))?;
+    if config.webapi.mode != WebApiMode::Embedded {
+        stop_embedded(&state).await;
+    }
     *state
         .config
         .lock()
@@ -532,69 +774,12 @@ async fn save_config(
     snapshot(&state).await
 }
 
+/// The password of the database Host runs, for looking at the data with
+/// Surrealist.
 #[tauri::command]
-fn get_surrealdb_install_info() -> Result<SurrealDbInstallInfo, String> {
-    let path = find_surreal_executable();
-    let version = path.as_ref().and_then(|path| surreal_version(path).ok());
-
-    Ok(SurrealDbInstallInfo {
-        installed: path.is_some(),
-        version,
-        path: path.map(|path| path.display().to_string()),
-        latest: None,
-    })
-}
-
-#[tauri::command]
-async fn get_latest_surrealdb_version() -> Result<String, String> {
-    latest_surreal_version().await
-}
-
-#[tauri::command]
-async fn install_surrealdb(
-    version: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<SurrealDbInstallInfo, String> {
-    let target = normalize_surreal_version(&version)?;
-    let resolved_version = resolve_surreal_version(&target).await?;
-    let install_path = surreal_install_path()?;
-    let install_dir = install_path
-        .parent()
-        .ok_or_else(|| "Unable to resolve SurrealDB install directory".to_string())?;
-
-    fs::create_dir_all(install_dir)
-        .map_err(|error| format!("Failed to create SurrealDB install directory: {error}"))?;
-
-    append_log(
-        &state.logs,
-        format!(
-            "[surrealdb] installing {resolved_version} to {}",
-            install_path.display()
-        ),
-    );
-
-    let download_url = surreal_download_url(&resolved_version)?;
-    let bytes = reqwest::get(&download_url)
-        .await
-        .map_err(|error| format!("Failed to download SurrealDB: {error}"))?
-        .error_for_status()
-        .map_err(|error| format!("SurrealDB download failed: {error}"))?
-        .bytes()
-        .await
-        .map_err(|error| format!("Failed to read SurrealDB download: {error}"))?;
-
-    install_surreal_binary(&bytes, &install_path)?;
-    ensure_surreal_on_user_path(install_dir)?;
-
-    let info = get_surrealdb_install_info()?;
-    append_log(
-        &state.logs,
-        format!(
-            "[surrealdb] installed {}",
-            info.version.as_deref().unwrap_or("SurrealDB")
-        ),
-    );
-    Ok(info)
+fn get_database_password() -> Result<String, String> {
+    embedded_api::saved_password()?
+        .ok_or_else(|| "Host creates the password when it first starts SurrealDB".to_string())
 }
 
 #[cfg(windows)]
@@ -632,247 +817,11 @@ fn write_text_file(path: String, content: String) -> Result<(), String> {
     fs::write(&path, content).map_err(|error| format!("Failed to write {path}: {error}"))
 }
 
-fn normalize_surreal_version(value: &str) -> Result<String, String> {
-    let trimmed = value.trim();
-    if trimmed.eq_ignore_ascii_case("latest") {
-        return Ok("latest".to_string());
-    }
-    if trimmed.chars().all(|character| character.is_ascii_digit()) {
-        return Ok(trimmed.to_string());
-    }
-    let without_v = trimmed.strip_prefix('v').unwrap_or(trimmed);
-    let parts: Vec<&str> = without_v.split('.').collect();
-    if parts.len() == 3
-        && parts.iter().all(|part| {
-            !part.is_empty() && part.chars().all(|character| character.is_ascii_digit())
-        })
-    {
-        return Ok(format!("v{without_v}"));
-    }
-
-    Err(format!(
-        "Unsupported SurrealDB version '{value}'. Use a major version like '3', an exact version like 'v3.1.2', or 'latest'."
-    ))
-}
-
-async fn latest_surreal_version() -> Result<String, String> {
-    reqwest::get(SURREAL_VERSION_URL)
-        .await
-        .map_err(|error| format!("Failed to check latest SurrealDB version: {error}"))?
-        .error_for_status()
-        .map_err(|error| format!("SurrealDB version lookup failed: {error}"))?
-        .text()
-        .await
-        .map(|text| text.trim().to_string())
-        .map_err(|error| format!("Failed to read latest SurrealDB version: {error}"))
-}
-
-async fn resolve_surreal_version(target: &str) -> Result<String, String> {
-    if target == "latest" {
-        return latest_surreal_version().await;
-    }
-
-    if target.chars().all(|character| character.is_ascii_digit()) {
-        let latest = latest_surreal_version().await?;
-        if latest
-            .trim_start_matches('v')
-            .starts_with(&format!("{target}."))
-        {
-            return Ok(latest);
-        }
-        return Err(format!(
-            "Latest SurrealDB is {latest}, not {target}.x. Enter an exact version or use latest after confirming compatibility."
-        ));
-    }
-
-    Ok(target.to_string())
-}
-
-fn surreal_download_url(version: &str) -> Result<String, String> {
-    Ok(format!(
-        "{SURREAL_DOWNLOAD_BASE_URL}/{version}/surreal-{version}.{}",
-        surreal_download_suffix()?
-    ))
-}
-
-fn surreal_download_suffix() -> Result<&'static str, String> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("windows", "x86_64") => Ok("windows-amd64.exe"),
-        ("linux", "x86_64") => Ok("linux-amd64.tgz"),
-        ("macos", "x86_64") => Ok("darwin-amd64.tgz"),
-        ("macos", "aarch64") => Ok("darwin-arm64.tgz"),
-        (os, arch) => Err(format!(
-            "SurrealDB in-app install is not configured for {os}-{arch}"
-        )),
-    }
-}
-
-#[cfg(windows)]
-fn install_surreal_binary(bytes: &[u8], install_path: &Path) -> Result<(), String> {
-    fs::write(install_path, bytes).map_err(|error| format!("Failed to write surreal.exe: {error}"))
-}
-
-#[cfg(not(windows))]
-fn install_surreal_binary(bytes: &[u8], install_path: &Path) -> Result<(), String> {
-    use flate2::read::GzDecoder;
-    use std::io::Cursor;
-    use std::os::unix::fs::PermissionsExt;
-    use tar::Archive;
-
-    let decoder = GzDecoder::new(Cursor::new(bytes));
-    let mut archive = Archive::new(decoder);
-    for entry in archive
-        .entries()
-        .map_err(|error| format!("Failed to read SurrealDB archive: {error}"))?
-    {
-        let mut entry =
-            entry.map_err(|error| format!("Failed to read SurrealDB archive entry: {error}"))?;
-        let path = entry
-            .path()
-            .map_err(|error| format!("Failed to read SurrealDB archive path: {error}"))?;
-        if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name == "surreal")
-        {
-            entry
-                .unpack(install_path)
-                .map_err(|error| format!("Failed to write SurrealDB executable: {error}"))?;
-            let mut permissions = fs::metadata(install_path)
-                .map_err(|error| format!("Failed to inspect SurrealDB executable: {error}"))?
-                .permissions();
-            permissions.set_mode(0o755);
-            fs::set_permissions(install_path, permissions).map_err(|error| {
-                format!("Failed to mark SurrealDB executable runnable: {error}")
-            })?;
-            return Ok(());
-        }
-    }
-
-    Err("SurrealDB archive did not contain a surreal executable".to_string())
-}
-
-fn surreal_install_path() -> Result<PathBuf, String> {
-    if let Some(existing) = find_surreal_executable() {
-        return Ok(existing);
-    }
-
-    #[cfg(windows)]
-    {
-        let base = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from))
-            .ok_or_else(|| "Unable to resolve LOCALAPPDATA for SurrealDB install".to_string())?;
-        Ok(base.join("SurrealDB").join("surreal.exe"))
-    }
-
-    #[cfg(not(windows))]
-    {
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .ok_or_else(|| "Unable to resolve HOME for SurrealDB install".to_string())?;
-        Ok(home.join(".surrealdb").join("bin").join("surreal"))
-    }
-}
-
-fn find_surreal_executable() -> Option<PathBuf> {
-    find_executable_on_path(surreal_executable_name())
-        .or_else(|| default_surreal_install_path().filter(|path| path.exists()))
-}
-
-fn default_surreal_install_path() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from))
-            .map(|base| base.join("SurrealDB").join("surreal.exe"))
-    }
-
-    #[cfg(not(windows))]
-    {
-        std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .map(|home| home.join(".surrealdb").join("bin").join("surreal"))
-    }
-}
-
-fn surreal_executable_name() -> &'static str {
-    if cfg!(windows) {
-        "surreal.exe"
-    } else {
-        "surreal"
-    }
-}
-
 fn find_executable_on_path(executable: &str) -> Option<PathBuf> {
     let paths = std::env::var_os("PATH")?;
     std::env::split_paths(&paths)
         .map(|path| path.join(executable))
         .find(|path| path.is_file())
-}
-
-fn surreal_version(path: &Path) -> Result<String, String> {
-    let mut command = Command::new(path);
-    command.arg("version");
-    hide_child_console(&mut command);
-    let output = command
-        .output()
-        .map_err(|error| format!("Failed to run {} version: {error}", path.display()))?;
-    if !output.status.success() {
-        return Err(format!(
-            "Failed to read SurrealDB version from {}",
-            path.display()
-        ));
-    }
-
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    Ok(text)
-}
-
-#[cfg(windows)]
-fn ensure_surreal_on_user_path(install_dir: &Path) -> Result<(), String> {
-    let current_path = std::env::var_os("PATH").unwrap_or_default();
-    let mut path_parts: Vec<PathBuf> = std::env::split_paths(&current_path).collect();
-    if !path_parts.iter().any(|path| path == install_dir) {
-        path_parts.insert(0, install_dir.to_path_buf());
-        let joined = std::env::join_paths(path_parts)
-            .map_err(|error| format!("Failed to update process PATH: {error}"))?;
-        unsafe {
-            std::env::set_var("PATH", joined);
-        }
-    }
-
-    let install_dir_text = install_dir.display().to_string();
-    let script = format!(
-        "$dir = '{}'; $path = [Environment]::GetEnvironmentVariable('Path', 'User'); if (($path -split ';') -notcontains $dir) {{ [Environment]::SetEnvironmentVariable('Path', (($dir, $path) -join ';').Trim(';'), 'User') }}",
-        install_dir_text.replace('\'', "''")
-    );
-    let mut command = Command::new("powershell");
-    command.args([
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        &script,
-    ]);
-    hide_child_console(&mut command);
-    let output = command
-        .output()
-        .map_err(|error| format!("Failed to update user PATH: {error}"))?;
-    if output.status.success() || output.status.code().is_none() {
-        Ok(())
-    } else {
-        Err(format!(
-            "Failed to update user PATH: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ))
-    }
-}
-
-#[cfg(not(windows))]
-fn ensure_surreal_on_user_path(_install_dir: &Path) -> Result<(), String> {
-    Ok(())
 }
 
 fn arma_config_template(template: &str) -> Result<&'static str, String> {
@@ -890,7 +839,7 @@ fn process_slot<'a>(
     match kind {
         ServiceKind::WebApi => &mut processes.webapi,
         ServiceKind::SurrealDb => &mut processes.surrealdb,
-        ServiceKind::Icom => &mut processes.icom,
+        ServiceKind::Icom => unreachable!("ICOM runs inside Host, not as a process"),
         ServiceKind::Arma => &mut processes.arma,
     }
 }
@@ -914,14 +863,17 @@ fn service_status(
     };
     let pid = slot.as_ref().map(|managed| managed.child.id());
 
-    let (healthy, ping_ms) = if matches!(kind, ServiceKind::Icom | ServiceKind::Arma) {
+    let (healthy, ping_ms) = if matches!(kind, ServiceKind::Arma) {
         if running {
             (true, Some(0))
         } else {
             (false, None)
         }
-    } else {
+    } else if running {
         check_health(&config.health_host, config.health_port)
+    } else {
+        // Another program answering on the port is not this SurrealDB.
+        (false, None)
     };
 
     ServiceStatus {
@@ -941,9 +893,9 @@ fn service_status(
 
 fn effective_service_command(kind: ServiceKind, config: &ServiceConfig) -> String {
     match kind {
-        ServiceKind::SurrealDb => find_surreal_executable()
+        ServiceKind::SurrealDb => surrealdb::executable_path()
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "surreal".to_string()),
+            .unwrap_or_default(),
         ServiceKind::WebApi | ServiceKind::Icom | ServiceKind::Arma => config.command.clone(),
     }
 }
@@ -960,6 +912,8 @@ struct ApiHealth {
     ok: bool,
     database: Option<String>,
     ping_ms: Option<u32>,
+    /// Why the API can't use its database.
+    error: Option<String>,
 }
 
 async fn check_api_health(api: &ExtensionApiConfig) -> ApiHealth {
@@ -993,6 +947,7 @@ fn parse_api_health(success: bool, body: &serde_json::Value, ping_ms: u32) -> Ap
         ok: success && body["status"].as_str() == Some("ok"),
         database: body["database"].as_str().map(str::to_string),
         ping_ms: Some(ping_ms),
+        error: body["error"].as_str().map(str::to_string),
     }
 }
 
@@ -1000,58 +955,45 @@ fn api_health_detail(health: &ApiHealth) -> String {
     if !health.reachable {
         return "API not reachable".to_string();
     }
-    format!(
+    let mut detail = format!(
         "API {} · database {}",
         if health.ok { "ok" } else { "error" },
         health.database.as_deref().unwrap_or("unknown")
-    )
+    );
+    if let Some(error) = &health.error {
+        detail.push_str(&format!(" ({error})"));
+    }
+    detail
 }
 
 fn webapi_status(
     config: &HostConfig,
     config_dir: &Path,
-    processes: &mut Processes,
+    embedded_api_running: bool,
     health: &ApiHealth,
 ) -> ServiceStatus {
-    let slot = &mut processes.webapi;
-    let process_alive = match slot {
-        Some(managed) => match managed.child.try_wait() {
-            Ok(None) => true,
-            _ => {
-                *slot = None;
-                false
-            }
-        },
-        None => false,
-    };
-    let pid = slot.as_ref().map(|managed| managed.child.id());
     let base_url = config.api.base_url.trim().trim_end_matches('/').to_string();
     let problem = webapi_problem(config, config_dir);
 
-    let (managed, running, pid, command) = match config.webapi.mode {
-        WebApiMode::External => (false, health.reachable, None, base_url.clone()),
+    let (managed, running, command) = match config.webapi.mode {
+        WebApiMode::External => (false, health.reachable, base_url.clone()),
         WebApiMode::Docker => (
             true,
             health.reachable,
-            None,
             format!("docker compose · {}", display_folder(config, config_dir)),
         ),
-        WebApiMode::Local => (
+        WebApiMode::Embedded => (
             true,
-            process_alive,
-            pid,
-            webapi_folder(config, config_dir)
-                .map(|folder| {
-                    resolve_command(&folder, &config.webapi.api_command)
-                        .display()
-                        .to_string()
-                })
-                .unwrap_or_else(|_| config.webapi.api_command.clone()),
+            embedded_api_running,
+            format!("embedded · {}", embedded_bind_address(config)),
         ),
     };
 
     let detail = match &problem {
         Some(problem) if !running => problem.clone(),
+        _ if config.webapi.mode == WebApiMode::Embedded && !running && health.reachable => {
+            "Another API answers at this URL".to_string()
+        }
         _ => api_health_detail(health),
     };
 
@@ -1062,7 +1004,7 @@ fn webapi_status(
         running,
         healthy: health.ok,
         ping_ms: health.ping_ms,
-        pid,
+        pid: None,
         command,
         health: format!("{base_url}/health"),
         managed,
@@ -1081,30 +1023,18 @@ fn webapi_problem(config: &HostConfig, config_dir: &Path) -> Option<String> {
     if config.api.base_url.trim().is_empty() {
         return Some("Set the API URL".to_string());
     }
-    if config.webapi.mode == WebApiMode::External {
+    if config.webapi.mode != WebApiMode::Docker {
         return None;
     }
     let folder = match webapi_folder(config, config_dir) {
         Ok(folder) => folder,
         Err(error) => return Some(error),
     };
-    if config.webapi.mode == WebApiMode::Docker {
-        if docker_executable().is_none() {
-            return Some("Docker not found".to_string());
-        }
-        if !folder.join("docker-compose.yml").is_file() {
-            return Some(format!("No docker-compose.yml in {}", folder.display()));
-        }
-    } else {
-        let command = resolve_command(&folder, &config.webapi.api_command);
-        let found = if command.components().count() > 1 {
-            command.is_file()
-        } else {
-            find_executable_on_path(&config.webapi.api_command).is_some()
-        };
-        if !found {
-            return Some(format!("forge-api not found: {}", command.display()));
-        }
+    if docker_executable().is_none() {
+        return Some("Docker not found".to_string());
+    }
+    if !folder.join("docker-compose.yml").is_file() {
+        return Some(format!("No docker-compose.yml in {}", folder.display()));
     }
     read_api_env(&folder).err()
 }
@@ -1125,7 +1055,7 @@ fn webapi_folder(config: &HostConfig, config_dir: &Path) -> Result<PathBuf, Stri
 }
 
 /// Reads `<folder>/.env`, which must set SURREAL_PASSWORD. The values are
-/// only passed to the processes Host starts; they are never stored or logged.
+/// never stored or logged.
 fn read_api_env(folder: &Path) -> Result<Vec<(String, String)>, String> {
     let path = folder.join(".env");
     let text = fs::read_to_string(&path).map_err(|_| {
@@ -1175,7 +1105,7 @@ fn env_value<'a>(env: &'a [(String, String)], key: &str) -> Option<&'a str> {
 }
 
 /// Drops `--user`/`--pass` (and `-u`/`-p`) with their values, so the
-/// credentials from .env are the ones SurrealDB uses.
+/// credentials Host passes are the ones SurrealDB uses.
 fn strip_credential_args(args: &[String]) -> Vec<String> {
     let mut kept = Vec::new();
     let mut skip_next = false;
@@ -1263,11 +1193,11 @@ async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), Strin
     if let Some(problem) = webapi_problem(config, &config_dir) {
         return Err(problem);
     }
-    let folder = webapi_folder(config, &config_dir)?;
 
     match config.webapi.mode {
         WebApiMode::External => Ok(()),
         WebApiMode::Docker => {
+            let folder = webapi_folder(config, &config_dir)?;
             append_log(
                 &state.logs,
                 format!("[webapi] docker compose up -d in {}", folder.display()),
@@ -1292,40 +1222,51 @@ async fn start_webapi(state: &AppState, config: &HostConfig) -> Result<(), Strin
             processes.webapi = follow_docker_logs(&folder, &state.logs);
             Ok(())
         }
-        WebApiMode::Local => {
-            let mut processes = state
-                .processes
-                .lock()
-                .map_err(|_| "Process lock poisoned".to_string())?;
-            if processes.webapi.is_some() {
-                return Ok(());
-            }
-            let env = read_api_env(&folder)?;
-            let command_path = resolve_command(&folder, &config.webapi.api_command);
-            let bind = format!("0.0.0.0:{}", api_port(&config.api.base_url));
-            let endpoint = format!(
-                "{}:{}",
-                config.surrealdb.health_host, config.surrealdb.health_port
-            );
-            append_log(
-                &state.logs,
-                format!(
-                    "[webapi] starting: {} (listening on {bind}, SurrealDB at {endpoint})",
-                    command_path.display()
-                ),
-            );
-            let mut command = Command::new(&command_path);
-            command
-                .current_dir(&folder)
-                .envs(env)
-                .env("SURREAL_ENDPOINT", endpoint)
-                .env("FORGE_API_BIND", bind);
-            let child = spawn_logged(ServiceKind::WebApi, &mut command, &state.logs)
-                .map_err(|error| format!("Failed to start forge-api: {error}"))?;
-            processes.webapi = Some(ManagedProcess { child });
-            Ok(())
-        }
+        WebApiMode::Embedded => start_embedded_api(state, config).await,
     }
+}
+
+fn embedded_bind_address(config: &HostConfig) -> String {
+    embedded_api::bind_address(&config.api.base_url, api_port(&config.api.base_url))
+}
+
+async fn start_embedded_api(state: &AppState, config: &HostConfig) -> Result<(), String> {
+    if is_running(&state.embedded_api) {
+        return Ok(());
+    }
+    // Windows lets two programs share a port when only one of them asks for a
+    // specific address, so a used port isn't always reported.
+    if check_api_health(&config.api).await.reachable {
+        return Err(format!(
+            "Another API already answers at {}, for example the Docker containers. Stop it first.",
+            config.api.base_url
+        ));
+    }
+    let endpoint = format!(
+        "{}:{}",
+        config.surrealdb.health_host, config.surrealdb.health_port
+    );
+    let bind_addr = embedded_bind_address(config);
+    append_log(
+        &state.logs,
+        format!(
+            "[webapi] starting inside Host (listening on {bind_addr}, SurrealDB at {endpoint})"
+        ),
+    );
+    let api = embedded_api::start(forge_api::Config {
+        bind_addr,
+        surreal_endpoint: endpoint,
+        surreal_namespace: "forge".to_string(),
+        surreal_database: "main".to_string(),
+        surreal_user: embedded_api::DATABASE_USER.to_string(),
+        surreal_password: embedded_api::database_password()?,
+    })
+    .await?;
+    *state
+        .embedded_api
+        .lock()
+        .map_err(|_| "API lock poisoned".to_string())? = Some(api);
+    Ok(())
 }
 
 /// `docker compose down`, after stopping the log follower (killing a process
@@ -1359,7 +1300,10 @@ async fn stop_webapi(state: &AppState, config: &HostConfig) -> Result<(), String
         WebApiMode::External => {
             Err("The Forge API runs externally; stop it where it is hosted.".to_string())
         }
-        WebApiMode::Local => stop_process(state, ServiceKind::WebApi),
+        WebApiMode::Embedded => {
+            stop_embedded_api(state).await;
+            Ok(())
+        }
         WebApiMode::Docker => {
             state.webapi_stopping.store(true, Ordering::SeqCst);
             let result = stop_docker(state, config).await;
@@ -1761,7 +1705,7 @@ fn default_config() -> HostConfig {
         api: ExtensionApiConfig::default(),
         webapi: WebApiConfig::default(),
         surrealdb: default_surrealdb_service(),
-        icom: default_icom_service(),
+        icom: IcomConfig::default(),
         arma: default_arma_service(),
         extra: toml::Table::new(),
     }
@@ -1771,8 +1715,8 @@ fn default_surrealdb_service() -> ServiceConfig {
     ServiceConfig {
         enabled: true,
         command: "surreal".to_string(),
-        // No --user/--pass: Local mode passes the forge-webapi .env
-        // credentials as SURREAL_USER / SURREAL_PASS.
+        // No --user/--pass: Host passes its own credentials as
+        // SURREAL_USER / SURREAL_PASS.
         args: vec![
             "start".to_string(),
             "--bind".to_string(),
@@ -1782,17 +1726,6 @@ fn default_surrealdb_service() -> ServiceConfig {
         working_dir: "arma/server/surrealdb".to_string(),
         health_host: "127.0.0.1".to_string(),
         health_port: 8000,
-    }
-}
-
-fn default_icom_service() -> ServiceConfig {
-    ServiceConfig {
-        enabled: true,
-        command: "target/release/forge-icom.exe".to_string(),
-        args: Vec::new(),
-        working_dir: ".".to_string(),
-        health_host: "127.0.0.1".to_string(),
-        health_port: 9090,
     }
 }
 
@@ -1884,17 +1817,22 @@ note = "kept"
     }
 
     #[test]
-    fn webapi_section_defaults_to_docker_and_round_trips() {
+    fn webapi_section_defaults_to_embedded_and_round_trips() {
         let config: HostConfig = toml::from_str(LEGACY).unwrap();
-        assert_eq!(config.webapi.mode, WebApiMode::Docker);
+        assert_eq!(config.webapi.mode, WebApiMode::Embedded);
 
         let config: HostConfig =
-            toml::from_str("[webapi]\nmode = \"local\"\nfolder = \"../webapi-main\"\n").unwrap();
-        assert_eq!(config.webapi.mode, WebApiMode::Local);
-        assert_eq!(config.webapi.api_command, "target/release/forge-api.exe");
+            toml::from_str("[webapi]\nmode = \"docker\"\nfolder = \"../webapi-main\"\n").unwrap();
+        assert_eq!(config.webapi.mode, WebApiMode::Docker);
         let text = toml::to_string_pretty(&config).unwrap();
-        assert!(text.contains("mode = \"local\""));
+        assert!(text.contains("mode = \"docker\""));
         assert!(text.contains("folder = \"../webapi-main\""));
+
+        // The name in Forge 2.0.0.
+        let config: HostConfig = toml::from_str("[webapi]\nmode = \"local\"\n").unwrap();
+        assert_eq!(config.webapi.mode, WebApiMode::Embedded);
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(text.contains("mode = \"embedded\""));
     }
 
     #[test]

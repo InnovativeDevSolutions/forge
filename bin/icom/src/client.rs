@@ -40,25 +40,31 @@
 //! ```
 
 pub use crate::Message;
-use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::sync::Mutex;
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::sync::{Mutex, mpsc};
+
+/// How long to wait for the hub to answer.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// ICOM client for connecting to the Forge ICOM Server
 ///
-/// The client maintains a persistent TCP connection to the ICOM server and uses
-/// separate reader/writer halves wrapped in Arc<Mutex<>> to allow safe concurrent
-/// access from multiple tasks.
+/// The client maintains a persistent TCP connection to the ICOM server. A
+/// background task reads it and keeps events apart from the hub's answers.
 ///
 /// # Thread Safety
 ///
-/// The client is designed to be safely shared across multiple async tasks. The
-/// internal reader and writer are protected by mutexes, allowing concurrent
-/// send/receive operations.
+/// The client is designed to be safely shared across multiple async tasks,
+/// which can send and listen at the same time.
 pub struct IComClient {
-    writer: Arc<Mutex<tokio::net::tcp::OwnedWriteHalf>>,
-    reader: Arc<Mutex<BufReader<tokio::net::tcp::OwnedReadHalf>>>,
+    writer: Mutex<OwnedWriteHalf>,
+    /// The hub's answers to what this client sent, in order. Locked while
+    /// sending, so every sender gets its own answer.
+    answers: Mutex<mpsc::UnboundedReceiver<Message>>,
+    /// Events from other servers.
+    events: Mutex<mpsc::UnboundedReceiver<Message>>,
     server_id: String,
 }
 
@@ -96,9 +102,15 @@ impl IComClient {
         let stream = TcpStream::connect(icom_addr).await?;
         let (reader, writer) = stream.into_split();
 
+        let (answer_tx, answers) = mpsc::unbounded_channel();
+        let (event_tx, events) = mpsc::unbounded_channel();
+        // Ends when the connection does, which closes both channels.
+        tokio::spawn(read_messages(reader, answer_tx, event_tx));
+
         let client = Self {
-            writer: Arc::new(Mutex::new(writer)),
-            reader: Arc::new(Mutex::new(BufReader::new(reader))),
+            writer: Mutex::new(writer),
+            answers: Mutex::new(answers),
+            events: Mutex::new(events),
             server_id: server_id.clone(),
         };
 
@@ -106,11 +118,7 @@ impl IComClient {
         let register_msg = Message::Register {
             server_id: server_id.clone(),
         };
-        client.send_message(&register_msg).await?;
-
-        // Wait for registration confirmation
-        let response = client.receive_message().await?;
-        match response {
+        match client.request(&register_msg).await? {
             Message::Registered { .. } => Ok(client),
             _ => Err("Failed to register with ICOM".into()),
         }
@@ -128,16 +136,19 @@ impl IComClient {
         Ok(())
     }
 
-    /// Receive a message from ICOM
-    ///
-    /// Internal method that reads a line-delimited JSON message from the server
-    /// and deserializes it into a Message enum.
-    async fn receive_message(&self) -> Result<Message, Box<dyn std::error::Error>> {
-        let mut reader = self.reader.lock().await;
-        let mut line = String::new();
-        reader.read_line(&mut line).await?;
-        let msg = serde_json::from_str(&line)?;
-        Ok(msg)
+    /// Send a message and wait for the hub's answer to it.
+    async fn request(&self, msg: &Message) -> Result<Message, Box<dyn std::error::Error>> {
+        let mut answers = self.answers.lock().await;
+        self.send_message(msg).await?;
+        match tokio::time::timeout(ANSWER_TIMEOUT, answers.recv()).await {
+            Ok(Some(answer)) => Ok(answer),
+            Ok(None) => Err("Disconnected from ICOM".into()),
+            Err(_) => {
+                // Without this, a late answer would go to the next request.
+                answers.close();
+                Err("ICOM did not answer".into())
+            }
+        }
     }
 
     /// Send an event to another server
@@ -186,11 +197,7 @@ impl IComClient {
             event_name: event_name.to_string(),
             data,
         };
-        self.send_message(&msg).await?;
-
-        // Wait for acknowledgment
-        let ack = self.receive_message().await?;
-        match ack {
+        match self.request(&msg).await? {
             Message::Ack { success: true, .. } => Ok(()),
             Message::Ack { error: Some(e), .. } => Err(e.into()),
             _ => Err("Unexpected response".into()),
@@ -238,11 +245,7 @@ impl IComClient {
             event_name: event_name.to_string(),
             data,
         };
-        self.send_message(&msg).await?;
-
-        // Wait for acknowledgment
-        let ack = self.receive_message().await?;
-        match ack {
+        match self.request(&msg).await? {
             Message::Ack { success: true, .. } => Ok(()),
             Message::Ack { error: Some(e), .. } => Err(e.into()),
             _ => Err("Unexpected response".into()),
@@ -290,8 +293,9 @@ impl IComClient {
     where
         F: FnMut(Message) -> Result<(), Box<dyn std::error::Error>>,
     {
+        let mut events = self.events.lock().await;
         loop {
-            let msg = self.receive_message().await?;
+            let msg = events.recv().await.ok_or("Disconnected from ICOM")?;
             handler(msg)?;
         }
     }
@@ -302,5 +306,24 @@ impl IComClient {
     /// to the ICOM server.
     pub fn server_id(&self) -> &str {
         &self.server_id
+    }
+}
+
+/// Reads until the connection ends, keeping events apart from the hub's
+/// answers so that waiting for an answer never takes an event.
+async fn read_messages(
+    reader: OwnedReadHalf,
+    answers: mpsc::UnboundedSender<Message>,
+    events: mpsc::UnboundedSender<Message>,
+) {
+    let mut lines = BufReader::new(reader).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(msg) = serde_json::from_str::<Message>(&line) else {
+            continue;
+        };
+        let _ = match msg {
+            Message::Event { .. } => events.send(msg),
+            _ => answers.send(msg),
+        };
     }
 }

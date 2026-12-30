@@ -5,7 +5,7 @@
 # writes the active config to that shared `config.toml`.
 #
 # This file intentionally contains:
-# - [server], used by the standalone ICOM hub.
+# - [server], where the ICOM hub listens.
 # - [api], used by the Arma server extension to reach forge-webapi
 #   (see docs/forge-webapi-setup.md).
 # - [webapi], how Forge Host runs forge-webapi.
@@ -27,29 +27,26 @@ timeout_ms = 10000
 
 [webapi]
 # How Forge Host runs forge-webapi:
-# - "external": it runs elsewhere; Host only checks GET <base_url>/health.
+# - "embedded": the API runs inside Host, with the [surrealdb] service below.
+#               Host has to stay open.
 # - "docker":   docker compose up -d / down in `folder`.
-# - "local":    Host runs `api_command` and the [surrealdb] service below.
-mode = "docker"
+# - "external": it runs elsewhere; Host only checks GET <base_url>/health.
+mode = "embedded"
 
-# The forge-webapi folder, with docker-compose.yml and .env (docker and local).
+# Docker: the forge-webapi folder, with docker-compose.yml and .env.
 # Credentials are read from its .env and never stored here. Relative paths are
 # resolved from this config.toml's directory.
 folder = ""
 
-# Local mode: the forge-api executable, relative to `folder` or absolute.
-# Build it with `cargo build --release -p forge-api` in forge-webapi.
-api_command = "target/release/forge-api.exe"
-
 [surrealdb]
-# SurrealDB for the API in Local mode (unused in the other modes). Forge Host
-# can install SurrealDB into the user's local app data directory and prefers
-# that executable when available.
+# SurrealDB for the API in "embedded" mode (unused in the other modes). Forge Host
+# downloads its own copy, in the version the API needs, the first time it starts;
+# `command` is not used.
 enabled = true
 command = "surreal"
 
-# No --user/--pass here: Host passes the forge-webapi .env credentials as
-# SURREAL_USER / SURREAL_PASS. The bind address must match
+# No --user/--pass here: Host creates a password, keeps it in the system's
+# credential store, and passes it on itself. The bind address must match
 # health_host/health_port; the API connects there.
 args = ["start", "--bind", "127.0.0.1:8000", "surrealkv://forge.db"]
 
@@ -59,14 +56,8 @@ health_host = "127.0.0.1"
 health_port = 8000
 
 [icom]
-# Managed ICOM hub process. Build it first with:
-# cargo build --release -p forge-icom
+# The ICOM hub runs inside Forge Host and listens on the [server] address.
 enabled = true
-command = "target/release/forge-icom.exe"
-args = []
-working_dir = "."
-health_host = "127.0.0.1"
-health_port = 9090
 
 [arma]
 # Managed Arma 3 dedicated server process. This is disabled by default because

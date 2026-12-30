@@ -29,6 +29,17 @@ through `arma/server/extension/src/icom.rs`.
 
 ## Build and Run the Hub
 
+### From Forge Host
+
+Forge Host runs the hub inside itself, so there is nothing to build: start
+**ICOM** on its overview page. Set the listen address and port on the ICOM page;
+they are saved in the `[server]` section of the shared `config.toml`. Host has
+to stay open, and closing its window keeps it in the system tray.
+
+Use the standalone program below to run the hub on a PC without Forge Host.
+
+### Standalone
+
 Build the release binary:
 
 ```powershell
@@ -46,10 +57,8 @@ The default bind address is `0.0.0.0:9090`.
 ## Hub Configuration
 
 Copy `bin/icom/config.example.toml` to `config.toml` beside the `forge-icom`
-executable or into the working directory used to launch it. If you are using
-Forge Host, prefer the shared repo-root config from `bin/host/config.example.toml`;
-it contains the same `[server]` section and the standalone ICOM hub ignores the
-extra host and extension sections.
+executable or into the working directory used to launch it. The
+standalone hub ignores sections other than `[server]`.
 
 ```toml
 [server]
