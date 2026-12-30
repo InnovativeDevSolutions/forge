@@ -36,6 +36,39 @@ Built and deployed, but not yet tried in Arma:
   (and a double click on create), disbanding one, and the registration fee
   refund when creation fails.
 
+## Bugs to come back to
+
+### An item can go missing from a full uniform after reconnecting
+
+Seen on 2026-12-29 on a dedicated server with AIO and ATAK. After the player
+joined, their game showed the ATAK phone in the uniform, but the server's next
+save (`getUnitLoadout` on the server) didn't have it, so it was gone at the
+join after that. It happened twice; re-equipping the phone fixed it only until
+the next join. The database stored what the server sent. The game was running
+without `@forge_server`, so that isn't the cause.
+
+Not proven yet, but likely the uniform's weight limit: the contents weighed
+about 28.5 without the phone and 31.5 with it, similar uniforms hold 30, and
+the phone was last in the list. `applyLoadout` in the client's actor
+`fnc_initRepository.sqf` uses `setUnitLoadout`, which stops filling a container
+at its limit, while AIO lets players go over it.
+
+- To confirm: after joining, compare `getUnitLoadout` and
+  `maxLoad uniformContainer` for the player on the client and on the server.
+- To fix: add what the server is missing with the global cargo commands, which
+  ignore the limit, and don't save until the server has everything. AIO's
+  `aio_storage_fnc_setUnitLoadout` may not be enough: it only adds what the
+  client is missing.
+
+### A game with `@forge_server` loaded saves over a dedicated server's data
+
+The save handlers in the server's main `XEH_preInit.sqf` (autosave, `Ended`,
+`MPEnded`) have no `isServer` check. A player who joins a dedicated server with
+`@forge_server` loaded, and whose `config.toml` reaches the same API, also saves
+their own older copy. In a test this put an organization's funds back to an
+earlier amount until the server saved again. Until it is fixed, turn off
+`@forge_server` before joining a dedicated server.
+
 ## Phone calls: later
 
 Known in v1, only during a call with the phone open: clicks often need a
