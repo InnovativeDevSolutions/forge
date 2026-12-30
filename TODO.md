@@ -60,15 +60,6 @@ at its limit, while AIO lets players go over it.
   `aio_storage_fnc_setUnitLoadout` may not be enough: it only adds what the
   client is missing.
 
-### A game with `@forge_server` loaded saves over a dedicated server's data
-
-The save handlers in the server's main `XEH_preInit.sqf` (autosave, `Ended`,
-`MPEnded`) have no `isServer` check. A player who joins a dedicated server with
-`@forge_server` loaded, and whose `config.toml` reaches the same API, also saves
-their own older copy. In a test this put an organization's funds back to an
-earlier amount until the server saved again. Until it is fixed, turn off
-`@forge_server` before joining a dedicated server.
-
 ## Phone calls: later
 
 Known in v1, only during a call with the phone open: clicks often need a
