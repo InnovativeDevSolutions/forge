@@ -37,7 +37,7 @@ depend on these `forge_mod_*` addons when placing Forge modules.
 
 `@forge_mod` does not own server runtime behavior. Task module config can point
 at server-owned functions, but those functions still live in `@forge_server`
-and execute only where the server mod is loaded.
+and execute only on the server.
 
 ### Client Addons
 
@@ -52,6 +52,11 @@ Server addons live under `arma/server/addons`. They own server-side SQF
 initialization, game-object integration, validation near the Arma runtime, and
 calls into the Rust extension. The `extension` addon is the shared bridge for
 `callExtension` and transport handling.
+
+They start only on the server (`isServer`: dedicated, hosted or single player).
+A player who joins with `@forge_server` loaded gets its settings but runs none of
+its code, so start a new server addon's `XEH_preInit.sqf` and `XEH_postInit.sqf`
+with `if (!isServer) exitWith {};`.
 
 Server addons may require `forge_mod_*` addons for shared class definitions.
 They should keep authoritative logic in `@forge_server` so clients only need

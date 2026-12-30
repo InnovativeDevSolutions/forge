@@ -1,12 +1,16 @@
 #include "script_component.hpp"
 
+// Every game registers the settings, so an admin who has the server mod can
+// change them.
+private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
+#include "initSettings.inc.sqf"
+
+// Only the server runs the server mod, also when a player who joins has it loaded.
+if (!isServer) exitWith {};
+
 PREP_RECOMPILE_START;
 #include "XEH_PREP.hpp"
 PREP_RECOMPILE_END;
-
-private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
-
-#include "initSettings.inc.sqf"
 
 // IEDs get a vanilla "Defuse IED" hold action. forge_server_compat_ace sets
 // this to false so ACE's own defuse interaction is used instead.

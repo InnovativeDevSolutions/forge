@@ -1,5 +1,8 @@
 #include "script_component.hpp"
 
+// Only the server runs the server mod, also when a player who joins has it loaded.
+if (!isServer) exitWith {};
+
 PREP_RECOMPILE_START;
 #include "XEH_PREP.hpp"
 PREP_RECOMPILE_END;
