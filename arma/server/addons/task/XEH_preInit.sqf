@@ -5,8 +5,7 @@
 private _category = [QUOTE(MOD_NAME), LLSTRING(displayName)];
 #include "initSettings.inc.sqf"
 
-// Only the server runs the server mod, also when a player who joins has it loaded.
-if (!isServer) exitWith {};
+SERVER_ONLY;
 
 PREP_RECOMPILE_START;
 #include "XEH_PREP.hpp"

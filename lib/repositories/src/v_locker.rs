@@ -37,6 +37,8 @@ pub trait VLockerHotRepository: Send + Sync {
     fn get(&self, uid: &str) -> Result<Option<VLocker>, String>;
     fn save(&self, locker: &VLocker, uid: &str) -> Result<(), String>;
     fn delete(&self, uid: &str) -> Result<(), String>;
+    /// Forgets every loaded record.
+    fn clear(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -71,6 +73,14 @@ impl VLockerHotRepository for InMemoryVLockerHotRepository {
             .write()
             .map_err(|_| "Virtual locker hot state lock poisoned.".to_string())?
             .remove(uid);
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.state
+            .write()
+            .map_err(|_| "Virtual locker hot state lock poisoned.".to_string())?
+            .clear();
         Ok(())
     }
 }

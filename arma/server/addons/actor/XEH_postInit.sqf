@@ -1,7 +1,6 @@
 #include "script_component.hpp"
 
-// Only the server runs the server mod, also when a player who joins has it loaded.
-if (!isServer) exitWith {};
+SERVER_ONLY;
 
 if (isNil QEGVAR(common,EventBus)) then { call EFUNC(common,eventBus); true };
 if (isNil QGVAR(BankAccountCreatedEventTokens)) then {

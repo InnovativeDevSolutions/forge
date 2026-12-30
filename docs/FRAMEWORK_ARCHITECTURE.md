@@ -55,8 +55,9 @@ calls into the Rust extension. The `extension` addon is the shared bridge for
 
 They start only on the server (`isServer`: dedicated, hosted or single player).
 A player who joins with `@forge_server` loaded gets its settings but runs none of
-its code, so start a new server addon's `XEH_preInit.sqf` and `XEH_postInit.sqf`
-with `if (!isServer) exitWith {};`.
+its code, and neither does the main menu's background scene. Start a new server
+addon's `XEH_preInit.sqf` and `XEH_postInit.sqf` with `SERVER_ONLY;` from the
+main addon's `script_macros.hpp`.
 
 Server addons may require `forge_mod_*` addons for shared class definitions.
 They should keep authoritative logic in `@forge_server` so clients only need

@@ -35,6 +35,8 @@ pub trait BankHotRepository: Send + Sync {
     fn get(&self, id: &str) -> Result<Option<Bank>, String>;
     fn save(&self, bank: &Bank) -> Result<(), String>;
     fn delete(&self, id: &str) -> Result<(), String>;
+    /// Forgets every loaded record.
+    fn clear(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -69,6 +71,14 @@ impl BankHotRepository for InMemoryBankHotRepository {
             .write()
             .map_err(|_| "Bank hot state lock poisoned.".to_string())?
             .remove(id);
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.state
+            .write()
+            .map_err(|_| "Bank hot state lock poisoned.".to_string())?
+            .clear();
         Ok(())
     }
 }

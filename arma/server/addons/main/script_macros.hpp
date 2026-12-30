@@ -76,6 +76,17 @@
 #define GETGVAR(var1,var2) GETMVAR(GVAR(var1),var2)
 #define GETEGVAR(var1,var2,var3) GETMVAR(EGVAR(var1,var2),var3)
 
+// The main menu's background scene: a single-player intro mission of the world,
+// known by its class name or by its folder.
+#define IS_MENU_SCENE (!isMultiplayer && { ((getArray (configFile >> "CfgWorlds" >> worldName >> "cutscenes")) findIf { \
+    (toLowerANSI _x) isEqualTo (toLowerANSI missionName) \
+    || { (format ["\%1.", toLowerANSI missionName]) in (toLowerANSI (getText (configFile >> "CfgMissions" >> "Cutscenes" >> _x >> "directory"))) } \
+}) > -1 })
+
+// Ends an XEH script unless this game is the server of a mission: a player who
+// joins may also have the server mod loaded, and the main menu counts as a server.
+#define SERVER_ONLY if (!isServer || { IS_MENU_SCENE }) exitWith {}
+
 // Extension
 #define EXT "forge_server"
 

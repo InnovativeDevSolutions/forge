@@ -29,6 +29,8 @@ pub trait LockerHotRepository: Send + Sync {
     fn get(&self, uid: &str) -> Result<Option<Locker>, String>;
     fn save(&self, locker: &Locker, uid: &str) -> Result<(), String>;
     fn delete(&self, uid: &str) -> Result<(), String>;
+    /// Forgets every loaded record.
+    fn clear(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -63,6 +65,14 @@ impl LockerHotRepository for InMemoryLockerHotRepository {
             .write()
             .map_err(|_| "Locker hot state lock poisoned.".to_string())?
             .remove(uid);
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.state
+            .write()
+            .map_err(|_| "Locker hot state lock poisoned.".to_string())?
+            .clear();
         Ok(())
     }
 }

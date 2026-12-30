@@ -39,6 +39,8 @@ pub trait VGarageHotRepository: Send + Sync {
     fn get(&self, uid: &str) -> Result<Option<VGarage>, String>;
     fn save(&self, garage: &VGarage, uid: &str) -> Result<(), String>;
     fn delete(&self, uid: &str) -> Result<(), String>;
+    /// Forgets every loaded record.
+    fn clear(&self) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -73,6 +75,14 @@ impl VGarageHotRepository for InMemoryVGarageHotRepository {
             .write()
             .map_err(|_| "Virtual garage hot state lock poisoned.".to_string())?
             .remove(uid);
+        Ok(())
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.state
+            .write()
+            .map_err(|_| "Virtual garage hot state lock poisoned.".to_string())?
+            .clear();
         Ok(())
     }
 }
