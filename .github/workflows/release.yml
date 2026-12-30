@@ -1,7 +1,7 @@
 name: Release
 
-# Builds the shared, client and server mods (with the server extension DLL)
-# and publishes them as a GitHub release.
+# Builds the shared, client and server mods (with the server extension DLL) and
+# Forge Host for Windows, and publishes them as a GitHub release.
 #
 # Start a release by pushing a version tag:
 #   git tag v1.2.0
@@ -73,6 +73,17 @@ jobs:
             Write-Host "$file -> $major.$minor.$patch"
           }
 
+      # Host compares this version with the latest release to offer updates.
+      - name: Stamp version into Forge Host
+        run: |
+          $file = 'bin/host/src-tauri/tauri.conf.json'
+          $version = '${{ steps.version.outputs.version }}'
+          $text = (Get-Content $file -Raw) -replace '(?m)^(\s*)"version": "[^"]*"', "`$1`"version`": `"$version`""
+          Set-Content -Path $file -Value $text -NoNewline
+          if ((Get-Content $file -Raw | ConvertFrom-Json).version -ne $version) {
+            throw "Could not set the version in $file"
+          }
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -92,6 +103,9 @@ jobs:
 
       - name: Build server extension
         run: cargo build --release --locked -p forge-server
+
+      - name: Build Forge Host
+        run: cargo build --release --locked -p forge-host --features tauri/custom-protocol
 
       # Pinned to the version used for local builds; bump it deliberately.
       - name: Set up HEMTT
@@ -126,6 +140,7 @@ jobs:
             Compress-Archive -Path $folder -DestinationPath (Join-Path $dist "$($mods[$project])-$version.zip")
           }
           Copy-Item target/release/forge_server_x64.dll $dist
+          Copy-Item target/release/forge-host.exe $dist
           Get-ChildItem $dist | Format-Table Name, Length
 
       - name: Upload build artifacts

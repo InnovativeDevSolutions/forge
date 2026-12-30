@@ -77,6 +77,9 @@ reports how many background writes are still queued.
 run the Forge API with its SurrealDB, the ICOM hub, and an Arma 3 dedicated
 server, edit their settings, and show their health and logs.
 
+Releases after v2.0.0 include it as `forge-host.exe`; see
+[From Forge Host](docs/forge-webapi-setup.md#from-forge-host) to set it up.
+
 ```powershell
 # Run the host UI during development
 npm run host:dev

@@ -3,6 +3,7 @@
 mod embedded_api;
 mod hosted;
 mod surrealdb;
+mod updates;
 
 use forge_icom::hub::Hub;
 use hosted::Hosted;
@@ -18,6 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_opener::OpenerExt;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -231,6 +233,7 @@ fn main() {
             show_window(app)
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState::new())
         .setup(|app| {
             create_tray(app.handle())?;
@@ -251,6 +254,8 @@ fn main() {
             stop_service,
             save_config,
             get_database_password,
+            check_for_update,
+            open_release_page,
             create_arma_server_config,
             read_text_file,
             write_text_file
@@ -792,6 +797,19 @@ async fn save_config(
 fn get_database_password() -> Result<String, String> {
     embedded_api::saved_password()?
         .ok_or_else(|| "Host creates the password when it first starts SurrealDB".to_string())
+}
+
+/// The version of a newer Host, if one has been released.
+#[tauri::command]
+async fn check_for_update(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    updates::newer_version(&app.package_info().version.to_string()).await
+}
+
+#[tauri::command]
+fn open_release_page(app: tauri::AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url(updates::LATEST_RELEASE_PAGE, None::<&str>)
+        .map_err(|error| format!("Failed to open the download page: {error}"))
 }
 
 #[cfg(windows)]
@@ -1735,7 +1753,7 @@ fn default_surrealdb_service() -> ServiceConfig {
             "127.0.0.1:8000".to_string(),
             "surrealkv://forge.db".to_string(),
         ],
-        working_dir: "arma/server/surrealdb".to_string(),
+        working_dir: "surrealdb".to_string(),
         health_host: "127.0.0.1".to_string(),
         health_port: 8000,
     }

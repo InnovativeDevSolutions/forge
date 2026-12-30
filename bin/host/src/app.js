@@ -67,6 +67,12 @@ document
     .getElementById("editorSaveButton")
     .addEventListener("click", () => runAction(saveConfigEditor));
 
+document
+    .getElementById("updateButton")
+    .addEventListener("click", () =>
+        runAction(() => tauriInvoke("open_release_page")),
+    );
+
 async function loadAppVersion() {
     const getVersion = window.__TAURI__?.app?.getVersion;
     if (!getVersion) return;
@@ -76,6 +82,19 @@ async function loadAppVersion() {
             `v${await getVersion()}`;
     } catch (error) {
         console.warn("Unable to load app version:", error);
+    }
+}
+
+// Shows a button when a newer Host is out. Without internet, or when GitHub
+// doesn't answer, nothing changes.
+async function checkForUpdate() {
+    try {
+        const version = await tauriInvoke("check_for_update");
+        const button = document.getElementById("updateButton");
+        button.hidden = !version;
+        button.textContent = version ? `Get v${version}` : "";
+    } catch (error) {
+        console.warn(error);
     }
 }
 
@@ -1067,3 +1086,5 @@ function escapeAttr(value) {
 refresh();
 syncRefreshTimer();
 loadAppVersion();
+checkForUpdate();
+setInterval(checkForUpdate, 24 * 60 * 60 * 1000);
