@@ -1,20 +1,27 @@
 //! Host's own copy of SurrealDB.
 //!
-//! The API only works with the SurrealDB versions its client was made for: a
-//! 3.x client refuses a 4.x server, and a 4.x server converts a 3.x database
-//! for good. So Host downloads one exact version into its own folder and never
-//! uses a SurrealDB that is installed on the PC, which can be any version.
+//! The API only works with the SurrealDB versions its client was made for, and
+//! a new major version converts older data for good. So Host downloads one
+//! exact version into its own folder and never uses a SurrealDB that is
+//! installed on the PC, which can be any version.
 
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::{AppState, append_log};
 
 /// Keep it the same as in forge-webapi's docker-compose.yml. A new major
-/// version needs a new `surrealdb` crate there, and existing data converted.
-pub const VERSION: &str = "3.3.5";
+/// version needs a new `surrealdb` crate there, and `prepare_data` to convert
+/// existing data.
+pub const VERSION: &str = "4.1.5";
+/// Lets SurrealDB 4 convert a 3.x database. It does nothing for other data.
+const CONVERT_VARIABLE: &str = "SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X";
+/// Host puts this file in the data folder once SurrealDB 4 may open it. Data
+/// from Host's 3.x days doesn't have it, and neither does a restored backup.
+const MARKER: &str = "forge-host.txt";
 const DOWNLOAD_BASE_URL: &str = "https://download.surrealdb.com";
 /// Gives up when the download stops receiving data for this long.
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -37,6 +44,100 @@ pub fn executable_path() -> Result<PathBuf, String> {
     Ok(base
         .join(folder)
         .join(format!("surreal-{VERSION}{}", std::env::consts::EXE_SUFFIX)))
+}
+
+/// Makes the data folder ready for SurrealDB 4 and returns the environment
+/// variables to start it with. A 3.x database is copied first, because the
+/// conversion can't be undone.
+pub fn prepare_data(
+    working_dir: &Path,
+    args: &[String],
+    log: impl Fn(String),
+) -> Result<Vec<(String, String)>, String> {
+    // Only the SurrealKV folder that Host sets up. For anything else SurrealDB
+    // refuses 3.x data itself and says why in the log.
+    let Some(data) = data_folder(working_dir, args) else {
+        return Ok(Vec::new());
+    };
+    // A second start waits here instead of disturbing the first one's backup.
+    static PREPARING: Mutex<()> = Mutex::new(());
+    let _guard = PREPARING.lock().unwrap_or_else(PoisonError::into_inner);
+    let marker = data.join(MARKER);
+    if !marker.is_file() {
+        let failed = |error: std::io::Error| {
+            format!(
+                "SurrealDB was not started, because {} could not be backed up: {error}",
+                data.display()
+            )
+        };
+        fs::create_dir_all(&data).map_err(failed)?;
+        if fs::read_dir(&data).map_err(failed)?.next().is_some() {
+            log(format!(
+                "backing up {} before SurrealDB {VERSION} converts it",
+                data.display()
+            ));
+            let backup = back_up(&data).map_err(failed)?;
+            log(format!("backup saved to {}", backup.display()));
+        }
+        fs::write(
+            &marker,
+            format!("Forge Host opened this database with SurrealDB {VERSION}.\n"),
+        )
+        .map_err(failed)?;
+    }
+    // Every time, so that an interrupted conversion continues.
+    Ok(vec![(CONVERT_VARIABLE.to_string(), "true".to_string())])
+}
+
+/// The folder in SurrealDB's `surrealkv://` argument.
+fn data_folder(working_dir: &Path, args: &[String]) -> Option<PathBuf> {
+    let path = args
+        .iter()
+        .find_map(|argument| argument.strip_prefix("surrealkv://"))?;
+    let path = path.split('?').next().unwrap_or(path);
+    (!path.is_empty()).then(|| working_dir.join(path))
+}
+
+/// Copies the data folder next to itself, never over an earlier backup.
+fn back_up(data: &Path) -> std::io::Result<PathBuf> {
+    let sibling = |suffix: String| {
+        let mut name = data.file_name().unwrap_or_default().to_os_string();
+        name.push(suffix);
+        data.with_file_name(name)
+    };
+    let backup = (1..)
+        .map(|number| match number {
+            1 => sibling("-before-surrealdb-4".to_string()),
+            _ => sibling(format!("-before-surrealdb-4-{number}")),
+        })
+        .find(|path| !path.exists())
+        .expect("there is always a next number");
+
+    // Renamed once complete, so an interrupted copy doesn't look like a backup.
+    let partial = sibling("-backup-unfinished".to_string());
+    if partial.exists() {
+        fs::remove_dir_all(&partial)?;
+    }
+    if let Err(error) = copy_folder(data, &partial) {
+        let _ = fs::remove_dir_all(&partial);
+        return Err(error);
+    }
+    fs::rename(&partial, &backup)?;
+    Ok(backup)
+}
+
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 /// Downloads SurrealDB unless Host already has it.
@@ -153,4 +254,64 @@ fn install(downloaded: &Path, path: &Path) -> Result<(), String> {
         }
     }
     Err("The SurrealDB download has no surreal program in it".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_folder() -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("forge-host-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn args() -> Vec<String> {
+        vec!["start".to_string(), "surrealkv://forge.db".to_string()]
+    }
+
+    #[test]
+    fn old_data_is_backed_up_once() {
+        let folder = test_folder();
+        let data = folder.join("forge.db");
+        fs::create_dir_all(data.join("wal")).unwrap();
+        fs::write(data.join("wal/0.wal"), "players").unwrap();
+
+        for _ in 0..2 {
+            let envs = prepare_data(&folder, &args(), |_| ()).unwrap();
+            assert_eq!(envs[0].0, CONVERT_VARIABLE);
+        }
+
+        let backup = folder.join("forge.db-before-surrealdb-4");
+        assert_eq!(
+            fs::read_to_string(backup.join("wal/0.wal")).unwrap(),
+            "players"
+        );
+        assert!(!backup.join(MARKER).exists());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+
+        // Going back to the old data and upgrading again keeps both backups.
+        fs::remove_file(data.join(MARKER)).unwrap();
+        prepare_data(&folder, &args(), |_| ()).unwrap();
+        assert!(folder.join("forge.db-before-surrealdb-4-2").is_dir());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn new_data_needs_no_backup() {
+        let folder = test_folder();
+        prepare_data(&folder, &args(), |_| ()).unwrap();
+        assert!(folder.join("forge.db").join(MARKER).is_file());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn other_storage_is_left_alone() {
+        let folder = test_folder();
+        let envs = prepare_data(&folder, &["memory".to_string()], |_| ()).unwrap();
+        assert!(envs.is_empty());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+        fs::remove_dir_all(folder).unwrap();
+    }
 }

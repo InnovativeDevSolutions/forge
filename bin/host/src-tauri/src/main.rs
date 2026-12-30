@@ -609,7 +609,20 @@ async fn start_surrealdb(state: &AppState, config: &HostConfig) -> Result<(), St
     fs::create_dir_all(&working_dir)
         .map_err(|error| format!("Failed to create {}: {error}", working_dir.display()))?;
 
-    let credentials = [
+    let args = strip_credential_args(&service.args);
+    let mut envs = {
+        let working_dir = working_dir.clone();
+        let args = args.clone();
+        let logs = Arc::clone(&state.logs);
+        tauri::async_runtime::spawn_blocking(move || {
+            surrealdb::prepare_data(&working_dir, &args, |line| {
+                append_log(&logs, format!("[surrealdb] {line}"));
+            })
+        })
+        .await
+        .map_err(|error| format!("The SurrealDB backup did not finish: {error}"))??
+    };
+    envs.extend([
         (
             "SURREAL_USER".to_string(),
             embedded_api::DATABASE_USER.to_string(),
@@ -618,9 +631,8 @@ async fn start_surrealdb(state: &AppState, config: &HostConfig) -> Result<(), St
             "SURREAL_PASS".to_string(),
             embedded_api::database_password()?,
         ),
-    ];
-    let args = strip_credential_args(&service.args);
-    start_process(state, ServiceKind::SurrealDb, service, &args, &credentials)
+    ]);
+    start_process(state, ServiceKind::SurrealDb, service, &args, &envs)
 }
 
 /// Starts a managed process, piping its output into the log panel. Does
