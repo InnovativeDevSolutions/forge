@@ -421,6 +421,19 @@ button.icon-button {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
+.update-text {
+    height: 32px;
+    background: rgba(0, 0, 0, 0.8);
+    margin-right: 0.5rem;
+    border-color: var(--border-color);
+    color: var(--accent-color);
+    cursor: pointer;
+}
+
+.update-text[hidden] {
+    display: none;
+}
+
 .view {
     position: relative;
     z-index: 2;
