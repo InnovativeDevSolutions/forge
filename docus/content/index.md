@@ -1,181 +1,237 @@
 ---
 seo:
-  title: Forge Framework Documentation
-  description: Documentation for the Forge Arma 3 framework, covering architecture, persistence, extension APIs, gameplay modules, and client UIs.
+  title: Persistent worlds for Arma 3
+  description: Forge adds contracts, organizations, banking, a store, garages, a phone and a tablet to your Arma 3 server, and saves everything your players earn.
+  ogImage: https://innovativedevsolutions.github.io/forge/images/landing/hero.webp
 ---
 
 ::u-page-hero
+---
+orientation: horizontal
+---
 #title
-Forge Framework Documentation
+Persistent worlds for [Arma 3]{.text-primary}
 
 #description
-Forge is a persistent Arma 3 framework that combines SQF addons, a Rust
-`arma-rs` extension, forge-webapi persistence, shared domain crates, a shared
-mission config addon, and browser-backed player interfaces.
-
-Use these docs to understand the runtime architecture, extension API surface,
-server gameplay modules, and client addon integration patterns.
-
-Server owners and developers must start forge-webapi and place a matching
-`config.toml` beside `forge_server_x64.dll` before launching a
-Forge-enabled server or local multiplayer test.
-
-Forge missions require `@forge_mod` for shared mission-facing config classes.
-Servers also load `@forge_server` as a server-only runtime mod, and players
-load `@forge_client` for client UI.
+Forge gives your server contracts, organizations, banking, a store, garages, a
+phone and a tablet. It saves what players earn, so they pick up where they left
+off.
 
 #links
   :::u-button
   ---
   color: primary
   size: xl
-  to: /getting-started
-  trailing-icon: i-lucide-arrow-right
+  icon: i-lucide-download
+  to: https://github.com/InnovativeDevSolutions/forge/releases/latest
+  target: _blank
   ---
-  Start here
+  Download
   :::
 
   :::u-button
   ---
   color: neutral
-  icon: simple-icons-github
+  size: xl
+  to: /getting-started
+  trailing-icon: i-lucide-arrow-right
+  variant: subtle
+  ---
+  Get started
+  :::
+
+  :::u-button
+  ---
+  color: neutral
+  icon: i-simple-icons-github
   size: xl
   to: https://github.com/InnovativeDevSolutions/forge
-  variant: outline
+  target: _blank
+  variant: ghost
   ---
-  View source
+  GitHub
   :::
+
+#default
+![The Forge interaction menu open at a headquarters in Arma 3](images/landing/hero.webp){width="1600" height="900" :zoom="false"}
 ::
 
 ::u-page-section
 #title
-What Forge Covers
+What your players get
 
-#features
-  :::u-page-feature
-  ---
-  icon: i-lucide-boxes
-  ---
-  #title
-  Domain [Modules]{.text-primary}
+#description
+Everything opens inside the game, from the interaction menu, the tablet or a
+place on the map.
 
-  #description
-  Actor, bank, CAD, garage, locker, organization, phone, store, task, and
-  owned-storage workflows share a consistent service and extension model.
-  :::
-
-  :::u-page-feature
+#default
+  ::::u-page-grid
   ---
-  icon: i-lucide-server
+  class: lg:grid-cols-3
   ---
-  #title
-  Rust [Extension]{.text-primary}
+    :::::u-page-card
+    ---
+    to: /getting-started/player-guide#cad-and-tasks
+    spotlight: true
+    ---
+    #header
+    ![Dispatch on the tablet, with a map of contracts](images/landing/dispatch.webp){width="960" height="600" :zoom="false" loading="lazy"}
 
-  #description
-  The server extension keeps command parsing thin, routes domain requests into
-  services, and persists durable state through forge-webapi.
-  :::
+    #title
+    Contracts and dispatch
 
-  :::u-page-feature
-  ---
-  icon: i-lucide-database-zap
-  ---
-  #title
-  Durable [Persistence]{.text-primary}
+    #description
+    Take contracts from a live map, assign them to groups and request support.
+    :::::
 
-  #description
-  Repository traits stay storage-agnostic while concrete adapters in the
-  extension handle schema and database mapping.
-  :::
+    :::::u-page-card
+    ---
+    to: /getting-started/player-guide#organizations
+    spotlight: true
+    ---
+    #header
+    ![Organization overview with funds, members and faction standing](images/landing/organization.webp){width="960" height="600" :zoom="false" loading="lazy"}
 
-  :::u-page-feature
-  ---
-  icon: i-lucide-monitor-smartphone
-  ---
-  #title
-  Browser [UIs]{.text-primary}
+    #title
+    Organizations
 
-  #description
-  Client addons host web-based interfaces inside Arma displays and synchronize
-  state through namespaced browser bridge events.
-  :::
+    #description
+    Start a company with shared funds and vehicles, and build its standing with each faction.
+    :::::
 
-  :::u-page-feature
-  ---
-  icon: i-lucide-arrow-left-right
-  ---
-  #title
-  Transport [Layer]{.text-primary}
+    :::::u-page-card
+    ---
+    to: /getting-started/player-guide#store
+    spotlight: true
+    ---
+    #header
+    ![Store departments with uniforms, weapons and vehicles](images/landing/store.webp){width="960" height="600" :zoom="false" loading="lazy"}
 
-  #description
-  Large payloads move through chunked request and response transport while
-  smaller commands still use direct `callExtension` paths.
-  :::
+    #title
+    Store
 
-  :::u-page-feature
-  ---
-  icon: i-lucide-wrench
-  ---
-  #title
-  Development [Workflow]{.text-primary}
+    #description
+    Buy gear, weapons and vehicles, and pay from your own money or your organization.
+    :::::
 
-  #description
-  The docs cover module boundaries, local validation checks, and where new
-  domain logic belongs across Rust, SQF, and web UI layers.
-  :::
+    :::::u-page-card
+    ---
+    to: /getting-started/player-guide#bank-and-atm
+    spotlight: true
+    ---
+    #header
+    ![ATM menu at a village cash machine](images/landing/bank.webp){width="960" height="600" :zoom="false" loading="lazy"}
+
+    #title
+    Bank and ATMs
+
+    #description
+    Deposit, withdraw and transfer money, and get paid for the work you do.
+    :::::
+
+    :::::u-page-card
+    ---
+    to: /getting-started/player-guide#phone
+    spotlight: true
+    ---
+    #header
+    ![Phone home screen with its apps](images/landing/phone.webp){width="960" height="600" :zoom="false" loading="lazy"}
+
+    #title
+    Phone
+
+    #description
+    Call, text and email other players, and keep contacts and notes.
+    :::::
+
+    :::::u-page-card
+    ---
+    to: /getting-started/player-guide#garage-and-virtual-garage
+    spotlight: true
+    ---
+    #header
+    ![A pickup truck after being moved by the transport service](images/landing/vehicles.webp){width="960" height="600" :zoom="false" loading="lazy"}
+
+    #title
+    Vehicles and transport
+
+    #description
+    Store vehicles with their fuel and damage, and pay for a ride across the map.
+    :::::
+
+  ::::
 ::
 
 ::u-page-section
 #title
-Documentation Areas
+Where do you want to start?
+
+#default
+  ::::u-page-grid
+  ---
+  class: lg:grid-cols-4
+  ---
+    :::::u-page-card
+    ---
+    icon: i-lucide-gamepad-2
+    title: I want to play
+    to: /getting-started/player-guide
+    ---
+    #description
+    Load `@forge_mod` and `@forge_client`, then learn the menu, phone and tablet.
+    :::::
+
+    :::::u-page-card
+    ---
+    icon: i-lucide-server
+    title: I run a server
+    to: /getting-started/forge-webapi-setup
+    ---
+    #description
+    Set up `@forge_server`, the Forge API and the database that saves progress.
+    :::::
+
+    :::::u-page-card
+    ---
+    icon: i-lucide-map
+    title: I make missions
+    to: /getting-started/mission-designer
+    ---
+    #description
+    Place banks, stores, garages and tasks in Eden, without writing much code.
+    :::::
+
+    :::::u-page-card
+    ---
+    icon: i-lucide-code-xml
+    title: I write code
+    to: /getting-started/architecture
+    ---
+    #description
+    See how the addons, the Rust extension and the API fit together.
+    :::::
+  ::::
+::
+
+::u-page-section
+#title
+For developers
+
+#description
+Forge combines SQF addons, a Rust extension, a web API and browser-based
+screens. These guides cover each part.
 
 #features
-  :::u-page-feature
-  ---
-  icon: i-lucide-rocket
-  to: /getting-started
-  ---
-  #title
-  [Getting Started]{.text-primary}
-
-  #description
-  Framework overview, architecture, module reference, and development rules.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-map
-  to: /getting-started/mission-designer
-  ---
-  #title
-  Mission [Designers]{.text-primary}
-
-  #description
-  Eden object placement, garage markers, and CAD-compatible task setup.
-  :::
-
   :::u-page-feature
   ---
   icon: i-lucide-server-cog
   to: /server-extension
   ---
   #title
-  Server [Extension]{.text-primary}
+  Server extension
 
   #description
-  Extension architecture, command surface, and SQF usage examples.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-network
-  to: /server-extension/icom
-  ---
-  #title
-  ICOM [Events]{.text-primary}
-
-  #description
-  Inter-server event routing through the Forge ICOM hub and extension commands.
+  The commands SQF can call, with examples. Saving happens in the background, off the game thread.
   :::
 
   :::u-page-feature
@@ -184,10 +240,10 @@ Documentation Areas
   to: /server-modules
   ---
   #title
-  Server [Modules]{.text-primary}
+  Server modules
 
   #description
-  Gameplay-domain usage guides for persistence, hot state, and command flows.
+  How the bank, garage, organization, store, task and other modules work and store their data.
   :::
 
   :::u-page-feature
@@ -196,9 +252,46 @@ Documentation Areas
   to: /client-addons
   ---
   #title
-  Client [Addons]{.text-primary}
+  Client addons
 
   #description
-  Browser bridge, client UX entry points, and addon-specific event contracts.
+  The browser screens inside Arma, and the events that connect them to the game.
   :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-network
+  to: /server-extension/icom
+  ---
+  #title
+  ICOM events
+
+  #description
+  Send events between several servers through the Forge ICOM hub.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-boxes
+  to: /getting-started/module-reference
+  ---
+  #title
+  Module reference
+
+  #description
+  Every addon and crate, and what each one is responsible for.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-wrench
+  to: /getting-started/development
+  ---
+  #title
+  Development guide
+
+  #description
+  Set up the project, run the checks and find where new code belongs.
+  :::
+
 ::
