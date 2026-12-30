@@ -101,6 +101,10 @@ The shared file includes:
 - `[webapi]` for how Forge Host runs the API.
 - `[surrealdb]`, `[icom]`, and `[arma]` for the services Forge Host runs.
 
+The save button shows on the settings pages while there are unsaved settings, or
+no `config.toml` yet.
+Services start with the saved settings, so Host offers to save first.
+
 Saving keeps `[api]` and any section Forge Host does not manage (such as an
 old `[surreal]`, which the extension ignores).
 

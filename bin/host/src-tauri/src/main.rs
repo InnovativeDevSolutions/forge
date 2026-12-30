@@ -192,6 +192,8 @@ struct ServiceStatus {
 #[derive(Debug, Serialize)]
 struct HostSnapshot {
     config_path: String,
+    /// Whether `config.toml` exists; without it Host shows its defaults.
+    config_saved: bool,
     config: HostConfig,
     statuses: Vec<ServiceStatus>,
     logs: Vec<String>,
@@ -541,6 +543,7 @@ async fn snapshot(state: &AppState) -> Result<HostSnapshot, String> {
 
     Ok(HostSnapshot {
         config_path: state.config_path.display().to_string(),
+        config_saved: state.config_path.exists(),
         config,
         statuses,
         logs: read_logs(&state.logs),

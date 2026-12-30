@@ -17,6 +17,7 @@ let lastRenderedLogText = "";
 let logFilter = localStorage.getItem("forgeHostLogFilter") || "all";
 let activeSettingsService = "webapi";
 let configDirty = false;
+let savedNoteTimer = null;
 let activeEditorPath = "";
 
 const views = {
@@ -28,13 +29,10 @@ const views = {
 document.querySelectorAll(".nav-button").forEach((button) => {
     button.addEventListener("click", () => {
         const view = button.dataset.view;
+        if (configDirty) {
+            persistActiveSettingsForm();
+        }
         if (button.dataset.service) {
-            if (
-                configDirty &&
-                button.dataset.service !== activeSettingsService
-            ) {
-                persistActiveSettingsForm();
-            }
             activeSettingsService = button.dataset.service;
         }
         document
@@ -47,13 +45,20 @@ document.querySelectorAll(".nav-button").forEach((button) => {
         setHeader(view);
         renderSettings(true);
         syncBulkActionsVisibility();
+        syncSaveButton();
         syncRefreshTimer();
     });
 });
 
 document.getElementById("refreshButton").addEventListener("click", refresh);
-document.getElementById("saveButton").addEventListener("click", saveConfig);
-document.getElementById("startAllButton").addEventListener("click", startAll);
+document
+    .getElementById("saveButton")
+    .addEventListener("click", () => runAction(saveConfig));
+document
+    .getElementById("startAllButton")
+    .addEventListener("click", () =>
+        runAction(() => startWithSavedSettings(startAll)),
+    );
 document.getElementById("stopAllButton").addEventListener("click", stopAll);
 document
     .getElementById("editorCloseButton")
@@ -104,26 +109,40 @@ async function refresh() {
     }
 
     try {
-        const nextSnapshot = await tauriInvoke("get_snapshot");
-        if (configDirty && snapshot) {
-            persistActiveSettingsForm();
-            nextSnapshot.config = snapshot.config;
-        }
-        snapshot = nextSnapshot;
-        render();
+        showSnapshot(await tauriInvoke("get_snapshot"));
     } catch (error) {
         renderError(error);
     }
 }
 
-async function startService(name) {
-    snapshot = await tauriInvoke("start_service", { name });
+// Unsaved settings stay when the backend sends the saved ones.
+function showSnapshot(nextSnapshot) {
+    if (configDirty && snapshot) {
+        persistActiveSettingsForm();
+        nextSnapshot.config = snapshot.config;
+    }
+    snapshot = nextSnapshot;
     render();
 }
 
+async function startService(name) {
+    showSnapshot(await tauriInvoke("start_service", { name }));
+}
+
 async function stopService(name) {
-    snapshot = await tauriInvoke("stop_service", { name });
-    render();
+    showSnapshot(await tauriInvoke("stop_service", { name }));
+}
+
+// Services start with the saved settings, so unsaved ones would be ignored.
+async function startWithSavedSettings(start) {
+    if (configDirty) {
+        const save = await confirm(
+            "You have unsaved settings. Save them and start?",
+        );
+        if (!save) return;
+        await saveConfig();
+    }
+    await start();
 }
 
 // Services in start order (SurrealDB, Forge API, ICOM, Arma), as the
@@ -184,8 +203,39 @@ async function saveConfig() {
     }
     const config = readFormConfig();
     snapshot = await tauriInvoke("save_config", { config });
-    configDirty = false;
+    setConfigDirty(false);
     render();
+    showSavedNote();
+}
+
+function setConfigDirty(dirty) {
+    configDirty = dirty;
+    syncSaveButton();
+}
+
+// Shown on the settings pages for unsaved settings, and until there is a
+// config.toml.
+function syncSaveButton() {
+    const button = document.getElementById("saveButton");
+    button.hidden =
+        !snapshot ||
+        !isSettingsViewActive() ||
+        !(configDirty || !snapshot.config_saved);
+    button.title = configDirty
+        ? "Save your changes"
+        : "Create config.toml with these settings";
+    if (!button.hidden) {
+        document.getElementById("savedNote").hidden = true;
+    }
+}
+
+function showSavedNote() {
+    const note = document.getElementById("savedNote");
+    note.hidden = false;
+    clearTimeout(savedNoteTimer);
+    savedNoteTimer = setTimeout(() => {
+        note.hidden = true;
+    }, 3000);
 }
 
 function tauriInvoke(command, payload) {
@@ -206,6 +256,7 @@ function render() {
     renderSettings();
     renderLogs();
     syncBulkActionsVisibility();
+    syncSaveButton();
 }
 
 function setHeader(view) {
@@ -301,7 +352,9 @@ function renderServices() {
             start.title = status.detail;
         }
         start.addEventListener("click", () =>
-            runAction(() => startService(status.name)),
+            runAction(() =>
+                startWithSavedSettings(() => startService(status.name)),
+            ),
         );
         stop.addEventListener("click", () =>
             runAction(() => stopService(status.name)),
@@ -349,10 +402,10 @@ function renderSettings(force = false) {
         "input[data-service], select[data-service], input[data-arg-key], select[data-arg-key]",
     ).forEach((input) => {
         input.addEventListener("input", () => {
-            configDirty = true;
+            setConfigDirty(true);
         });
         input.addEventListener("change", () => {
-            configDirty = true;
+            setConfigDirty(true);
         });
     });
 
@@ -954,7 +1007,7 @@ async function pickPath(kind, targetSelector, service) {
         }
     }
 
-    configDirty = true;
+    setConfigDirty(true);
     persistActiveSettingsForm();
 
     if (kind === "config") {
@@ -999,7 +1052,7 @@ async function createArmaServerConfig(template, targetKey, defaultFile) {
     const input = document.querySelector(`[data-arg-key="${targetKey}"]`);
     if (input) {
         input.value = selected;
-        configDirty = true;
+        setConfigDirty(true);
         persistActiveSettingsForm();
     }
     await openConfigEditor(selected);
