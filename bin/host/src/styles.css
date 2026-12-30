@@ -360,6 +360,16 @@ button.icon-button {
     border-radius: 8px;
 }
 
+#saveButton[hidden],
+.saved-note[hidden] {
+    display: none;
+}
+
+.saved-note {
+    color: var(--green);
+    font-weight: 700;
+}
+
 .config-path {
     position: relative;
     z-index: 2;
