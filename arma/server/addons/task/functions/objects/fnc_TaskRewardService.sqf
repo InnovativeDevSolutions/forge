@@ -82,6 +82,14 @@ GVAR(TaskRewardService) = createHashMapObject [[
         // participants' timesheets an even split of contractShare of _funds
         // (what the contract paid), or of _delta when that is more. A
         // failure (negative _delta) only costs the org reputation.
+        // Without a pause, so nothing else changes the organization or an
+        // account between reading it and writing it back.
+        if (canSuspend) exitWith {
+            private _applied = createHashMap;
+            isNil { _applied = _self call ["applyRatingOutcome", _this]; };
+            _applied
+        };
+
         params [["_taskID", "", [""]], ["_delta", 0, [0]], ["_funds", 0, [0]]];
 
         private _pool = round (_delta max 0);

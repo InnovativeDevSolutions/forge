@@ -208,6 +208,14 @@ GVAR(StandingService) = createHashMapObject [[
         // new standings, or an empty hashmap when nothing was applied.
         // _save writes the org to the database now; otherwise the next
         // autosave or disconnect does.
+        // Without a pause, so nothing else changes the organization between
+        // reading it and writing it back.
+        if (canSuspend) exitWith {
+            private _applied = createHashMap;
+            isNil { _applied = _self call ["adjust", _this]; };
+            _applied
+        };
+
         params [
             ["_orgID", "", [""]],
             ["_changes", createHashMap, [createHashMap]],
