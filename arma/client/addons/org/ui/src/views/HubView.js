@@ -31,7 +31,7 @@
 
     function registerCard() {
         return ui.card(
-            null,
+            { className: "org-register" },
             h("h2", null, "Start an organization"),
             h(
                 "p",
@@ -216,26 +216,12 @@
         );
     }
 
-    // Logged in, but only to the default organization.
-    function noOrgBody() {
-        return h(
-            "div",
-            { className: "org-hub" },
-            registerCard(),
-            OrgPortal.componentFns.InvitationsCard(
-                OrgPortal.store.getPendingInvites(),
-            ),
-        );
-    }
+    // Also on the overview of the default organization.
+    RegistryApp.componentFns.RegisterCard = registerCard;
 
     RegistryApp.componentFns.HubView = function HubView() {
-        const view = store.getView();
         const body =
-            view === "create"
-                ? registrationForm()
-                : view === "portal"
-                  ? noOrgBody()
-                  : connectBody();
+            store.getView() === "create" ? registrationForm() : connectBody();
 
         return h("div", { className: "org-app" }, header(), body);
     };

@@ -63,12 +63,6 @@
             return Math.round(total / fleet.length);
         }
 
-        getNormalizedRole() {
-            return String(session.role || "")
-                .trim()
-                .toUpperCase();
-        }
-
         isDefaultOrg() {
             return (
                 portalData.org.isDefault === true ||
@@ -79,26 +73,10 @@
         }
 
         isOrgOwner() {
-            const ownerUid = String(
-                portalData.org.ownerUid || portalData.org.owner || "",
-            )
-                .trim()
-                .toLowerCase();
-            const actorUid = String(session.actorUid || "")
-                .trim()
-                .toLowerCase();
-
-            if (ownerUid && actorUid) {
-                return actorUid === ownerUid;
-            }
-
+            const ownerUid = String(portalData.org.ownerUid || "").trim();
             return (
-                String(session.actorName || "")
-                    .trim()
-                    .toLowerCase() ===
-                String(portalData.org.owner || "")
-                    .trim()
-                    .toLowerCase()
+                Boolean(ownerUid) &&
+                ownerUid === String(session.actorUid || "").trim()
             );
         }
 
@@ -106,20 +84,10 @@
             return session.ceo === true;
         }
 
-        isOrgLeaderOrCeo() {
-            return (
-                this.isOrgOwner() ||
-                this.getNormalizedRole() === "LEADER" ||
-                (this.isDefaultOrg() && this.isSessionCeo())
-            );
-        }
-
-        canManageMembers() {
-            return this.isOrgLeaderOrCeo();
-        }
-
-        canManageTreasury() {
-            return this.isOrgLeaderOrCeo();
+        // The owner, or the CEO of the default organization. The server
+        // decides, and sends everybody else a read-only view.
+        canManage() {
+            return session.canManage === true;
         }
 
         canDisbandOrg() {
@@ -242,7 +210,8 @@
         getOwner() {
             const uid = String(portalData.org.ownerUid || "").trim();
             const name = String(portalData.org.owner || "").trim();
-            if (!uid || uid.toLowerCase() === "server") {
+            // Members get the owner's name without the UID.
+            if ((!uid && !name) || uid.toLowerCase() === "server") {
                 return null;
             }
             return { uid, name: name || "Unknown Owner" };
@@ -261,21 +230,11 @@
             return (members || []).length + (this.getOwner() ? 1 : 0);
         }
 
+        // The server always sends the player's own UID.
         isCurrentMember(member) {
-            const memberUid = this.getMemberUid(member).trim().toLowerCase();
-            const actorUid = String(session.actorUid || "")
-                .trim()
-                .toLowerCase();
-
-            if (memberUid && actorUid) {
-                return memberUid === actorUid;
-            }
-
+            const uid = this.getMemberUid(member).trim();
             return (
-                this.getMemberName(member).trim().toLowerCase() ===
-                String(session.actorName || "")
-                    .trim()
-                    .toLowerCase()
+                Boolean(uid) && uid === String(session.actorUid || "").trim()
             );
         }
     }

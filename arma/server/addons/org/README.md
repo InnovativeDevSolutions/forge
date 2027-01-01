@@ -32,7 +32,8 @@ player is assigned to the new organization.
   - `fnc_orgStoreCredit.sqf`: credit lines and repayments
   - `fnc_orgStoreAssets.sqf`: equipment and fleet vehicles
 - `fnc_initPayloadBuilder.sqf` builds portal, organization, member, asset, and
-  fleet payloads.
+  fleet payloads. Members who can't manage the organization get a read-only
+  view without UIDs or other credit lines.
 
 ## Supported Operations
 - initialize and hydrate organization portal data
@@ -49,7 +50,8 @@ Task rewards and store checkout both rely on `OrgStore` for authoritative
 organization-owned state.
 
 Organization syncs and notifications route through the event bus:
-- `org.sync.requested` - client-facing organization patch and member updates
+- `org.sync.requested` - tells members to load the portal again; the patch
+  itself is not sent to them
 - `notification.requested` - alerts about funds, reputation, and membership changes
 
 These events are emitted and listened to by the notifications addon.

@@ -52,7 +52,8 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         _ownerName
     }],
     ["buildMembersList", compileFinal {
-        params [["_membersRaw", createHashMap, [createHashMap]]];
+        // Only _visibleUid keeps its UID, unless that is empty.
+        params [["_membersRaw", createHashMap, [createHashMap]], ["_visibleUid", "", [""]]];
 
         private _membersList = [];
 
@@ -60,6 +61,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
             private _memberData = _y;
             private _memberName = _memberData getOrDefault ["name", "Unknown"];
             private _memberUid = _memberData getOrDefault ["uid", ""];
+            if !(_visibleUid in ["", _memberUid]) then { _memberUid = ""; };
 
             _membersList pushBack [
                 ["uid", _memberUid],
@@ -175,10 +177,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
             _pendingInvites pushBack [
                 ["orgId", _x getOrDefault ["orgId", ""]],
                 ["orgName", _x getOrDefault ["orgName", "Unknown Organization"]],
-                ["inviterUid", _x getOrDefault ["inviterUid", ""]],
-                ["inviterName", _x getOrDefault ["inviterName", "Unknown"]],
-                ["targetUid", _x getOrDefault ["targetUid", ""]],
-                ["targetName", _x getOrDefault ["targetName", "Unknown"]]
+                ["inviterName", _x getOrDefault ["inviterName", "Unknown"]]
             ];
         } forEach _pendingInvitesRaw;
 
@@ -263,9 +262,22 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         private _sessionRole = ["Member", "Leader"] select (_ownerUid isEqualTo _uid);
         private _ownerName = _self call ["resolveOwnerName", [_ownerUid, _uid, _playerName]];
 
+        // Everybody else gets a read-only view, without UIDs or what the
+        // others owe.
+        private _canManage = _sessionIsCeo || { _ownerUid isEqualTo _uid };
+        private _inviteablePlayers = [];
+        if (_canManage) then {
+            _inviteablePlayers = _self call ["buildInviteablePlayers", [_uid, _id, _membersRaw, _pendingInvitesRaw]];
+        } else {
+            if (toLowerANSI _ownerUid isNotEqualTo "server") then { _ownerUid = ""; };
+            private _ownCredit = createHashMap;
+            if (_uid in _creditLinesRaw) then { _ownCredit set [_uid, _creditLinesRaw get _uid]; };
+            _creditLinesRaw = _ownCredit;
+        };
+
         private _headquarters = createHashMap;
         if !(isNil QEGVAR(headquarters,HeadquartersService)) then {
-            _headquarters = EGVAR(headquarters,HeadquartersService) call ["buildPayload", [_org]];
+            _headquarters = EGVAR(headquarters,HeadquartersService) call ["buildPayload", [_org, _canManage]];
         };
 
         createHashMapFromArray [
@@ -273,7 +285,8 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
                 ["actorName", _playerName],
                 ["actorUid", _uid],
                 ["role", _sessionRole],
-                ["ceo", _sessionIsCeo]
+                ["ceo", _sessionIsCeo],
+                ["canManage", _canManage]
             ]],
             ["portalData", createHashMapFromArray [
                 ["org", createHashMapFromArray [
@@ -287,9 +300,9 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
                 ["reputation", _reputation],
                 ["standings", _self call ["buildStandingsList", [_id]]],
                 ["creditLines", _self call ["buildCreditLinesList", [_creditLinesRaw]]],
-                ["members", _self call ["buildMembersList", [_membersRaw]]],
+                ["members", _self call ["buildMembersList", [_membersRaw, ["", _uid] select !_canManage]]],
                 ["pendingInvites", _self call ["buildPendingInvitesList", [_memberInvites]]],
-                ["inviteablePlayers", _self call ["buildInviteablePlayers", [_uid, _id, _membersRaw, _pendingInvitesRaw]]],
+                ["inviteablePlayers", _inviteablePlayers],
                 ["fleet", _self call ["buildFleetList", [_fleetRaw]]],
                 ["assets", _self call ["buildAssetsList", [_assetsRaw]]],
                 ["headquarters", _headquarters],

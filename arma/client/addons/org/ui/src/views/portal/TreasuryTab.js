@@ -3,7 +3,6 @@
     const OrgPortal = (window.OrgPortal = window.OrgPortal || {});
     const { h } = OrgPortal.runtime;
     const store = OrgPortal.store;
-    const getters = OrgPortal.getters;
     const actions = OrgPortal.actions;
     const ui = OrgPortal.ui;
     const parts = (OrgPortal.portalParts = OrgPortal.portalParts || {});
@@ -11,7 +10,6 @@
 
     function treasuryTab() {
         const lines = store.getCreditLines();
-        const canPay = getters.canManageTreasury();
         const sum = (pick) =>
             lines.reduce((total, line) => total + (Number(pick(line)) || 0), 0);
 
@@ -34,43 +32,37 @@
                     ui.money(sum((line) => line.amountDue)),
                 ),
             ),
-            canPay
-                ? h(
-                      "div",
-                      { className: "org-btn-row" },
-                      h(
-                          "button",
-                          {
-                              type: "button",
-                              className: "org-btn is-primary",
-                              onClick: () => actions.openModal("payroll"),
-                          },
-                          "Run payroll",
-                      ),
-                      h(
-                          "button",
-                          {
-                              type: "button",
-                              className: "org-btn",
-                              onClick: () => actions.openModal("transfer"),
-                          },
-                          "Send funds to a member",
-                      ),
-                      h(
-                          "button",
-                          {
-                              type: "button",
-                              className: "org-btn",
-                              onClick: () => actions.openModal("credit"),
-                          },
-                          "Issue credit line",
-                      ),
-                  )
-                : h(
-                      "div",
-                      { className: "org-note" },
-                      "Only the owner or a leader can pay out or issue credit from the treasury.",
-                  ),
+            h(
+                "div",
+                { className: "org-btn-row" },
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        className: "org-btn is-primary",
+                        onClick: () => actions.openModal("payroll"),
+                    },
+                    "Run payroll",
+                ),
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        className: "org-btn",
+                        onClick: () => actions.openModal("transfer"),
+                    },
+                    "Send funds to a member",
+                ),
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        className: "org-btn",
+                        onClick: () => actions.openModal("credit"),
+                    },
+                    "Issue credit line",
+                ),
+            ),
             ui.card(
                 {
                     title: "Credit lines",

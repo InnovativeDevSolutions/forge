@@ -4,9 +4,9 @@
     const OrgPortal = (window.OrgPortal = window.OrgPortal || {});
     const { h } = OrgPortal.runtime;
     const store = OrgPortal.store;
-    const getters = OrgPortal.getters;
     const {
         header,
+        shownTabs,
         tabs,
         overviewTab,
         membersTab,
@@ -15,7 +15,6 @@
         treasuryTab,
         settingsTab,
         disbandedBody,
-        invitationsCard,
     } = OrgPortal.portalParts;
 
     OrgPortal.componentFns = OrgPortal.componentFns || {};
@@ -40,10 +39,9 @@
         }
 
         const tab = store.getTab();
-        const active =
-            VIEWS[tab] && (tab !== "headquarters" || getters.hasHeadquarters())
-                ? tab
-                : "overview";
+        const active = shownTabs().some((entry) => entry.id === tab)
+            ? tab
+            : "overview";
         return h(
             "div",
             { className: "org-app" },
@@ -52,6 +50,4 @@
             h("main", { className: "org-body" }, ...VIEWS[active]()),
         );
     };
-
-    OrgPortal.componentFns.InvitationsCard = invitationsCard;
 })();

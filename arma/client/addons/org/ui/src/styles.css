@@ -241,6 +241,10 @@ svg.icon {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.org-split.is-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .org-split.is-auto {
     flex: 0 0 auto;
 }
@@ -677,11 +681,17 @@ svg.icon {
     padding: 24px;
 }
 
-.org-hub h2 {
+.org-register {
+    gap: 12px;
+}
+
+.org-hub h2,
+.org-register h2 {
     font-size: 20px;
 }
 
-.org-hub p {
+.org-hub p,
+.org-register p {
     font-size: 14px;
     line-height: 1.5;
     color: var(--muted);

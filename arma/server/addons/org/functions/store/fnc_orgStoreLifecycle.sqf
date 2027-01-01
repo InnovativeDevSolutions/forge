@@ -42,7 +42,7 @@ createHashMapFromArray [
             _finalOrg = _verifiedOrg;
         };
 
-        [CRPC(org,responseInitOrg), [_finalOrg], _player] call CFUNC(targetEvent);
+        [CRPC(org,responseInitOrg), [], _player] call CFUNC(targetEvent);
 
         _finalOrg
     }],

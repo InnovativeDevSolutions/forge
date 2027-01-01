@@ -9,9 +9,8 @@
     const ui = OrgPortal.ui;
     const parts = (OrgPortal.portalParts = OrgPortal.portalParts || {});
 
-    // Price and button. Without the right to buy, the price alone.
+    // Price and button, or why it can't be bought.
     function buyRow(entry, type, block, label = "Buy") {
-        const canBuy = getters.canManageTreasury();
         return h(
             "div",
             { className: "org-hq-buy" },
@@ -19,7 +18,7 @@
             block
                 ? h("span", { className: "org-muted org-small" }, block)
                 : null,
-            canBuy && !block
+            !block
                 ? h(
                       "button",
                       {
@@ -220,6 +219,7 @@
     function officePage(office) {
         const rooms = getters.getRooms();
         const owned = rooms.filter((room) => room.owned).length;
+        const canManage = getters.canManage();
         return [
             h(
                 "div",
@@ -241,9 +241,11 @@
                     h(
                         "p",
                         { className: "org-muted" },
-                        `${owned} of ${rooms.length} rooms`,
+                        canManage
+                            ? `${owned} of ${rooms.length} rooms`
+                            : `${owned} ${owned === 1 ? "room" : "rooms"}`,
                     ),
-                    getters.getResale() && getters.canManageTreasury()
+                    getters.getResale()
                         ? h(
                               "div",
                               { className: "org-btn-row org-hq-manage" },
@@ -262,10 +264,12 @@
                         : null,
                 ),
             ),
-            section(
-                "Rooms",
-                rooms.map((room) => roomCard(room, false)),
-            ),
+            rooms.length
+                ? section(
+                      "Rooms",
+                      rooms.map((room) => roomCard(room, false)),
+                  )
+                : ui.empty("The office has no extra rooms yet."),
         ];
     }
 
@@ -274,6 +278,11 @@
         // Other properties are only of use when the office can be traded in.
         if (office && (!store.getProperty() || !getters.getResale())) {
             return officePage(office);
+        }
+
+        // Members don't see what is for sale.
+        if (!getters.canManage()) {
+            return [ui.empty("The organization has no office yet.")];
         }
 
         const { status } = store.getHeadquarters();

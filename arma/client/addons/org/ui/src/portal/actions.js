@@ -42,7 +42,7 @@
                     type === "office" ||
                     type === "sellOffice" ||
                     type === "room") &&
-                !getters.canManageTreasury()
+                !getters.canManage()
             ) {
                 this.showTreasuryNotice(
                     "error",
@@ -53,7 +53,7 @@
 
             if (
                 (type === "invite" || type === "remove") &&
-                !getters.canManageMembers()
+                !getters.canManage()
             ) {
                 this.showTreasuryNotice(
                     "error",
@@ -79,7 +79,7 @@
 
         // Roster only: there is no server event for removing a member yet.
         removeMember(member) {
-            if (!getters.canManageMembers()) {
+            if (!getters.canManage()) {
                 return false;
             }
 
@@ -152,7 +152,7 @@
         }
 
         runPayroll(amountPerMember) {
-            if (!getters.canManageTreasury()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can manage treasury actions.",
@@ -208,7 +208,7 @@
         }
 
         sendFundsToMember(memberUid, amount) {
-            if (!getters.canManageTreasury()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can manage treasury actions.",
@@ -275,7 +275,7 @@
         }
 
         grantCreditLine(memberUid, amount) {
-            if (!getters.canManageTreasury()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can manage treasury actions.",
@@ -352,7 +352,7 @@
         }
 
         sendInvite(targetUid) {
-            if (!getters.canManageMembers()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can invite players.",

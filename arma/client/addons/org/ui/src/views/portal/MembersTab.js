@@ -66,12 +66,24 @@
         );
     }
 
+    function creditColumn(line) {
+        return h(
+            "span",
+            {
+                className: "org-col org-muted org-small",
+                style: { width: "170px" },
+            },
+            line
+                ? `Credit ${ui.money(line.availableAmount)} of ${ui.money(creditLimit(line))}`
+                : "No credit line",
+        );
+    }
+
     function membersTab() {
         const members = store.getMembers();
         const owner = getters.getOwner();
         const invites = store.getPendingInvites();
-        const canManage = getters.canManageMembers();
-        const canPay = getters.canManageTreasury();
+        const canManage = getters.canManage();
 
         const ownerRow = owner
             ? (() => {
@@ -95,59 +107,51 @@
                                     " (you)",
                                 )
                               : null,
-                          h(
-                              "div",
-                              { className: "org-muted org-small org-num" },
-                              owner.uid,
-                          ),
+                          canManage
+                              ? h(
+                                    "div",
+                                    {
+                                        className:
+                                            "org-muted org-small org-num",
+                                    },
+                                    owner.uid,
+                                )
+                              : null,
                       ),
                       h("span", { className: "org-pill" }, "Owner"),
-                      h(
-                          "span",
-                          {
-                              className: "org-col org-muted org-small",
-                              style: { width: "170px" },
-                          },
-                          line
-                              ? `Credit ${ui.money(line.availableAmount)} of ${ui.money(creditLimit(line))}`
-                              : "No credit line",
-                      ),
-                      canManage || canPay
+                      canManage ? creditColumn(line) : null,
+                      canManage
                           ? h(
                                 "span",
                                 { className: "org-row-actions" },
-                                canPay
-                                    ? h(
-                                          "button",
-                                          {
-                                              type: "button",
-                                              className: "org-icon-btn",
-                                              title: `Send funds to ${owner.name}`,
-                                              onClick: () =>
-                                                  actions.openModal(
-                                                      "transfer",
-                                                      owner.uid,
-                                                  ),
-                                          },
-                                          ui.icon("send"),
-                                      )
-                                    : null,
-                                canPay
-                                    ? h(
-                                          "button",
-                                          {
-                                              type: "button",
-                                              className: "org-icon-btn",
-                                              title: `Credit line for ${owner.name}`,
-                                              onClick: () =>
-                                                  actions.openModal(
-                                                      "credit",
-                                                      owner.uid,
-                                                  ),
-                                          },
-                                          ui.icon("credit"),
-                                      )
-                                    : null,
+                                h(
+                                    "button",
+                                    {
+                                        type: "button",
+                                        className: "org-icon-btn",
+                                        title: `Send funds to ${owner.name}`,
+                                        onClick: () =>
+                                            actions.openModal(
+                                                "transfer",
+                                                owner.uid,
+                                            ),
+                                    },
+                                    ui.icon("send"),
+                                ),
+                                h(
+                                    "button",
+                                    {
+                                        type: "button",
+                                        className: "org-icon-btn",
+                                        title: `Credit line for ${owner.name}`,
+                                        onClick: () =>
+                                            actions.openModal(
+                                                "credit",
+                                                owner.uid,
+                                            ),
+                                    },
+                                    ui.icon("credit"),
+                                ),
                             )
                           : null,
                   );
@@ -175,7 +179,7 @@
                               " (you)",
                           )
                         : null,
-                    uid
+                    canManage && uid
                         ? h(
                               "div",
                               { className: "org-muted org-small org-num" },
@@ -184,21 +188,12 @@
                         : null,
                 ),
                 h("span", { className: "org-pill is-ok" }, "Member"),
-                h(
-                    "span",
-                    {
-                        className: "org-col org-muted org-small",
-                        style: { width: "170px" },
-                    },
-                    line
-                        ? `Credit ${ui.money(line.availableAmount)} of ${ui.money(creditLimit(line))}`
-                        : "No credit line",
-                ),
-                canManage || canPay
+                canManage ? creditColumn(line) : null,
+                canManage
                     ? h(
                           "span",
                           { className: "org-row-actions" },
-                          canPay && uid
+                          uid
                               ? h(
                                     "button",
                                     {
@@ -211,7 +206,7 @@
                                     ui.icon("send"),
                                 )
                               : null,
-                          canPay && uid
+                          uid
                               ? h(
                                     "button",
                                     {
@@ -224,7 +219,7 @@
                                     ui.icon("credit"),
                                 )
                               : null,
-                          canManage && !isSelf
+                          !isSelf
                               ? h(
                                     "button",
                                     {
@@ -245,10 +240,11 @@
             );
         });
 
+        // Members answer invitations on the overview.
         return [
             h(
                 "div",
-                { className: "org-split" },
+                { className: canManage ? "org-split" : "org-split is-single" },
                 ui.card(
                     {
                         title: "Roster",
@@ -277,7 +273,7 @@
                             : [ui.empty("No members.")]),
                     ),
                 ),
-                invitationsCard(invites),
+                canManage ? invitationsCard(invites) : null,
             ),
         ];
     }
