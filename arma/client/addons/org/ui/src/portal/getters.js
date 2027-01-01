@@ -2,6 +2,14 @@
     const OrgPortal = (window.OrgPortal = window.OrgPortal || {});
     const { portalData, session } = OrgPortal.data;
 
+    // A room can have another name or picture in each building.
+    function withTexts(rooms, place) {
+        return rooms.map((room) => ({
+            ...room,
+            ...(place.roomTexts || {})[room.id],
+        }));
+    }
+
     class OrgPortalGetters {
         formatVehicleType(type) {
             if (!type) {
@@ -138,8 +146,41 @@
             return office ? `${office.title}, floor ${office.floor}` : "None";
         }
 
+        // The rooms of the office: those its building offers, and those that
+        // were bought before that changed. Without an office, every room.
         getRooms() {
-            return OrgPortal.store.getHeadquarters().upgrades || [];
+            const rooms = OrgPortal.store.getHeadquarters().upgrades || [];
+            const office = this.getOffice();
+            return office
+                ? withTexts(
+                      rooms.filter((room) => room.offered || room.owned),
+                      office,
+                  )
+                : rooms;
+        }
+
+        // The rooms at a location, whether or not the office is there.
+        getRoomsAt(location) {
+            const rooms = OrgPortal.store.getHeadquarters().upgrades || [];
+            return withTexts(
+                rooms.filter(
+                    (room) =>
+                        !location.rooms.length ||
+                        location.rooms.includes(room.id),
+                ),
+                location,
+            );
+        }
+
+        // What the office is worth: credit (office and rooms together), rooms
+        // (the rooms' part) and dropped (the ids of the rooms it pays out).
+        // With a location, when it is traded in for an office there. Null when
+        // it can't be sold.
+        getResale(location) {
+            const resale = location
+                ? location.tradeIn
+                : OrgPortal.store.getHeadquarters().resale;
+            return resale && "credit" in resale ? resale : null;
         }
 
         getLocations() {

@@ -85,21 +85,37 @@
     }
 
     // Price, and what the treasury has left after it.
+    function summaryLine(label, value) {
+        return h(
+            "div",
+            { className: "org-summary" },
+            h("span", null, label),
+            h("strong", null, ui.money(value)),
+        );
+    }
+
     function priceSummary(entry) {
         const price = entry ? entry.price : 0;
         return [
-            h(
-                "div",
-                { className: "org-summary" },
-                h("span", null, "Price"),
-                h("strong", null, ui.money(price)),
+            summaryLine("Price", price),
+            summaryLine("Org funds afterwards", store.getFunds() - price),
+        ];
+    }
+
+    // The new office, what the old one brings in, and the difference.
+    function tradeSummary(location, resale) {
+        const price = location.price - resale.credit;
+        return [
+            summaryLine("New office", location.price),
+            summaryLine("For your office", resale.credit - resale.rooms),
+            ...(resale.dropped.length
+                ? [summaryLine("For rooms not offered there", resale.rooms)]
+                : []),
+            summaryLine(
+                price < 0 ? "You get back" : "You pay",
+                Math.abs(price),
             ),
-            h(
-                "div",
-                { className: "org-summary" },
-                h("span", null, "Org funds afterwards"),
-                h("strong", null, ui.money(store.getFunds() - price)),
-            ),
+            summaryLine("Org funds afterwards", store.getFunds() - price),
         ];
     }
 
@@ -277,8 +293,18 @@
             const floors = location
                 ? location.floors.filter((entry) => entry.free)
                 : [];
+            const resale = location && getters.getResale(location);
+            const dropped = resale
+                ? getters
+                      .getRooms()
+                      .filter((room) => resale.dropped.includes(room.id))
+                      .map((room) => room.title)
+                : [];
+            const building = location ? location.title : "this building";
             return {
-                title: `Buy an office in ${location ? location.title : "this building"}`,
+                title: resale
+                    ? `Move to ${building}?`
+                    : `Buy an office in ${building}`,
                 body: [
                     field(
                         "Floor",
@@ -294,15 +320,31 @@
                             ),
                         ),
                     ),
-                    ...priceSummary(location),
-                    h("p", null, "An office can't be sold or moved later."),
+                    ...(resale
+                        ? [
+                              ...tradeSummary(location, resale),
+                              h(
+                                  "p",
+                                  null,
+                                  dropped.length
+                                      ? `Your rooms move along, except: ${dropped.join(", ")}.`
+                                      : "All your rooms move along.",
+                              ),
+                              h(
+                                  "p",
+                                  null,
+                                  "Everybody in the old office is sent to the street.",
+                              ),
+                          ]
+                        : priceSummary(location)),
                 ],
-                confirm: "Buy office",
+                confirm: resale ? "Trade in" : "Buy office",
                 disabled: floors.length === 0,
                 submit() {
                     return actions.buyHeadquarters({
                         location: id,
                         floor: Number(value("org-office-floor")),
+                        ...(resale ? { credit: resale.credit } : {}),
                     })
                         ? true
                         : "";
@@ -322,6 +364,34 @@
                 disabled: !room || room.owned,
                 submit() {
                     return actions.buyHeadquarters({ upgrade: id }) ? true : "";
+                },
+            };
+        },
+
+        sellOffice() {
+            const resale = getters.getResale();
+            const { credit, rooms } = resale || { credit: 0, rooms: 0 };
+            return {
+                title: "Sell your office?",
+                body: [
+                    summaryLine("For the office", credit - rooms),
+                    summaryLine("For its rooms", rooms),
+                    summaryLine("You get", credit),
+                    summaryLine(
+                        "Org funds afterwards",
+                        store.getFunds() + credit,
+                    ),
+                    h(
+                        "p",
+                        null,
+                        "Your organization loses the office and all its rooms. Everybody inside is sent to the street.",
+                    ),
+                ],
+                confirm: "Sell office",
+                danger: true,
+                disabled: !resale,
+                submit() {
+                    return actions.sellHeadquarters(credit) ? true : "";
                 },
             };
         },

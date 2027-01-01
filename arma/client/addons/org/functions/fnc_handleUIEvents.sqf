@@ -67,6 +67,9 @@ switch (_event) do {
     case "org::headquarters::buy": {
         GVAR(OrgUIBridge) call ["requestHeadquarters", [_data]];
     };
+    case "org::headquarters::sell": {
+        GVAR(OrgUIBridge) call ["requestHeadquartersSale", [_data]];
+    };
     case "org::ready": {
         GVAR(OrgUIBridge) call ["handleReady", [_control]];
     };

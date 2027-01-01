@@ -774,6 +774,8 @@ svg.icon {
 }
 
 .org-hq-property {
+    /* A button does not stretch its contents by itself in the game. */
+    align-items: stretch;
     text-align: left;
 }
 
@@ -815,6 +817,10 @@ svg.icon {
 .org-hq-details h2 {
     font-size: 22px;
     font-weight: 600;
+}
+
+.org-hq-manage {
+    margin-top: auto;
 }
 
 .org-hq-floors {

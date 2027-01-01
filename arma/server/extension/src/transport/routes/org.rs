@@ -112,6 +112,10 @@ pub(super) fn route(
             expect_arg_count(function_name, &arguments, 1)?;
             Ok(org::hq_buy_hot_org(arguments[0].clone()))
         }
+        "org:hot:hq_sell" => {
+            expect_arg_count(function_name, &arguments, 1)?;
+            Ok(org::hq_sell_hot_org(arguments[0].clone()))
+        }
         "org:hot:hq_revoke" => {
             expect_arg_count(function_name, &arguments, 1)?;
             Ok(org::hq_revoke_hot_org(arguments[0].clone()))

@@ -40,6 +40,7 @@
                     type === "transfer" ||
                     type === "credit" ||
                     type === "office" ||
+                    type === "sellOffice" ||
                     type === "room") &&
                 !getters.canManageTreasury()
             ) {
@@ -328,8 +329,18 @@
             });
         }
 
-        // purchase: { upgrade } for a room, { location, floor } for an office.
+        // purchase: { upgrade } for a room, { location, floor } for an office,
+        // and credit too when the current office is traded in for it.
         buyHeadquarters(purchase) {
+            return this.requestHeadquarters("buy", purchase);
+        }
+
+        // credit: the value of the office that was shown.
+        sellHeadquarters(credit) {
+            return this.requestHeadquarters("sell", { credit });
+        }
+
+        requestHeadquarters(action, payload) {
             const bridge = window.RegistryApp
                 ? window.RegistryApp.bridge
                 : null;
@@ -337,7 +348,7 @@
                 return false;
             }
 
-            return bridge.requestHeadquarters(purchase);
+            return bridge.requestHeadquarters(action, payload);
         }
 
         sendInvite(targetUid) {

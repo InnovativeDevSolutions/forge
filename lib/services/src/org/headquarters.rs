@@ -1,5 +1,5 @@
-//! Headquarters: which floors are taken, buying an office and its rooms, and
-//! taking an office back.
+//! Headquarters: which floors are taken, buying an office and its rooms,
+//! trading it in or selling it, and taking an office back.
 //!
 //! The game server sends prices and requirements from its settings; this
 //! module decides whether the organization may buy, and takes the money and
@@ -54,6 +54,11 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         if !context.price.is_finite() || context.price < 0.0 {
             return Err("This purchase has no valid price.".to_string());
         }
+        let trade_in = context.trade_in.as_ref();
+        let credit = trade_in.map_or(0.0, |trade_in| trade_in.credit);
+        if !credit.is_finite() || credit < 0.0 {
+            return Err("This trade has no valid price.".to_string());
+        }
 
         // Held until the purchase is in memory, so purchases run one at a time.
         let mut offices = self.lock_offices()?;
@@ -80,8 +85,11 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
 
         let upgrade = context.upgrade.trim();
         if upgrade.is_empty() {
-            if org.headquarters.is_some() {
+            if org.headquarters.is_some() && trade_in.is_none() {
                 return Err("Your organization already has an office.".to_string());
+            }
+            if org.headquarters.is_none() && trade_in.is_some() {
+                return Err("Your organization has no office to trade in.".to_string());
             }
             if context.site.trim().is_empty() {
                 return Err("Choose a location.".to_string());
@@ -92,6 +100,8 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             {
                 return Err("That floor was just taken. Choose another one.".to_string());
             }
+        } else if trade_in.is_some() {
+            return Err("Only an office can be traded in.".to_string());
         } else {
             let Some(headquarters) = &org.headquarters else {
                 return Err("Buy an office first.".to_string());
@@ -116,20 +126,29 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
                 context.reputation, org.reputation
             ));
         }
+        // An old office that is worth more than the new one pays out the rest.
         let price = round_currency(context.price);
-        if org.funds < price {
+        let available = org.funds + round_currency(credit);
+        if available < price {
             return Err(format!(
                 "Organization funds are ${} short.",
-                format_currency(price - org.funds)
+                format_currency(price - available)
             ));
         }
 
-        org.funds = round_currency(org.funds - price);
-        match &mut org.headquarters {
-            Some(headquarters) => {
+        org.funds = round_currency(available - price);
+        match (&mut org.headquarters, trade_in) {
+            (Some(headquarters), Some(trade_in)) => {
+                headquarters.site = context.site.clone();
+                headquarters.floor = context.floor;
+                headquarters
+                    .upgrades
+                    .retain(|room, _| !trade_in.dropped.contains(room));
+            }
+            (Some(headquarters), None) => {
                 headquarters.upgrades.insert(upgrade.to_string(), 1);
             }
-            None => {
+            (None, _) => {
                 org.headquarters = Some(OrgHeadquarters {
                     site: context.site.clone(),
                     floor: context.floor,
@@ -140,6 +159,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
         self.repository.save(&org)?;
         if upgrade.is_empty() {
+            taken.retain(|office| office.org_id != org.id);
             taken.push(OrgOffice {
                 org_id: org.id.clone(),
                 name: org.name.clone(),
@@ -150,6 +170,39 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
 
         Ok(OrgMutationResult {
             patch: build_org_patch(&org, &["funds", "headquarters"])?,
+            member_uids: resolve_member_uids(&org, Some(&context.requester_uid)),
+            message: String::new(),
+            org,
+        })
+    }
+
+    /// Sells the office with all its rooms, and frees the floor.
+    pub fn sell_headquarters(
+        &self,
+        context: OrgHeadquartersSellContext,
+    ) -> Result<OrgMutationResult, String> {
+        if !context.credit.is_finite() || context.credit < 0.0 {
+            return Err("This sale has no valid price.".to_string());
+        }
+
+        let mut offices = self.lock_offices()?;
+        let mut org = self.get_org(context.org_id)?;
+        if !can_manage_treasury(
+            &org,
+            &context.requester_uid,
+            context.requester_is_default_org_ceo,
+        ) {
+            return Err("Only the organization leader or CEO can sell the office.".to_string());
+        }
+        if org.headquarters.take().is_none() {
+            return Err("Your organization has no office to sell.".to_string());
+        }
+        org.funds = round_currency(org.funds + context.credit);
+        self.repository.save(&org)?;
+        offices.release(&org.id);
+
+        Ok(OrgMutationResult {
+            patch: HashMap::new(),
             member_uids: resolve_member_uids(&org, Some(&context.requester_uid)),
             message: String::new(),
             org,

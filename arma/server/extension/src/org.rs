@@ -8,8 +8,9 @@ use forge_models::{
     HotOrgRecord, OrgAssetGrantSeed, OrgCheckoutContext, OrgCreditLineContext,
     OrgCreditLineRepaymentContext, OrgCreditLineRepaymentResult, OrgDisbandResult,
     OrgEnsureMemberContext, OrgFleetGrantSeed, OrgGrantContext, OrgHeadquartersBuyContext,
-    OrgInviteContext, OrgInviteDecisionContext, OrgInviteDecisionResult, OrgInviteRecord,
-    OrgInviteResult, OrgLeaveContext, OrgLeaveResult, OrgRegisterContext,
+    OrgHeadquartersSellContext, OrgInviteContext, OrgInviteDecisionContext,
+    OrgInviteDecisionResult, OrgInviteRecord, OrgInviteResult, OrgLeaveContext, OrgLeaveResult,
+    OrgRegisterContext,
 };
 use forge_repositories::InMemoryOrgHotRepository;
 use forge_services::{OrgHotStateService, OrgService};
@@ -66,6 +67,7 @@ pub fn group() -> Group {
                 .command("leave", leave_hot_org)
                 .command("hq_offices", hq_offices_hot_org)
                 .command("hq_buy", hq_buy_hot_org)
+                .command("hq_sell", hq_sell_hot_org)
                 .command("hq_revoke", hq_revoke_hot_org)
                 .command("disband", disband_hot_org)
                 .command("save", save_hot_org)
@@ -313,6 +315,18 @@ pub(crate) fn hq_buy_hot_org(json_data: String) -> String {
     };
 
     match HOT_ORG_SERVICE.buy_headquarters(context) {
+        Ok(result) => serialize_result(&result, "org mutation result"),
+        Err(error) => format!("Error: {}", error),
+    }
+}
+
+pub(crate) fn hq_sell_hot_org(json_data: String) -> String {
+    let context: OrgHeadquartersSellContext = match serde_json::from_str(&json_data) {
+        Ok(data) => data,
+        Err(error) => return format!("Error: Invalid headquarters JSON: {}", error),
+    };
+
+    match HOT_ORG_SERVICE.sell_headquarters(context) {
         Ok(result) => serialize_result(&result, "org mutation result"),
         Err(error) => format!("Error: {}", error),
     }

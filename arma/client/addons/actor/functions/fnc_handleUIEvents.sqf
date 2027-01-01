@@ -65,6 +65,11 @@ switch (_event) do {
     case "actor::open::phone": { [] spawn EFUNC(phone,openUI); };
     case "actor::open::iplayer": { hint "Player interaction is not yet implemented." };
     case "actor::open::store": { [] spawn EFUNC(store,openUI); };
+    case "actor::open::headquarters": {
+        if (_data isEqualType createHashMap) then {
+            EGVAR(headquarters,Elevator) call ["handleAction", [_data getOrDefault ["request", ""]]];
+        };
+    };
     case "actor::request::transport": {
         if !(_data isEqualType createHashMap) exitWith {
             hint "Invalid transport request.";

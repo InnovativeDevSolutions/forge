@@ -61,6 +61,12 @@ GVAR(ActorModel) = compileFinal createHashMapObject [[
 
         _actor
     }],
+    ["positionOf", compileFinal {
+        // Where the player comes back. Someone inside an office that is not
+        // always there comes back at its entrance.
+        params [["_player", objNull, [objNull]]];
+        _player getVariable [QGVAR(savedPosition), getPosASL _player]
+    }],
     ["fromPlayer", compileFinal {
         params [["_player", objNull, [objNull]]];
 
@@ -70,7 +76,7 @@ GVAR(ActorModel) = compileFinal createHashMapObject [[
 
         _actor set ["uid", getPlayerUID _player];
         _actor set ["name", name _player];
-        _actor set ["position", getPosASL _player];
+        _actor set ["position", _self call ["positionOf", [_player]]];
         _actor set ["direction", getDir _player];
         _actor set ["stance", stance _player];
         _actor set ["rank", rank _player];
@@ -332,7 +338,7 @@ GVAR(ActorBaseStore) = compileFinal createHashMapFromArray [
 
             private _position = _hydratedActor getOrDefault ["position", []];
             if !(_position isEqualType [] && { count _position isEqualTo 3 }) then {
-                _hydratedActor set ["position", _snapshot getOrDefault ["position", getPosASL _player]];
+                _hydratedActor set ["position", _snapshot getOrDefault ["position", GVAR(ActorModel) call ["positionOf", [_player]]]];
                 _needsPersist = true;
             };
 
@@ -565,7 +571,7 @@ GVAR(ActorBaseStore) = compileFinal createHashMapFromArray [
         if (_player isNotEqualTo objNull) then {
             _finalActor set ["uid", _uid];
             _finalActor set ["name", name _player];
-            _finalActor set ["position", getPosASL _player];
+            _finalActor set ["position", GVAR(ActorModel) call ["positionOf", [_player]]];
             _finalActor set ["direction", getDir _player];
             _finalActor set ["stance", stance _player];
             _finalActor set ["rank", rank _player];

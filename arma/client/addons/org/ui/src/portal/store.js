@@ -74,7 +74,8 @@
             [this.getHeadquarters, this.setHeadquarters] = createSignal({
                 ...portalData.headquarters,
             });
-            // The property being looked at, before an office is bought.
+            // The property being looked at, "*" for the list of them, or ""
+            // for the organization's own office.
             [this.getProperty, this.setProperty] = createSignal("");
             [this.getTreasuryNotice, this.setTreasuryNotice] = createSignal({
                 type: "",
@@ -106,7 +107,15 @@
             this.setFleet([...normalizeCollection(nextPortalData.fleet)]);
             this.setAssets([...normalizeCollection(nextPortalData.assets)]);
             this.setActivity([...normalizeCollection(nextPortalData.activity)]);
-            this.setHeadquarters({ ...(nextPortalData.headquarters || {}) });
+
+            // Show the new office after moving, and the list after selling.
+            const place = ({ office }) =>
+                office && office.title ? `${office.title}|${office.floor}` : "";
+            const headquarters = { ...(nextPortalData.headquarters || {}) };
+            if (place(headquarters) !== place(this.getHeadquarters())) {
+                this.setProperty("");
+            }
+            this.setHeadquarters(headquarters);
         }
     }
 
