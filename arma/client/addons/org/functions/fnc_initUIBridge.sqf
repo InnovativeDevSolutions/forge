@@ -76,7 +76,21 @@ GVAR(OrgUIBridgeBaseClass) = compileFinal ([
             _event = "org::sync";
         };
 
+        _self call ["resolvePictures", [_payload]];
         _self call ["sendEvent", [_event, _payload, _self call ["getActiveBrowserControl", []]]]
+    }],
+    ["resolvePictures", compileFinal {
+        // Headquarters pictures can be files of the mission. Where those are
+        // differs per computer, so the path is completed here.
+        params [["_payload", createHashMap, [createHashMap]]];
+
+        private _headquarters = (_payload getOrDefault ["portalData", createHashMap]) getOrDefault ["headquarters", createHashMap];
+        private _entries = (_headquarters getOrDefault ["locations", []]) + (_headquarters getOrDefault ["upgrades", []]) + [_headquarters getOrDefault ["office", createHashMap]];
+        {
+            private _image = _x getOrDefault ["image", ""];
+            private _missionImage = getMissionPath _image;
+            if (_image isNotEqualTo "" && { fileExists _missionImage }) then { _x set ["image", _missionImage]; };
+        } forEach _entries;
     }],
     ["handleLoginRequest", compileFinal {
         params [["_control", controlNull, [controlNull]]];
@@ -235,6 +249,17 @@ GVAR(OrgUIBridgeBaseClass) = compileFinal ([
 
         private _orgID = _data getOrDefault ["orgId", ""];
         [SRPC(org,requestDeclineOrgInvite), [getPlayerUID player, _orgID]] call CFUNC(serverEvent);
+    }],
+    ["requestHeadquarters", compileFinal {
+        // A room (upgrade), or an office (location and floor).
+        params [["_data", createHashMap, [createHashMap]]];
+
+        [SRPC(headquarters,requestPurchase), [
+            getPlayerUID player,
+            _data getOrDefault ["upgrade", ""],
+            _data getOrDefault ["location", ""],
+            _data getOrDefault ["floor", 0]
+        ]] call CFUNC(serverEvent);
     }],
     ["refreshPortal", compileFinal {
         _self call ["requestHydrate", ["org::sync"]]

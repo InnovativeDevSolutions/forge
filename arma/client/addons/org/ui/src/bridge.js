@@ -165,6 +165,23 @@
         return false;
     }
 
+    function requestHeadquarters(payload) {
+        const sent = sendEvent("org::headquarters::buy", payload);
+        if (sent) {
+            return true;
+        }
+
+        const OrgPortal = window.OrgPortal;
+        if (OrgPortal && OrgPortal.actions) {
+            OrgPortal.actions.showTreasuryNotice(
+                "error",
+                "Arma headquarters bridge is unavailable.",
+            );
+        }
+
+        return false;
+    }
+
     // After leaving or losing access, show why and reload the portal: the
     // player is back in the default org, which shows the no-org screen.
     function returnToHub(message, type) {
@@ -405,6 +422,7 @@
         requestInvitePlayer,
         requestAcceptInvite,
         requestDeclineInvite,
+        requestHeadquarters,
         returnToHub,
         sendEvent,
     };

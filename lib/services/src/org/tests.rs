@@ -12,6 +12,11 @@ fn format_currency_shows_cents_only_when_present() {
 struct TestOrgRepository {
     /// When set, the org's funds change here while it is being written.
     changes_during_save: Option<InMemoryOrgHotRepository>,
+    /// Stored offices; `None` is an API that cannot hold them.
+    offices: Option<Vec<OrgOffice>>,
+    /// When set, this org is what storage returns, and memory gets a newer
+    /// one while it is being read.
+    loaded_meanwhile: Option<(Org, InMemoryOrgHotRepository)>,
 }
 
 impl OrgRepository for TestOrgRepository {
@@ -25,7 +30,11 @@ impl OrgRepository for TestOrgRepository {
     }
 
     fn get_by_id(&self, _id: &str) -> Result<Option<Org>, String> {
-        Ok(None)
+        let Some((org, memory)) = &self.loaded_meanwhile else {
+            return Ok(None);
+        };
+        memory.save(&test_hot_org())?;
+        Ok(Some(org.clone()))
     }
 
     fn update(&self, _org: &Org) -> Result<(), String> {
@@ -37,7 +46,7 @@ impl OrgRepository for TestOrgRepository {
     }
 
     fn exists(&self, _id: &str) -> Result<bool, String> {
-        Ok(false)
+        Ok(self.loaded_meanwhile.is_some())
     }
 
     fn add_member(&self, _org_id: &str, _member_uid: &str) -> Result<(), String> {
@@ -78,6 +87,10 @@ impl OrgRepository for TestOrgRepository {
     ) -> Result<(), String> {
         Ok(())
     }
+
+    fn list_headquarters(&self) -> Result<Option<Vec<OrgOffice>>, String> {
+        Ok(self.offices.clone())
+    }
 }
 
 fn test_hot_org() -> HotOrgRecord {
@@ -98,6 +111,7 @@ fn test_hot_org() -> HotOrgRecord {
         reputation: 0,
         standings: HashMap::new(),
         credit_lines: HashMap::new(),
+        headquarters: None,
         assets: HashMap::new(),
         fleet: HashMap::new(),
         members,
@@ -252,6 +266,7 @@ fn a_change_made_while_saving_is_kept() {
     let service = OrgHotStateService::new(
         TestOrgRepository {
             changes_during_save: Some(hot_repository.clone()),
+            ..Default::default()
         },
         hot_repository,
     );
@@ -308,4 +323,203 @@ fn org_funds_checkout_records_owner_debt_under_the_owners_name() {
     let credit_line = result.org.credit_lines.get("owner").unwrap();
     assert_eq!(credit_line.name, "Olivia Owner");
     assert_eq!(credit_line.amount_due, 100.0);
+}
+
+/// Two organizations with $500 each, and floor 5 taken by someone else.
+fn office_service() -> OrgHotStateService<TestOrgRepository, InMemoryOrgHotRepository> {
+    let memory = InMemoryOrgHotRepository::new();
+    memory.save(&test_hot_org()).unwrap();
+    let mut rival = test_hot_org();
+    rival.id = "rival".to_string();
+    memory.save(&rival).unwrap();
+    let service = OrgHotStateService::new(
+        TestOrgRepository {
+            offices: Some(vec![OrgOffice {
+                org_id: "offline".to_string(),
+                name: "Offline".to_string(),
+                site: "tower".to_string(),
+                floor: 5,
+            }]),
+            ..Default::default()
+        },
+        memory,
+    );
+    service.load_headquarters().unwrap();
+    service
+}
+
+fn office(floor: i64) -> OrgHeadquartersBuyContext {
+    OrgHeadquartersBuyContext {
+        org_id: "org".to_string(),
+        requester_uid: "owner".to_string(),
+        requester_is_default_org_ceo: false,
+        granted: false,
+        upgrade: String::new(),
+        site: "tower".to_string(),
+        floor,
+        price: 200.0,
+        reputation: 0.0,
+        needs: Vec::new(),
+        needs_rooms: 0,
+    }
+}
+
+fn room(id: &str) -> OrgHeadquartersBuyContext {
+    OrgHeadquartersBuyContext {
+        upgrade: id.to_string(),
+        price: 100.0,
+        ..office(0)
+    }
+}
+
+fn org_named(
+    service: &OrgHotStateService<TestOrgRepository, InMemoryOrgHotRepository>,
+    id: &str,
+) -> HotOrgRecord {
+    service.get_org(id.to_string()).unwrap()
+}
+
+#[test]
+fn buying_an_office_and_a_room_charges_once() {
+    let service = office_service();
+
+    let bought = service.buy_headquarters(office(9)).unwrap();
+    assert_eq!(bought.org.funds, 300.0);
+    assert!(bought.member_uids.contains(&"member".to_string()));
+    service.buy_headquarters(room("armory")).unwrap();
+
+    // A second click on either changes nothing.
+    assert!(service.buy_headquarters(office(7)).is_err());
+    assert!(service.buy_headquarters(room("armory")).is_err());
+
+    let org = org_named(&service, "org");
+    let headquarters = org.headquarters.unwrap();
+    assert_eq!(org.funds, 200.0);
+    assert_eq!(
+        (headquarters.site.as_str(), headquarters.floor),
+        ("tower", 9)
+    );
+    assert!(headquarters.has("armory"));
+}
+
+#[test]
+fn refused_purchases_cost_nothing() {
+    let service = office_service();
+    let refuse = |context: OrgHeadquartersBuyContext, reason: &str| {
+        let error = service.buy_headquarters(context).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    };
+
+    refuse(room("armory"), "office first");
+    refuse(office(5), "just taken");
+    let mut context = office(9);
+    context.requester_uid = "member".to_string();
+    refuse(context, "Only the organization leader");
+    let mut context = office(9);
+    context.price = 500.5;
+    refuse(context, "$0.50 short");
+    for price in [-1.0, f64::NAN] {
+        let mut context = office(9);
+        context.price = price;
+        refuse(context, "valid price");
+    }
+    let mut context = office(9);
+    context.reputation = 10.0;
+    refuse(context, "needs 10 reputation");
+    assert!(org_named(&service, "org").headquarters.is_none());
+    assert_eq!(org_named(&service, "org").funds, 500.0);
+
+    service.buy_headquarters(office(9)).unwrap();
+    let mut context = room("helideck");
+    context.needs = vec!["garage".to_string()];
+    refuse(context, "Another room");
+    let mut context = room("second_floor");
+    context.needs_rooms = 2;
+    refuse(context, "2 other rooms");
+    assert_eq!(org_named(&service, "org").funds, 300.0);
+}
+
+#[test]
+fn a_floor_is_free_again_after_disbanding_or_taking_it_back() {
+    let service = office_service();
+    let rival_office = || OrgHeadquartersBuyContext {
+        org_id: "rival".to_string(),
+        ..office(9)
+    };
+    service.buy_headquarters(office(9)).unwrap();
+    assert!(service.buy_headquarters(rival_office()).is_err());
+
+    service.revoke_headquarters("org".to_string()).unwrap();
+    assert!(org_named(&service, "org").headquarters.is_none());
+    assert!(service.revoke_headquarters("org".to_string()).is_err());
+    service.buy_headquarters(rival_office()).unwrap();
+
+    let mut default_org = test_hot_org();
+    default_org.id = "default".to_string();
+    service
+        .override_org("default".to_string(), default_org)
+        .unwrap();
+    service
+        .disband_org(OrgLeaveContext {
+            requester_uid: "owner".to_string(),
+            requester_name: "Olivia Owner".to_string(),
+            org_id: "rival".to_string(),
+        })
+        .unwrap();
+    service.buy_headquarters(office(9)).unwrap();
+}
+
+#[test]
+fn an_older_copy_of_the_org_does_not_undo_a_purchase() {
+    let service = office_service();
+    let copy = org_named(&service, "org");
+    service.buy_headquarters(office(9)).unwrap();
+
+    service.override_org("org".to_string(), copy).unwrap();
+
+    assert!(org_named(&service, "org").headquarters.is_some());
+}
+
+#[test]
+fn a_slower_load_does_not_replace_the_org_in_memory() {
+    let memory = InMemoryOrgHotRepository::new();
+    let mut stored = test_hot_org();
+    stored.funds = 1.0;
+    let service = OrgHotStateService::new(
+        TestOrgRepository {
+            loaded_meanwhile: Some((stored.into_org(), memory.clone())),
+            ..Default::default()
+        },
+        memory,
+    );
+
+    assert_eq!(service.init_org("org".to_string()).unwrap().funds, 500.0);
+    assert_eq!(org_named(&service, "org").funds, 500.0);
+}
+
+#[test]
+fn offices_need_the_list_of_taken_floors() {
+    let memory = InMemoryOrgHotRepository::new();
+    memory.save(&test_hot_org()).unwrap();
+    let service = test_service(memory);
+
+    assert_eq!(service.headquarters_offices().unwrap().status, "loading");
+    assert!(service.buy_headquarters(office(9)).is_err());
+
+    service.load_headquarters().unwrap();
+    assert_eq!(
+        service.headquarters_offices().unwrap().status,
+        "unsupported"
+    );
+    assert!(service.buy_headquarters(office(9)).is_err());
+}
+
+#[test]
+fn headquarters_fields_from_a_newer_version_survive() {
+    let json = r#"{"site":"tower","floor":9,"upgrades":{"armory":1},"cards":{"a":["b"]}}"#;
+    let headquarters: OrgHeadquarters = serde_json::from_str(json).unwrap();
+    assert_eq!(
+        serde_json::to_value(&headquarters).unwrap(),
+        serde_json::from_str::<Value>(json).unwrap()
+    );
 }

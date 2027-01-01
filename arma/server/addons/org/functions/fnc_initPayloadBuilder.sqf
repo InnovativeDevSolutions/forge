@@ -263,6 +263,11 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
         private _sessionRole = ["Member", "Leader"] select (_ownerUid isEqualTo _uid);
         private _ownerName = _self call ["resolveOwnerName", [_ownerUid, _uid, _playerName]];
 
+        private _headquarters = createHashMap;
+        if !(isNil QEGVAR(headquarters,HeadquartersService)) then {
+            _headquarters = EGVAR(headquarters,HeadquartersService) call ["buildPayload", [_org]];
+        };
+
         createHashMapFromArray [
             ["session", createHashMapFromArray [
                 ["actorName", _playerName],
@@ -287,6 +292,7 @@ GVAR(OrgPayloadBuilder) = createHashMapObject [[
                 ["inviteablePlayers", _self call ["buildInviteablePlayers", [_uid, _id, _membersRaw, _pendingInvitesRaw]]],
                 ["fleet", _self call ["buildFleetList", [_fleetRaw]]],
                 ["assets", _self call ["buildAssetsList", [_assetsRaw]]],
+                ["headquarters", _headquarters],
                 ["activity", []]
             ]]
         ]

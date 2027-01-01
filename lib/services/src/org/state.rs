@@ -8,11 +8,13 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         Self {
             service: OrgService::new(repository),
             repository: hot_repository,
+            offices: Mutex::default(),
         }
     }
 
     /// Forgets every loaded record, so the next read comes from storage.
     pub fn clear(&self) -> Result<(), String> {
+        *self.lock_offices()? = Default::default();
         self.repository.clear()
     }
 
@@ -22,8 +24,9 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         }
 
         let hot_org = self.hydrate_org(&id)?;
-        self.repository.save(&hot_org)?;
-        Ok(hot_org)
+        // Another load may have finished first, and the organization may have
+        // changed since: the record in memory wins.
+        self.repository.save_if_absent(hot_org)
     }
 
     pub fn get_org(&self, id: String) -> Result<HotOrgRecord, String> {
@@ -36,6 +39,11 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         mut hot_org: HotOrgRecord,
     ) -> Result<HotOrgRecord, String> {
         hot_org.id = id;
+        // The caller sends back a copy of the whole organization, which may
+        // be older than a purchase. Only the headquarters commands change it.
+        if let Some(current) = self.repository.get(&hot_org.id)? {
+            hot_org.headquarters = current.headquarters;
+        }
         self.repository.save(&hot_org)?;
         Ok(hot_org)
     }
@@ -79,7 +87,8 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
     }
 
     pub fn remove_org(&self, id: String) -> Result<(), String> {
-        self.repository.delete(&id)
+        self.repository.delete(&id)?;
+        self.release_office(&id)
     }
 
     fn hydrate_org(&self, id: &str) -> Result<HotOrgRecord, String> {

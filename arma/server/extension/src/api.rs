@@ -272,7 +272,7 @@ pub(crate) fn org_to_api_body(
         format!("Failed to serialize org credit lines for forge-webapi: {error}")
     })?;
     credit_lines_to_api(&mut credit_lines);
-    Ok(serde_json::json!({
+    let mut body = serde_json::json!({
         "orgId": org.id,
         "owner": org.owner,
         "name": org.name,
@@ -284,7 +284,11 @@ pub(crate) fn org_to_api_body(
         "fleet": fleet,
         "members": members,
         "pendingInvites": pending_invites,
-    }))
+    });
+    if let Some(headquarters) = &org.headquarters {
+        body["headquarters"] = serde_json::json!(headquarters);
+    }
+    Ok(body)
 }
 
 /// Deserialize an API org record into an [`ApiOrgRecord`]: `orgId`
@@ -324,6 +328,13 @@ pub(crate) fn org_from_api_record(record: JsonValue) -> Result<ApiOrgRecord, Str
         standings: serde_json::from_value(object_or_empty(record.get("standings")))
             .map_err(decode_error)?,
         credit_lines,
+        headquarters: serde_json::from_value(
+            record
+                .get("headquarters")
+                .cloned()
+                .unwrap_or(JsonValue::Null),
+        )
+        .map_err(decode_error)?,
     };
     org.normalize_credit_lines();
     let members: HashMap<String, MemberSummary> =

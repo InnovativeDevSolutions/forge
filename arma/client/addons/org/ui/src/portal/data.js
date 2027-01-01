@@ -3,7 +3,6 @@
     const staticOrgProfile = {
         type: "Organization",
         status: "Operational",
-        headquarters: "ArmA Verse",
     };
 
     function cloneValue(value) {
@@ -80,6 +79,8 @@
             fleet: [],
             assets: [],
             activity: [],
+            // Empty while the server has headquarters turned off.
+            headquarters: {},
             roadmap: [
                 {
                     name: "Contracts Board",
@@ -152,6 +153,10 @@
             replaceArray(
                 this.portalData.activity,
                 normalizeCollection(payload.portalData.activity),
+            );
+            replaceObject(
+                this.portalData.headquarters,
+                payload.portalData.headquarters || {},
             );
             replaceArray(
                 this.portalData.roadmap,
