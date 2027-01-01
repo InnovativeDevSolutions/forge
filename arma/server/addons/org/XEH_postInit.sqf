@@ -4,10 +4,11 @@ SERVER_ONLY;
 
 if (isNil QEGVAR(common,EventBus)) then { call EFUNC(common,eventBus); true };
 if (isNil QGVAR(SyncEventTokens)) then {
+    // Only tells the client to ask for the portal again. The patch stays here:
+    // it can hold what other members may not see.
     private _sendOrgSync = {
         params ["_event"];
 
-        private _patch = _event getOrDefault ["patch", createHashMap];
         private _memberUids = +(_event getOrDefault ["memberUids", []]);
 
         if (_memberUids isEqualTo []) exitWith {};
@@ -15,7 +16,7 @@ if (isNil QGVAR(SyncEventTokens)) then {
         {
             private _player = [_x] call EFUNC(common,getPlayer);
             if (isNull _player) then { continue; };
-            [CRPC(org,responseSyncOrg), [_patch], _player] call CFUNC(targetEvent);
+            [CRPC(org,responseSyncOrg), [], _player] call CFUNC(targetEvent);
         } forEach _memberUids;
     };
 

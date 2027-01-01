@@ -6,6 +6,7 @@
     const getters = OrgPortal.getters;
     const ui = OrgPortal.ui;
     const parts = (OrgPortal.portalParts = OrgPortal.portalParts || {});
+    const { creditLimit } = parts;
 
     // One row per faction: a bar from -100 to 100 around a neutral centre.
     function standingRow(entry) {
@@ -48,7 +49,44 @@
         );
     }
 
+    // What the player can still spend on the organization's account and owes
+    // it. Members only get their own credit line.
+    function creditCard() {
+        const line = store.getCreditLines()[0];
+        return ui.card(
+            {
+                title: "My credit",
+                subtitle: "Pay with it at stores, pay it back in the bank app",
+            },
+            line
+                ? h(
+                      "dl",
+                      { className: "org-facts" },
+                      h("dt", null, "Available"),
+                      h("dd", null, ui.money(line.availableAmount)),
+                      h("dt", null, "Limit"),
+                      h("dd", null, ui.money(creditLimit(line))),
+                      h("dt", null, "Owed"),
+                      h("dd", null, ui.money(line.amountDue)),
+                      h("dt", null, "Interest"),
+                      h("dd", null, ui.percent(line.interestRate)),
+                  )
+                : ui.empty("You have no credit line."),
+        );
+    }
+
+    // For members of the default organization: how to get another one.
+    function joinCards(invites) {
+        return h(
+            "div",
+            { className: "org-split is-even is-auto" },
+            window.RegistryApp.componentFns.RegisterCard(),
+            parts.invitationsCard(invites),
+        );
+    }
+
     function overviewTab() {
+        const canManage = getters.canManage();
         const members = store.getMembers();
         const fleet = store.getFleet();
         const activity = store.getActivity();
@@ -57,7 +95,7 @@
         const damaged = fleet.filter((unit) => ui.damageOf(unit) >= 25);
 
         const attention = [
-            getters.isDefaultOrg()
+            canManage && getters.isDefaultOrg()
                 ? h(
                       "div",
                       { className: "org-row" },
@@ -96,8 +134,7 @@
                     ),
                 ),
             ),
-            ...store
-                .getCreditLines()
+            ...(canManage ? store.getCreditLines() : [])
                 .filter((line) => Number(line.amountDue) > 0)
                 .map((line) =>
                     h(
@@ -111,7 +148,7 @@
                         ),
                     ),
                 ),
-            ...invites.map((invite) =>
+            ...(canManage ? invites : []).map((invite) =>
                 h(
                     "div",
                     { className: "org-row" },
@@ -134,6 +171,9 @@
             ),
         ].filter(Boolean);
 
+        const join =
+            !canManage && getters.isDefaultOrg() ? joinCards(invites) : null;
+
         return [
             h(
                 "div",
@@ -153,34 +193,37 @@
                         : "",
                 ),
             ),
+            invites.length ? join : null,
             h(
                 "div",
                 { className: "org-split" },
-                ui.card(
-                    { title: "Activity", subtitle: "Latest org events" },
-                    h(
-                        "div",
-                        { className: "org-list" },
-                        ...(activity.length
-                            ? activity.map((item) =>
-                                  h(
-                                      "div",
-                                      { className: "org-row" },
-                                      h(
-                                          "span",
-                                          { className: "org-time" },
-                                          item.time || "",
-                                      ),
-                                      h(
-                                          "span",
-                                          { className: "org-grow" },
-                                          item.text || "",
-                                      ),
-                                  ),
-                              )
-                            : [ui.empty("No activity yet.")]),
-                    ),
-                ),
+                !canManage
+                    ? creditCard()
+                    : ui.card(
+                          { title: "Activity", subtitle: "Latest org events" },
+                          h(
+                              "div",
+                              { className: "org-list" },
+                              ...(activity.length
+                                  ? activity.map((item) =>
+                                        h(
+                                            "div",
+                                            { className: "org-row" },
+                                            h(
+                                                "span",
+                                                { className: "org-time" },
+                                                item.time || "",
+                                            ),
+                                            h(
+                                                "span",
+                                                { className: "org-grow" },
+                                                item.text || "",
+                                            ),
+                                        ),
+                                    )
+                                  : [ui.empty("No activity yet.")]),
+                          ),
+                      ),
                 ui.card(
                     { title: "Needs attention" },
                     h(
@@ -206,6 +249,7 @@
                       ),
                   )
                 : null,
+            invites.length ? null : join,
         ];
     }
 

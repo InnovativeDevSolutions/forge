@@ -1,4 +1,5 @@
 use super::*;
+use forge_models::OrgHeadquartersTradeIn;
 use forge_repositories::InMemoryOrgHotRepository;
 
 #[test]
@@ -361,6 +362,26 @@ fn office(floor: i64) -> OrgHeadquartersBuyContext {
         reputation: 0.0,
         needs: Vec::new(),
         needs_rooms: 0,
+        trade_in: None,
+    }
+}
+
+fn trade_in(floor: i64, credit: f64, dropped: &[&str]) -> OrgHeadquartersBuyContext {
+    OrgHeadquartersBuyContext {
+        trade_in: Some(OrgHeadquartersTradeIn {
+            credit,
+            dropped: dropped.iter().map(|room| room.to_string()).collect(),
+        }),
+        ..office(floor)
+    }
+}
+
+fn sale(requester: &str, credit: f64) -> OrgHeadquartersSellContext {
+    OrgHeadquartersSellContext {
+        org_id: "org".to_string(),
+        requester_uid: requester.to_string(),
+        requester_is_default_org_ceo: false,
+        credit,
     }
 }
 
@@ -467,6 +488,100 @@ fn a_floor_is_free_again_after_disbanding_or_taking_it_back() {
         })
         .unwrap();
     service.buy_headquarters(office(9)).unwrap();
+}
+
+#[test]
+fn trading_in_moves_the_rooms_and_frees_the_old_floor() {
+    let service = office_service();
+    service.buy_headquarters(office(9)).unwrap();
+    service.buy_headquarters(room("armory")).unwrap();
+    service.buy_headquarters(room("garage")).unwrap();
+    assert_eq!(org_named(&service, "org").funds, 100.0);
+
+    // 200 for the new one, 100 for the old one and 50 for the garage.
+    service
+        .buy_headquarters(trade_in(7, 150.0, &["garage"]))
+        .unwrap();
+
+    let org = org_named(&service, "org");
+    let headquarters = org.headquarters.unwrap();
+    assert_eq!(org.funds, 50.0);
+    assert_eq!(headquarters.floor, 7);
+    assert!(headquarters.has("armory"));
+    assert!(!headquarters.has("garage"));
+    let floors: Vec<i64> = service
+        .headquarters_offices()
+        .unwrap()
+        .offices
+        .iter()
+        .filter(|office| office.org_id == "org")
+        .map(|office| office.floor)
+        .collect();
+    assert_eq!(floors, [7]);
+}
+
+#[test]
+fn a_cheaper_office_pays_the_difference() {
+    let service = office_service();
+    service.buy_headquarters(office(9)).unwrap();
+
+    let mut context = trade_in(7, 100.0, &[]);
+    context.price = 40.0;
+    service.buy_headquarters(context).unwrap();
+
+    assert_eq!(org_named(&service, "org").funds, 360.0);
+}
+
+#[test]
+fn refused_trades_and_sales_change_nothing() {
+    let service = office_service();
+    let refuse = |context: OrgHeadquartersBuyContext, reason: &str| {
+        let error = service.buy_headquarters(context).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    };
+
+    refuse(trade_in(9, 100.0, &[]), "no office to trade in");
+    assert!(service.sell_headquarters(sale("owner", 100.0)).is_err());
+
+    service.buy_headquarters(office(9)).unwrap();
+    refuse(trade_in(9, 100.0, &[]), "just taken");
+    refuse(trade_in(5, 100.0, &[]), "just taken");
+    refuse(trade_in(7, f64::NAN, &[]), "valid price");
+    refuse(trade_in(7, -1.0, &[]), "valid price");
+    let mut context = trade_in(7, 100.0, &[]);
+    context.price = 500.0;
+    refuse(context, "$100 short");
+    let mut context = trade_in(7, 100.0, &[]);
+    context.requester_uid = "member".to_string();
+    refuse(context, "Only the organization leader");
+    let mut context = trade_in(7, 100.0, &[]);
+    context.upgrade = "armory".to_string();
+    refuse(context, "Only an office");
+    assert!(service.sell_headquarters(sale("member", 100.0)).is_err());
+    assert!(service.sell_headquarters(sale("owner", -1.0)).is_err());
+
+    let org = org_named(&service, "org");
+    assert_eq!(org.funds, 300.0);
+    assert_eq!(org.headquarters.unwrap().floor, 9);
+}
+
+#[test]
+fn selling_pays_once_and_frees_the_floor() {
+    let service = office_service();
+    service.buy_headquarters(office(9)).unwrap();
+
+    service.sell_headquarters(sale("owner", 100.0)).unwrap();
+    assert!(service.sell_headquarters(sale("owner", 100.0)).is_err());
+
+    let org = org_named(&service, "org");
+    assert_eq!(org.funds, 400.0);
+    assert!(org.headquarters.is_none());
+    service
+        .buy_headquarters(OrgHeadquartersBuyContext {
+            org_id: "rival".to_string(),
+            ..office(9)
+        })
+        .unwrap();
 }
 
 #[test]

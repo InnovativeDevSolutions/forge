@@ -118,6 +118,32 @@ pub struct OrgHeadquartersBuyContext {
     pub needs: Vec<String>,
     #[serde(default)]
     pub needs_rooms: i64,
+    /// Given when the new office replaces the one the organization has.
+    #[serde(default)]
+    pub trade_in: Option<OrgHeadquartersTradeIn>,
+}
+
+/// The office that is traded in. The rooms move along.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgHeadquartersTradeIn {
+    /// What the organization gets for the old office and the dropped rooms.
+    pub credit: f64,
+    /// Rooms the new building does not offer.
+    #[serde(default)]
+    pub dropped: Vec<String>,
+}
+
+/// Selling the office with all its rooms. `credit` is what the organization
+/// gets for it, from the server's settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgHeadquartersSellContext {
+    pub org_id: String,
+    pub requester_uid: String,
+    #[serde(default)]
+    pub requester_is_default_org_ceo: bool,
+    pub credit: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

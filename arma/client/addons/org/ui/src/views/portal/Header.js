@@ -22,7 +22,11 @@
             label: "Headquarters",
             isShown: () => getters.hasHeadquarters(),
         },
-        { id: "treasury", label: "Treasury" },
+        {
+            id: "treasury",
+            label: "Treasury",
+            isShown: () => getters.canManage(),
+        },
         { id: "settings", label: "Settings" },
     ];
 
@@ -56,11 +60,15 @@
         ]);
     }
 
+    function shownTabs() {
+        return TABS.filter((tab) => !tab.isShown || tab.isShown());
+    }
+
     function tabs(active) {
         return h(
             "nav",
             { className: "org-tabs" },
-            ...TABS.filter((tab) => !tab.isShown || tab.isShown()).map((tab) =>
+            ...shownTabs().map((tab) =>
                 h(
                     "button",
                     {
@@ -84,5 +92,5 @@
 
     // ---------------------------------------------------------------- tabs
 
-    Object.assign(parts, { TABS, header, tabs });
+    Object.assign(parts, { header, shownTabs, tabs });
 })();

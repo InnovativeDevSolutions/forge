@@ -25,10 +25,10 @@ pub use org::{
     OrgAssetEntry, OrgAssetGrantSeed, OrgCheckoutContext, OrgCreditLineContext,
     OrgCreditLineRepaymentContext, OrgCreditLineRepaymentResult, OrgDisbandMemberResult,
     OrgDisbandResult, OrgEnsureMemberContext, OrgFleetEntry, OrgFleetGrantSeed, OrgGrantContext,
-    OrgHeadquarters, OrgHeadquartersBuyContext, OrgHeadquartersOffices, OrgInviteContext,
-    OrgInviteDecisionContext, OrgInviteDecisionResult, OrgInviteRecord, OrgInviteResult,
-    OrgLeaveContext, OrgLeaveResult, OrgMutationResult, OrgOffice, OrgRegisterContext,
-    OrgRegisterResult,
+    OrgHeadquarters, OrgHeadquartersBuyContext, OrgHeadquartersOffices, OrgHeadquartersSellContext,
+    OrgHeadquartersTradeIn, OrgInviteContext, OrgInviteDecisionContext, OrgInviteDecisionResult,
+    OrgInviteRecord, OrgInviteResult, OrgLeaveContext, OrgLeaveResult, OrgMutationResult,
+    OrgOffice, OrgRegisterContext, OrgRegisterResult,
 };
 pub use phone::{PhoneEmail, PhoneMessage, PhonePayload};
 pub use store::{

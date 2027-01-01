@@ -31,9 +31,7 @@
                   ),
               )
             : getters.isDefaultOrg()
-              ? // Default-org leaders/CEOs see this portal instead of the
-                // hub, so registering a new organization has to live here.
-                h(
+              ? h(
                     "div",
                     { className: "org-row" },
                     h(
@@ -87,7 +85,10 @@
                             : []),
                     ),
                 ),
-                ui.card({ title: "Membership" }, membership),
+                // Members of the default organization have this on Overview.
+                getters.canManage() || !getters.isDefaultOrg()
+                    ? ui.card({ title: "Membership" }, membership)
+                    : null,
             ),
             getters.canDisbandOrg()
                 ? ui.card(

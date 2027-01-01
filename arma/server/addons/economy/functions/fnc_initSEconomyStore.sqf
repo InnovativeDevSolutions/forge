@@ -80,7 +80,7 @@ GVAR(SEconomyStore) = createHashMapObject [[
             {
                 private _memberPlayer = [_x] call EFUNC(common,getPlayer);
                 if (_memberPlayer isNotEqualTo objNull) then {
-                    [CRPC(org,responseSyncOrg), [_patch], _memberPlayer] call CFUNC(targetEvent);
+                    [CRPC(org,responseSyncOrg), [], _memberPlayer] call CFUNC(targetEvent);
                 };
             } forEach _memberUids;
         } else {

@@ -1,4 +1,5 @@
-// Org portal Headquarters tab: the office, and the rooms to add to it.
+// Org portal Headquarters tab: the office, the rooms to add to it, and the
+// other properties to trade it in for.
 (function () {
     const OrgPortal = (window.OrgPortal = window.OrgPortal || {});
     const { h } = OrgPortal.runtime;
@@ -8,9 +9,8 @@
     const ui = OrgPortal.ui;
     const parts = (OrgPortal.portalParts = OrgPortal.portalParts || {});
 
-    // Price and Buy button. Without the right to buy, the price alone.
-    function buyRow(entry, type, block) {
-        const canBuy = getters.canManageTreasury();
+    // Price and button, or why it can't be bought.
+    function buyRow(entry, type, block, label = "Buy") {
         return h(
             "div",
             { className: "org-hq-buy" },
@@ -18,7 +18,7 @@
             block
                 ? h("span", { className: "org-muted org-small" }, block)
                 : null,
-            canBuy && !block
+            !block
                 ? h(
                       "button",
                       {
@@ -26,7 +26,7 @@
                           className: "org-btn is-primary",
                           onClick: () => actions.openModal(type, entry.id),
                       },
-                      "Buy",
+                      label,
                   )
                 : null,
         );
@@ -52,9 +52,44 @@
         if (status !== "ready") {
             return "This server can't save offices yet";
         }
-        return freeFloors(location) === 0
-            ? "Every floor is taken"
-            : getters.getPurchaseBlock(location, false);
+        if (freeFloors(location) === 0) {
+            return "Every floor is taken";
+        }
+        const resale = getters.getResale(location);
+        return getters.getPurchaseBlock(
+            resale
+                ? { ...location, price: location.price - resale.credit }
+                : location,
+            false,
+        );
+    }
+
+    // What an office here costs with the current one traded in.
+    function tradeInLine(location) {
+        const resale = getters.getResale(location);
+        if (!resale) {
+            return null;
+        }
+        const price = location.price - resale.credit;
+        return h(
+            "p",
+            null,
+            price < 0
+                ? `With your office traded in, you get ${ui.money(-price)} back.`
+                : `${ui.money(price)} with your office traded in.`,
+        );
+    }
+
+    function navButton(label, property) {
+        return h(
+            "button",
+            {
+                type: "button",
+                className: "org-btn",
+                onClick: () => store.setProperty(property),
+            },
+            label,
+        );
     }
 
     // One property in the list; opens its own page.
@@ -139,25 +174,13 @@
     }
 
     function propertyPage(location, status) {
-        const rooms = getters
-            .getRooms()
-            .filter(
-                (room) =>
-                    !location.rooms.length || location.rooms.includes(room.id),
-            );
+        const hasOffice = Boolean(getters.getOffice());
         return [
             h(
                 "div",
                 { className: "org-btn-row org-hq-back" },
-                h(
-                    "button",
-                    {
-                        type: "button",
-                        className: "org-btn",
-                        onClick: () => store.setProperty(""),
-                    },
-                    "All properties",
-                ),
+                navButton("All properties", "*"),
+                hasOffice ? navButton("Your office", "") : null,
             ),
             h(
                 "div",
@@ -175,12 +198,20 @@
                             floorPill(entry, status === "ready"),
                         ),
                     ),
-                    buyRow(location, "office", officeBlock(location, status)),
+                    tradeInLine(location),
+                    buyRow(
+                        location,
+                        "office",
+                        officeBlock(location, status),
+                        hasOffice ? "Trade in" : "Buy",
+                    ),
                 ),
             ),
             section(
-                "Rooms you can add later",
-                rooms.map((room) => roomCard(room, true)),
+                hasOffice ? "Rooms here" : "Rooms you can add later",
+                getters
+                    .getRoomsAt(location)
+                    .map((room) => roomCard(room, !room.owned)),
             ),
         ];
     }
@@ -188,6 +219,7 @@
     function officePage(office) {
         const rooms = getters.getRooms();
         const owned = rooms.filter((room) => room.owned).length;
+        const canManage = getters.canManage();
         return [
             h(
                 "div",
@@ -198,24 +230,59 @@
                     { className: "org-hq-details" },
                     h("h2", null, office.title),
                     h("p", { className: "org-muted" }, `Floor ${office.floor}`),
+                    // Empty when the server can't let anybody in.
+                    office.entrance
+                        ? h(
+                              "p",
+                              { className: "org-muted" },
+                              `Entrance at grid ${office.entrance}`,
+                          )
+                        : null,
                     h(
                         "p",
                         { className: "org-muted" },
-                        `${owned} of ${rooms.length} rooms`,
+                        canManage
+                            ? `${owned} of ${rooms.length} rooms`
+                            : `${owned} ${owned === 1 ? "room" : "rooms"}`,
                     ),
+                    getters.getResale()
+                        ? h(
+                              "div",
+                              { className: "org-btn-row org-hq-manage" },
+                              navButton("Move to another property", "*"),
+                              h(
+                                  "button",
+                                  {
+                                      type: "button",
+                                      className: "org-btn is-danger",
+                                      onClick: () =>
+                                          actions.openModal("sellOffice"),
+                                  },
+                                  "Sell office",
+                              ),
+                          )
+                        : null,
                 ),
             ),
-            section(
-                "Rooms",
-                rooms.map((room) => roomCard(room, false)),
-            ),
+            rooms.length
+                ? section(
+                      "Rooms",
+                      rooms.map((room) => roomCard(room, false)),
+                  )
+                : ui.empty("The office has no extra rooms yet."),
         ];
     }
 
     function headquartersTab() {
         const office = getters.getOffice();
-        if (office) {
+        // Other properties are only of use when the office can be traded in.
+        if (office && (!store.getProperty() || !getters.getResale())) {
             return officePage(office);
+        }
+
+        // Members don't see what is for sale.
+        if (!getters.canManage()) {
+            return [ui.empty("The organization has no office yet.")];
         }
 
         const { status } = store.getHeadquarters();
@@ -223,9 +290,19 @@
         const chosen = locations.find(
             (entry) => entry.id === store.getProperty(),
         );
-        return chosen
-            ? propertyPage(chosen, status)
-            : propertyList(locations, status);
+        if (chosen) {
+            return propertyPage(chosen, status);
+        }
+        return [
+            office
+                ? h(
+                      "div",
+                      { className: "org-btn-row org-hq-back" },
+                      navButton("Your office", ""),
+                  )
+                : null,
+            ...propertyList(locations, status),
+        ];
     }
 
     Object.assign(parts, { headquartersTab });

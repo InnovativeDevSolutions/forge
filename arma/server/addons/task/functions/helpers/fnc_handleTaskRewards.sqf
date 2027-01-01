@@ -150,7 +150,7 @@ private _syncOrgPatch = {
         {
             private _player = [_x] call EFUNC(common,getPlayer);
             if (isNull _player) then { continue; };
-            [CRPC(org,responseSyncOrg), [_patch], _player] call CFUNC(targetEvent);
+            [CRPC(org,responseSyncOrg), [], _player] call CFUNC(targetEvent);
         } forEach _memberUids;
     };
 

@@ -5,16 +5,9 @@
 
     RegistryApp.components = RegistryApp.components || {};
 
-    // Members of a real org (and the CEO in the default org) get the portal;
-    // everyone else gets the hub: register an org or answer invitations.
+    // The portal, or the hub while connecting and registering an org.
     RegistryApp.components.App = function App() {
-        const view = store.getView();
-        const getters = OrgPortal.getters;
-        const showPortal =
-            view === "portal" &&
-            (!getters.isDefaultOrg() || getters.isOrgLeaderOrCeo());
-
-        return showPortal
+        return store.getView() === "portal"
             ? OrgPortal.componentFns.PortalView()
             : RegistryApp.componentFns.HubView();
     };

@@ -165,8 +165,9 @@
         return false;
     }
 
-    function requestHeadquarters(payload) {
-        const sent = sendEvent("org::headquarters::buy", payload);
+    // action: "buy" or "sell".
+    function requestHeadquarters(action, payload) {
+        const sent = sendEvent(`org::headquarters::${action}`, payload);
         if (sent) {
             return true;
         }

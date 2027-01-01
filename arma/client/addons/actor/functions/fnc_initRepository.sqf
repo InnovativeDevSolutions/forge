@@ -207,6 +207,13 @@ GVAR(ActorRepositoryBaseClass) = compileFinal createHashMapFromArray [
             if (_isPlayer && { _x isNotEqualTo player }) then { _nearbyActions pushBack ["player", name _x]; };
         } forEach (player nearObjects 5);
 
+        if !(isNil QEGVAR(headquarters,Elevator)) then {
+            {
+                _x params ["_request", "_title", "_description"];
+                _nearbyActions pushBack ["headquarters", createHashMapFromArray [["request", _request], ["title", _title], ["description", _description]]];
+            } forEach (EGVAR(headquarters,Elevator) call ["getActions", []]);
+        };
+
         _control ctrlWebBrowserAction ["ExecJS", format ["updateAvailableActions(%1)", (toJSON _nearbyActions)]];
     }]
 ];

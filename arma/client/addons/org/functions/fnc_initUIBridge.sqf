@@ -86,6 +86,10 @@ GVAR(OrgUIBridgeBaseClass) = compileFinal ([
 
         private _headquarters = (_payload getOrDefault ["portalData", createHashMap]) getOrDefault ["headquarters", createHashMap];
         private _entries = (_headquarters getOrDefault ["locations", []]) + (_headquarters getOrDefault ["upgrades", []]) + [_headquarters getOrDefault ["office", createHashMap]];
+        // The pictures of rooms that look different in a building.
+        private _roomTexts = [];
+        { _roomTexts append values (_x getOrDefault ["roomTexts", createHashMap]); } forEach _entries;
+        _entries append _roomTexts;
         {
             private _image = _x getOrDefault ["image", ""];
             private _missionImage = getMissionPath _image;
@@ -251,15 +255,22 @@ GVAR(OrgUIBridgeBaseClass) = compileFinal ([
         [SRPC(org,requestDeclineOrgInvite), [getPlayerUID player, _orgID]] call CFUNC(serverEvent);
     }],
     ["requestHeadquarters", compileFinal {
-        // A room (upgrade), or an office (location and floor).
+        // A room (upgrade), or an office (location and floor). credit: what
+        // the current office is worth, when it is traded in for that one.
         params [["_data", createHashMap, [createHashMap]]];
 
         [SRPC(headquarters,requestPurchase), [
             getPlayerUID player,
             _data getOrDefault ["upgrade", ""],
             _data getOrDefault ["location", ""],
-            _data getOrDefault ["floor", 0]
+            _data getOrDefault ["floor", 0],
+            _data getOrDefault ["credit", -1]
         ]] call CFUNC(serverEvent);
+    }],
+    ["requestHeadquartersSale", compileFinal {
+        params [["_data", createHashMap, [createHashMap]]];
+
+        [SRPC(headquarters,requestSale), [getPlayerUID player, _data getOrDefault ["credit", -1]]] call CFUNC(serverEvent);
     }],
     ["refreshPortal", compileFinal {
         _self call ["requestHydrate", ["org::sync"]]

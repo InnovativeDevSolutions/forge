@@ -33,6 +33,7 @@ const ICONS = {
     player: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
     transport: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/>',
     missionSetup: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    headquarters: '<path d="M5 21V4h9v17M14 9h5v12M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3M16.5 13h.01M16.5 17h.01"/>',
     destination: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
 };
 
@@ -54,6 +55,7 @@ const actionDefinitions = {
     va: { id: "va", title: "Arsenal", description: "Access your virtual arsenal", action: "actor::open::vlocker" },
     vg: { id: "vg", title: "V. Garage", description: "Access your virtual garage", action: "actor::open::vgarage" },
     transport: { id: "transport", title: "Transport", description: "Show available travel destinations", action: "actor::show::transport" },
+    headquarters: { id: "headquarters", title: "Headquarters", description: "Your organization's office", action: "actor::open::headquarters" },
 };
 
 //=============================================================================
@@ -91,7 +93,7 @@ function buildRootItems(actionList) {
 
         // Two ATMs nearby should still be one wedge.
         const key = `${type}:${JSON.stringify(context)}`;
-        if (seen.has(key) || (seen.has(type) && !["garage", "vg", "transport", "player"].includes(type))) return;
+        if (seen.has(key) || (seen.has(type) && !["garage", "vg", "transport", "player", "headquarters"].includes(type))) return;
         seen.add(key);
         seen.add(type);
 
@@ -100,6 +102,10 @@ function buildRootItems(actionList) {
             item.subtitle = context.name || context.garageType || "";
         } else if (type === "transport") {
             item.subtitle = context.label || "";
+        } else if (type === "headquarters") {
+            // Several entries: enter, visit, leave, blinds...
+            item.title = context.title || item.title;
+            item.description = context.description || item.description;
         } else if (type === "player" && typeof value === "string") {
             item.subtitle = value;
         }

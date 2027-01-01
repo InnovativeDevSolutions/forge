@@ -109,6 +109,7 @@
             actorUid: "",
             role: "",
             ceo: false,
+            canManage: false,
         },
         applyLoginPayload(payload) {
             replaceObject(

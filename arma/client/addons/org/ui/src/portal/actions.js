@@ -40,8 +40,9 @@
                     type === "transfer" ||
                     type === "credit" ||
                     type === "office" ||
+                    type === "sellOffice" ||
                     type === "room") &&
-                !getters.canManageTreasury()
+                !getters.canManage()
             ) {
                 this.showTreasuryNotice(
                     "error",
@@ -52,7 +53,7 @@
 
             if (
                 (type === "invite" || type === "remove") &&
-                !getters.canManageMembers()
+                !getters.canManage()
             ) {
                 this.showTreasuryNotice(
                     "error",
@@ -78,7 +79,7 @@
 
         // Roster only: there is no server event for removing a member yet.
         removeMember(member) {
-            if (!getters.canManageMembers()) {
+            if (!getters.canManage()) {
                 return false;
             }
 
@@ -151,7 +152,7 @@
         }
 
         runPayroll(amountPerMember) {
-            if (!getters.canManageTreasury()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can manage treasury actions.",
@@ -207,7 +208,7 @@
         }
 
         sendFundsToMember(memberUid, amount) {
-            if (!getters.canManageTreasury()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can manage treasury actions.",
@@ -274,7 +275,7 @@
         }
 
         grantCreditLine(memberUid, amount) {
-            if (!getters.canManageTreasury()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can manage treasury actions.",
@@ -328,8 +329,18 @@
             });
         }
 
-        // purchase: { upgrade } for a room, { location, floor } for an office.
+        // purchase: { upgrade } for a room, { location, floor } for an office,
+        // and credit too when the current office is traded in for it.
         buyHeadquarters(purchase) {
+            return this.requestHeadquarters("buy", purchase);
+        }
+
+        // credit: the value of the office that was shown.
+        sellHeadquarters(credit) {
+            return this.requestHeadquarters("sell", { credit });
+        }
+
+        requestHeadquarters(action, payload) {
             const bridge = window.RegistryApp
                 ? window.RegistryApp.bridge
                 : null;
@@ -337,11 +348,11 @@
                 return false;
             }
 
-            return bridge.requestHeadquarters(purchase);
+            return bridge.requestHeadquarters(action, payload);
         }
 
         sendInvite(targetUid) {
-            if (!getters.canManageMembers()) {
+            if (!getters.canManage()) {
                 this.showTreasuryNotice(
                     "error",
                     "Only the organization leader or CEO can invite players.",
