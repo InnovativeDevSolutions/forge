@@ -84,6 +84,25 @@
             );
     }
 
+    // Price, and what the treasury has left after it.
+    function priceSummary(entry) {
+        const price = entry ? entry.price : 0;
+        return [
+            h(
+                "div",
+                { className: "org-summary" },
+                h("span", null, "Price"),
+                h("strong", null, ui.money(price)),
+            ),
+            h(
+                "div",
+                { className: "org-summary" },
+                h("span", null, "Org funds afterwards"),
+                h("strong", null, ui.money(store.getFunds() - price)),
+            ),
+        ];
+    }
+
     const DIALOGS = {
         payroll() {
             const count = getters.getPayrollRecipientCount(store.getMembers());
@@ -247,6 +266,62 @@
                     return actions.sendInvite(value("org-invite-player"))
                         ? true
                         : "";
+                },
+            };
+        },
+
+        office(id) {
+            const location = getters
+                .getLocations()
+                .find((entry) => entry.id === id);
+            const floors = location
+                ? location.floors.filter((entry) => entry.free)
+                : [];
+            return {
+                title: `Buy an office in ${location ? location.title : "this building"}`,
+                body: [
+                    field(
+                        "Floor",
+                        h(
+                            "select",
+                            { id: "org-office-floor", onChange: clearError },
+                            ...floors.map((entry) =>
+                                h(
+                                    "option",
+                                    { value: String(entry.floor) },
+                                    `Floor ${entry.floor}`,
+                                ),
+                            ),
+                        ),
+                    ),
+                    ...priceSummary(location),
+                    h("p", null, "An office can't be sold or moved later."),
+                ],
+                confirm: "Buy office",
+                disabled: floors.length === 0,
+                submit() {
+                    return actions.buyHeadquarters({
+                        location: id,
+                        floor: Number(value("org-office-floor")),
+                    })
+                        ? true
+                        : "";
+                },
+            };
+        },
+
+        room(id) {
+            const room = getters.getRooms().find((entry) => entry.id === id);
+            return {
+                title: `Buy: ${room ? room.title : "room"}`,
+                body: [
+                    h("p", null, room ? room.description : ""),
+                    ...priceSummary(room),
+                ],
+                confirm: "Buy room",
+                disabled: !room || room.owned,
+                submit() {
+                    return actions.buyHeadquarters({ upgrade: id }) ? true : "";
                 },
             };
         },

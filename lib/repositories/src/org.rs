@@ -5,7 +5,7 @@
 //!
 //! For full documentation and examples, see the [crate README](../README.md).
 
-use forge_models::{HotOrgRecord, MemberSummary, Org, OrgAssetEntry, OrgFleetEntry};
+use forge_models::{HotOrgRecord, MemberSummary, Org, OrgAssetEntry, OrgFleetEntry, OrgOffice};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
@@ -61,12 +61,18 @@ pub trait OrgRepository: Send + Sync {
         org_id: &str,
         fleet: &HashMap<String, OrgFleetEntry>,
     ) -> Result<(), String>;
+
+    /// Every floor in use, or `None` when the storage cannot hold offices.
+    fn list_headquarters(&self) -> Result<Option<Vec<OrgOffice>>, String>;
 }
 
 pub trait OrgHotRepository: Send + Sync {
     fn get(&self, id: &str) -> Result<Option<HotOrgRecord>, String>;
     fn keys(&self) -> Result<Vec<String>, String>;
     fn save(&self, org: &HotOrgRecord) -> Result<(), String>;
+    /// Stores the record unless one is there already, and returns the one in
+    /// memory.
+    fn save_if_absent(&self, org: HotOrgRecord) -> Result<HotOrgRecord, String>;
     fn delete(&self, id: &str) -> Result<(), String>;
     /// Forgets every loaded record.
     fn clear(&self) -> Result<(), String>;
@@ -104,6 +110,16 @@ impl OrgHotRepository for InMemoryOrgHotRepository {
             .map_err(|_| "Org hot state lock poisoned.".to_string())?
             .insert(org.id.clone(), org.clone());
         Ok(())
+    }
+
+    fn save_if_absent(&self, org: HotOrgRecord) -> Result<HotOrgRecord, String> {
+        Ok(self
+            .state
+            .write()
+            .map_err(|_| "Org hot state lock poisoned.".to_string())?
+            .entry(org.id.clone())
+            .or_insert(org)
+            .clone())
     }
 
     fn delete(&self, id: &str) -> Result<(), String> {

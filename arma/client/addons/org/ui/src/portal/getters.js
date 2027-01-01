@@ -122,6 +122,66 @@
             return !this.isDefaultOrg() && !this.isOrgOwner();
         }
 
+        // The server sends a headquarters record only when they are turned on.
+        hasHeadquarters() {
+            return Boolean(OrgPortal.store.getHeadquarters().status);
+        }
+
+        // The office, or null without one.
+        getOffice() {
+            const office = OrgPortal.store.getHeadquarters().office;
+            return office && office.title ? office : null;
+        }
+
+        getOfficeLabel() {
+            const office = this.getOffice();
+            return office ? `${office.title}, floor ${office.floor}` : "None";
+        }
+
+        getRooms() {
+            return OrgPortal.store.getHeadquarters().upgrades || [];
+        }
+
+        getLocations() {
+            return OrgPortal.store.getHeadquarters().locations || [];
+        }
+
+        // Why a location or room can't be bought yet, or "" when it can. The
+        // server checks the same things.
+        getPurchaseBlock(entry, isRoom) {
+            const rooms = this.getRooms();
+            if (isRoom) {
+                if (!this.getOffice()) {
+                    return "Needs an office";
+                }
+                const missing = (entry.needs || [])
+                    .map(
+                        (id) =>
+                            rooms.find((room) => room.id === id) || {
+                                title: id,
+                            },
+                    )
+                    .filter((room) => !room.owned)
+                    .map((room) => room.title.toLowerCase());
+                if (missing.length) {
+                    return `Needs the ${missing.join(" and the ")}`;
+                }
+                const owned = rooms.filter((room) => room.owned).length;
+                if (owned < (entry.needsRooms || 0)) {
+                    return `Needs ${entry.needsRooms} other rooms, you have ${owned}`;
+                }
+            }
+            const reputation = OrgPortal.store.getReputation() || 0;
+            if (reputation < (entry.reputation || 0)) {
+                return `Needs ${entry.reputation} reputation, you have ${reputation}`;
+            }
+            const short = (entry.price || 0) - OrgPortal.store.getFunds();
+            if (short > 0) {
+                return `$${Math.ceil(short).toLocaleString("en-US")} short`;
+            }
+            return "";
+        }
+
         getMemberName(member) {
             if (member && typeof member === "object") {
                 return String(member.name || "");

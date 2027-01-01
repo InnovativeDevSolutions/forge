@@ -4,12 +4,14 @@
     const OrgPortal = (window.OrgPortal = window.OrgPortal || {});
     const { h } = OrgPortal.runtime;
     const store = OrgPortal.store;
+    const getters = OrgPortal.getters;
     const {
         header,
         tabs,
         overviewTab,
         membersTab,
         fleetTab,
+        headquartersTab,
         treasuryTab,
         settingsTab,
         disbandedBody,
@@ -22,6 +24,7 @@
         overview: overviewTab,
         members: membersTab,
         fleet: fleetTab,
+        headquarters: headquartersTab,
         treasury: treasuryTab,
         settings: settingsTab,
     };
@@ -36,7 +39,11 @@
             );
         }
 
-        const active = VIEWS[store.getTab()] ? store.getTab() : "overview";
+        const tab = store.getTab();
+        const active =
+            VIEWS[tab] && (tab !== "headquarters" || getters.hasHeadquarters())
+                ? tab
+                : "overview";
         return h(
             "div",
             { className: "org-app" },

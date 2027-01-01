@@ -71,6 +71,11 @@
             [this.getActivity, this.setActivity] = createSignal([
                 ...portalData.activity,
             ]);
+            [this.getHeadquarters, this.setHeadquarters] = createSignal({
+                ...portalData.headquarters,
+            });
+            // The property being looked at, before an office is bought.
+            [this.getProperty, this.setProperty] = createSignal("");
             [this.getTreasuryNotice, this.setTreasuryNotice] = createSignal({
                 type: "",
                 text: "",
@@ -101,6 +106,7 @@
             this.setFleet([...normalizeCollection(nextPortalData.fleet)]);
             this.setAssets([...normalizeCollection(nextPortalData.assets)]);
             this.setActivity([...normalizeCollection(nextPortalData.activity)]);
+            this.setHeadquarters({ ...(nextPortalData.headquarters || {}) });
         }
     }
 

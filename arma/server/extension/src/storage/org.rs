@@ -68,6 +68,7 @@ impl ApiOrgRepository {
             || org.reputation != 0
             || !org.standings.is_empty()
             || !org.credit_lines.is_empty()
+            || org.headquarters.is_some()
     }
 
     /// A player's display name from the configured actor repository,
@@ -295,5 +296,18 @@ impl OrgRepository for ApiOrgRepository {
             &current.pending_invites,
         )?;
         self.put_record(body)
+    }
+    fn list_headquarters(&self) -> Result<Option<Vec<OrgOffice>>, String> {
+        let path = "/headquarters";
+        let (status, body) = self.client.get(path)?;
+        // An API from before this feature does not know the address.
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let body = require_success("GET", path, status, body)?;
+        let offices = body.get("headquarters").cloned().unwrap_or_default();
+        serde_json::from_value(offices)
+            .map(Some)
+            .map_err(|error| format!("forge-webapi headquarters decode failed: {error}"))
     }
 }

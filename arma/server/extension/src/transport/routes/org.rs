@@ -104,6 +104,18 @@ pub(super) fn route(
             expect_arg_count(function_name, &arguments, 1)?;
             Ok(org::disband_hot_org(arguments[0].clone()))
         }
+        "org:hot:hq_offices" => {
+            expect_arg_count(function_name, &arguments, 0)?;
+            Ok(org::hq_offices_hot_org())
+        }
+        "org:hot:hq_buy" => {
+            expect_arg_count(function_name, &arguments, 1)?;
+            Ok(org::hq_buy_hot_org(arguments[0].clone()))
+        }
+        "org:hot:hq_revoke" => {
+            expect_arg_count(function_name, &arguments, 1)?;
+            Ok(org::hq_revoke_hot_org(arguments[0].clone()))
+        }
         "org:hot:save" => {
             expect_arg_count(function_name, &arguments, 1)?;
             Ok(org::save_hot_org(arguments[0].clone()))

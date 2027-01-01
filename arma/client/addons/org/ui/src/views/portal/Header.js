@@ -17,6 +17,11 @@
             count: () => store.getMembers().length,
         },
         { id: "fleet", label: "Fleet and assets" },
+        {
+            id: "headquarters",
+            label: "Headquarters",
+            isShown: () => getters.hasHeadquarters(),
+        },
         { id: "treasury", label: "Treasury" },
         { id: "settings", label: "Settings" },
     ];
@@ -55,7 +60,7 @@
         return h(
             "nav",
             { className: "org-tabs" },
-            ...TABS.map((tab) =>
+            ...TABS.filter((tab) => !tab.isShown || tab.isShown()).map((tab) =>
                 h(
                     "button",
                     {

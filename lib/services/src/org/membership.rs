@@ -30,6 +30,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
             reputation: 0,
             standings: HashMap::new(),
             credit_lines: HashMap::new(),
+            headquarters: None,
         };
         org.validate()
             .map_err(|error| format!("Validation failed: {}", error))?;
@@ -370,6 +371,7 @@ impl<R: OrgRepository, H: OrgHotRepository> OrgHotStateService<R, H> {
         self.repository.save(&default_org)?;
         self.service.delete_org(context.org_id.clone())?;
         self.repository.delete(&context.org_id)?;
+        self.release_office(&context.org_id)?;
 
         Ok(OrgDisbandResult {
             message: format!("{} has been disbanded.", org_name),

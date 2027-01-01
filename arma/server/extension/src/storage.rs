@@ -18,8 +18,8 @@ pub use org::ApiOrgRepository;
 pub use phone::ApiPhoneRepository;
 
 use forge_models::{
-    Actor, Bank, Garage, Locker, MemberSummary, Org, OrgAssetEntry, OrgFleetEntry, PhoneEmail,
-    PhoneMessage, VGarage, VLocker,
+    Actor, Bank, Garage, Locker, MemberSummary, Org, OrgAssetEntry, OrgFleetEntry, OrgOffice,
+    PhoneEmail, PhoneMessage, VGarage, VLocker,
 };
 use forge_repositories::{
     ActorRepository, BankRepository, GarageRepository, LockerRepository, OrgRepository,

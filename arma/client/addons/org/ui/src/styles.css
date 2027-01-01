@@ -744,3 +744,99 @@ svg.icon {
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
+
+/* Headquarters */
+.org-hq-section,
+.org-hq-hero,
+.org-hq-back {
+    flex-shrink: 0;
+}
+
+.org-hq-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.org-hq-section h3 {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.org-hq-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.org-hq-card {
+    gap: 8px;
+}
+
+.org-hq-property {
+    text-align: left;
+}
+
+.org-hq-property:hover {
+    border-color: var(--accent-mid);
+}
+
+.org-hq-picture {
+    height: 120px;
+    flex-shrink: 0;
+    margin: -14px -16px 4px;
+    border-radius: 11px 11px 0 0;
+    background: var(--panel2) center / cover;
+}
+
+.org-hq-picture.is-large {
+    height: 190px;
+}
+
+.org-card.org-hq-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 20px;
+}
+
+.org-hq-hero .org-hq-picture {
+    height: 220px;
+    background-position: center top;
+    margin: -14px 0 -14px -16px;
+    border-radius: 11px 0 0 11px;
+}
+
+.org-hq-details {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.org-hq-details h2 {
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.org-hq-floors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.org-pill.is-taken {
+    background: var(--panel2);
+    color: var(--muted);
+}
+
+.org-hq-buy {
+    min-height: 34px;
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.org-hq-buy .org-muted {
+    text-align: right;
+}

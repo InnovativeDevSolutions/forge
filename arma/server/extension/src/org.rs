@@ -7,9 +7,9 @@ use arma_rs::Group;
 use forge_models::{
     HotOrgRecord, OrgAssetGrantSeed, OrgCheckoutContext, OrgCreditLineContext,
     OrgCreditLineRepaymentContext, OrgCreditLineRepaymentResult, OrgDisbandResult,
-    OrgEnsureMemberContext, OrgFleetGrantSeed, OrgGrantContext, OrgInviteContext,
-    OrgInviteDecisionContext, OrgInviteDecisionResult, OrgInviteRecord, OrgInviteResult,
-    OrgLeaveContext, OrgLeaveResult, OrgRegisterContext,
+    OrgEnsureMemberContext, OrgFleetGrantSeed, OrgGrantContext, OrgHeadquartersBuyContext,
+    OrgInviteContext, OrgInviteDecisionContext, OrgInviteDecisionResult, OrgInviteRecord,
+    OrgInviteResult, OrgLeaveContext, OrgLeaveResult, OrgRegisterContext,
 };
 use forge_repositories::InMemoryOrgHotRepository;
 use forge_services::{OrgHotStateService, OrgService};
@@ -64,6 +64,9 @@ pub fn group() -> Group {
                 .command("add_assets", add_assets_hot_org)
                 .command("add_fleet", add_fleet_hot_org)
                 .command("leave", leave_hot_org)
+                .command("hq_offices", hq_offices_hot_org)
+                .command("hq_buy", hq_buy_hot_org)
+                .command("hq_revoke", hq_revoke_hot_org)
                 .command("disband", disband_hot_org)
                 .command("save", save_hot_org)
                 .command("remove", remove_hot_org),
@@ -290,6 +293,34 @@ pub(crate) fn disband_hot_org(json_data: String) -> String {
 
     match HOT_ORG_SERVICE.disband_org(context) {
         Ok(result) => serialize_result::<OrgDisbandResult>(&result, "org disband result"),
+        Err(error) => format!("Error: {}", error),
+    }
+}
+
+/// The taken floors, and whether offices can be bought (see
+/// [`forge_models::OrgHeadquartersOffices`]).
+pub(crate) fn hq_offices_hot_org() -> String {
+    match HOT_ORG_SERVICE.headquarters_offices() {
+        Ok(result) => serialize_result(&result, "office list"),
+        Err(error) => format!("Error: {}", error),
+    }
+}
+
+pub(crate) fn hq_buy_hot_org(json_data: String) -> String {
+    let context: OrgHeadquartersBuyContext = match serde_json::from_str(&json_data) {
+        Ok(data) => data,
+        Err(error) => return format!("Error: Invalid headquarters JSON: {}", error),
+    };
+
+    match HOT_ORG_SERVICE.buy_headquarters(context) {
+        Ok(result) => serialize_result(&result, "org mutation result"),
+        Err(error) => format!("Error: {}", error),
+    }
+}
+
+pub(crate) fn hq_revoke_hot_org(org_id: String) -> String {
+    match HOT_ORG_SERVICE.revoke_headquarters(org_id) {
+        Ok(result) => serialize_result(&result, "org mutation result"),
         Err(error) => format!("Error: {}", error),
     }
 }

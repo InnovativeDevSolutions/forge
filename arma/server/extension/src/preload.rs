@@ -24,7 +24,14 @@ const CALLBACK_FUNCTION: &str = "forge_server_extension_fnc_onPreload";
 
 /// Modules `preload` accepts; each maps to one hot-state service.
 const MODULES: &[&str] = &[
-    "actor", "bank", "garage", "vgarage", "locker", "vlocker", "org",
+    "actor",
+    "bank",
+    "garage",
+    "vgarage",
+    "locker",
+    "vlocker",
+    "org",
+    "headquarters",
 ];
 
 /// `preload [module, uid]` — queue a background load and return `OK`, or
@@ -91,6 +98,8 @@ fn load(module: &str, uid: &str) -> Result<(), String> {
             .map(drop),
         "vlocker" => crate::v_locker::hot_service().preload_locker(uid).map(drop),
         "org" => load_org(uid),
+        // The taken floors of every organization, not one player's data.
+        "headquarters" => crate::org::hot_service().load_headquarters(),
         _ => Err(format!("unknown preload module '{module}'")),
     }
 }

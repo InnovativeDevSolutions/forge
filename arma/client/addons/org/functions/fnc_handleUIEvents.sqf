@@ -64,6 +64,9 @@ switch (_event) do {
     case "org::invite::decline": {
         GVAR(OrgUIBridge) call ["requestDeclineInvite", [_data]];
     };
+    case "org::headquarters::buy": {
+        GVAR(OrgUIBridge) call ["requestHeadquarters", [_data]];
+    };
     case "org::ready": {
         GVAR(OrgUIBridge) call ["handleReady", [_control]];
     };

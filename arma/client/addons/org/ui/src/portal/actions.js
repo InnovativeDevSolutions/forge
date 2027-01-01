@@ -33,12 +33,14 @@
         }
 
         // uid preselects the member in member dialogs (transfer, credit,
-        // remove).
+        // remove); for office it is the location, for room the room.
         openModal(type, uid) {
             if (
                 (type === "payroll" ||
                     type === "transfer" ||
-                    type === "credit") &&
+                    type === "credit" ||
+                    type === "office" ||
+                    type === "room") &&
                 !getters.canManageTreasury()
             ) {
                 this.showTreasuryNotice(
@@ -324,6 +326,18 @@
                 memberName,
                 amount,
             });
+        }
+
+        // purchase: { upgrade } for a room, { location, floor } for an office.
+        buyHeadquarters(purchase) {
+            const bridge = window.RegistryApp
+                ? window.RegistryApp.bridge
+                : null;
+            if (!bridge) {
+                return false;
+            }
+
+            return bridge.requestHeadquarters(purchase);
         }
 
         sendInvite(targetUid) {

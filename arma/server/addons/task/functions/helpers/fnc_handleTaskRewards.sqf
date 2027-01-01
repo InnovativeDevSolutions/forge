@@ -34,6 +34,14 @@
  * Public: No
  */
 
+// Contracts run in scripts that Arma can pause. Without a pause, nothing else
+// can change the organization between reading it and writing it back.
+if (canSuspend) exitWith {
+    private _applied = false;
+    isNil { _applied = call FUNC(handleTaskRewards); };
+    _applied
+};
+
 params [["_taskID", ""], ["_rewards", createHashMap]];
 
 if (_taskID == "") exitWith {

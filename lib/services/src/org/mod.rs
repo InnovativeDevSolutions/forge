@@ -9,6 +9,7 @@
 //! - [`state`]: the in-memory hot state ([`OrgHotStateService`])
 //! - [`membership`]: registering, invites, leaving and disbanding
 //! - [`treasury`]: credit lines, repayments and checkouts
+//! - [`headquarters`]: offices, their rooms and the taken floors
 //! - [`assets`]: equipment and fleet grants
 //! - [`support`]: shared helpers
 //!
@@ -19,13 +20,15 @@ use forge_models::{
     OrgAssetEntry, OrgAssetGrantSeed, OrgCheckoutContext, OrgCreditLineContext,
     OrgCreditLineRepaymentContext, OrgCreditLineRepaymentResult, OrgDisbandMemberResult,
     OrgDisbandResult, OrgEnsureMemberContext, OrgFleetEntry, OrgFleetGrantSeed, OrgGrantContext,
-    OrgInviteContext, OrgInviteDecisionContext, OrgInviteDecisionResult, OrgInviteRecord,
-    OrgInviteResult, OrgLeaveContext, OrgLeaveResult, OrgMutationResult, OrgRegisterContext,
+    OrgHeadquarters, OrgHeadquartersBuyContext, OrgHeadquartersOffices, OrgInviteContext,
+    OrgInviteDecisionContext, OrgInviteDecisionResult, OrgInviteRecord, OrgInviteResult,
+    OrgLeaveContext, OrgLeaveResult, OrgMutationResult, OrgOffice, OrgRegisterContext,
     OrgRegisterResult,
 };
 use forge_repositories::{OrgHotRepository, OrgRepository};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 /// Service layer implementation for organization business logic and operations.
 ///
@@ -45,9 +48,11 @@ pub struct OrgService<R: OrgRepository> {
 pub struct OrgHotStateService<R: OrgRepository, H: OrgHotRepository> {
     service: OrgService<R>,
     repository: H,
+    offices: Mutex<headquarters::OfficeList>,
 }
 
 mod assets;
+mod headquarters;
 mod membership;
 mod records;
 mod state;

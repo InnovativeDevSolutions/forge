@@ -47,6 +47,79 @@ pub struct OrgFleetEntry {
     pub damage: String,
 }
 
+/// An organization's office and the rooms bought for it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrgHeadquarters {
+    /// Location id from `CfgForgeHeadquarters`.
+    pub site: String,
+    pub floor: i64,
+    /// Room id to level.
+    #[serde(default)]
+    pub upgrades: HashMap<String, i64>,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub other: HashMap<String, serde_json::Value>,
+}
+
+impl OrgHeadquarters {
+    pub fn has(&self, upgrade: &str) -> bool {
+        self.upgrades.get(upgrade).is_some_and(|level| *level > 0)
+    }
+
+    pub fn room_count(&self) -> i64 {
+        self.upgrades.values().filter(|level| **level > 0).count() as i64
+    }
+}
+
+/// A floor in use.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgOffice {
+    pub org_id: String,
+    #[serde(default)]
+    pub name: String,
+    pub site: String,
+    pub floor: i64,
+}
+
+/// `status` is `loading`, `ready`, or `unsupported` when the API is too old
+/// to store offices.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrgHeadquartersOffices {
+    pub status: String,
+    pub offices: Vec<OrgOffice>,
+}
+
+/// A purchase, with the price and requirements from the server's settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgHeadquartersBuyContext {
+    pub org_id: String,
+    #[serde(default)]
+    pub requester_uid: String,
+    #[serde(default)]
+    pub requester_is_default_org_ceo: bool,
+    /// Given by the server itself, so nobody has to be allowed to buy.
+    #[serde(default)]
+    pub granted: bool,
+    /// Room to buy; empty for the office.
+    #[serde(default)]
+    pub upgrade: String,
+    /// Location and floor, for the office.
+    #[serde(default)]
+    pub site: String,
+    #[serde(default)]
+    pub floor: i64,
+    pub price: f64,
+    #[serde(default)]
+    pub reputation: f64,
+    /// Rooms needed first, and how many of any kind.
+    #[serde(default)]
+    pub needs: Vec<String>,
+    #[serde(default)]
+    pub needs_rooms: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Org {
     pub id: String,
@@ -63,6 +136,8 @@ pub struct Org {
     pub standings: HashMap<String, i64>,
     #[serde(default)]
     pub credit_lines: HashMap<String, CreditLineSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headquarters: Option<OrgHeadquarters>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -93,6 +168,8 @@ pub struct HotOrgRecord {
     pub standings: HashMap<String, i64>,
     #[serde(default)]
     pub credit_lines: HashMap<String, CreditLineSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headquarters: Option<OrgHeadquarters>,
     #[serde(default)]
     pub assets: HashMap<String, HashMap<String, OrgAssetEntry>>,
     #[serde(default)]
@@ -289,6 +366,7 @@ impl Org {
             reputation: 0,
             standings: HashMap::new(),
             credit_lines: HashMap::new(),
+            headquarters: None,
         };
 
         org.validate()?;
@@ -383,6 +461,7 @@ impl HotOrgRecord {
             reputation: org.reputation,
             standings: org.standings,
             credit_lines: org.credit_lines,
+            headquarters: org.headquarters,
             assets,
             fleet,
             members: members
@@ -402,6 +481,7 @@ impl HotOrgRecord {
             reputation: self.reputation,
             standings: self.standings,
             credit_lines: self.credit_lines,
+            headquarters: self.headquarters,
         };
         org.normalize_credit_lines();
         org

@@ -79,8 +79,12 @@
                         h("dd", null, org.owner || ""),
                         h("dt", null, "Status"),
                         h("dd", null, org.status || ""),
-                        h("dt", null, "Headquarters"),
-                        h("dd", null, org.headquarters || ""),
+                        ...(getters.hasHeadquarters()
+                            ? [
+                                  h("dt", null, "Headquarters"),
+                                  h("dd", null, getters.getOfficeLabel()),
+                              ]
+                            : []),
                     ),
                 ),
                 ui.card({ title: "Membership" }, membership),
