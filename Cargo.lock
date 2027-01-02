@@ -1448,7 +1448,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 [[package]]
 name = "forge-api"
 version = "0.1.0"
-source = "git+https://github.com/InnovativeDevSolutions/forge-webapi?branch=main#b16ed31cf8303022d2a144b704cc91756ce72463"
+source = "git+https://github.com/InnovativeDevSolutions/forge-webapi?branch=main#daad30581d98224265a54124b685e2c4e287c6da"
 dependencies = [
  "axum",
  "serde",
