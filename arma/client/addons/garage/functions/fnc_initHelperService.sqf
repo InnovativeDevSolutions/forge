@@ -63,33 +63,6 @@ GVAR(GarageHelperServiceBaseClass) = compileFinal createHashMapFromArray [
             default { "other" };
         }
     }],
-    ["resolveVGCategory", compileFinal {
-        params [["_className", "", [""]]];
-
-        if (_className isEqualTo "") exitWith { "other" };
-
-        switch (true) do {
-            case (_className isKindOf ["Car", configFile >> "CfgVehicles"]): { "cars" };
-            case (_className isKindOf ["Tank", configFile >> "CfgVehicles"]): { "armor" };
-            case (_className isKindOf ["Helicopter", configFile >> "CfgVehicles"]): { "helis" };
-            case (_className isKindOf ["Plane", configFile >> "CfgVehicles"]): { "planes" };
-            case (_className isKindOf ["Ship", configFile >> "CfgVehicles"]): { "naval" };
-            default { "other" };
-        }
-    }],
-    ["resolveGarageCategoryLabel", compileFinal {
-        params [["_category", "", [""]]];
-
-        switch (_category) do {
-            case "cars": { "cars" };
-            case "armor": { "armored vehicles" };
-            case "helis": { "helicopters" };
-            case "planes": { "planes" };
-            case "naval": { "naval vehicles" };
-            case "other": { "other vehicles" };
-            default { "this vehicle type" };
-        }
-    }],
     ["resolveDisplayName", compileFinal {
         params [["_className", "", [""]]];
 
@@ -213,7 +186,7 @@ GVAR(GarageHelperServiceBaseClass) = compileFinal createHashMapFromArray [
             ["health", _self call ["resolveHealth", [_damage, _hitPointRows]]],
             ["hitPoints", _hitPointRows],
             ["distance", _distance],
-            ["ownerUid", _ownerUid],
+            ["isOthers", !(_ownerUid in ["", getPlayerUID player])],
             ["isEmpty", crew _vehicle isEqualTo []]
         ]
     }]

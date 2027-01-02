@@ -2,7 +2,7 @@
 //!
 //! Handles validation, storage, and retrieval of player vehicle garages.
 
-use forge_models::garage::{Garage, HitPoints, Vehicle};
+use forge_models::garage::{Garage, HitPoints, Vehicle, VehicleLook};
 use forge_repositories::{GarageHotRepository, GarageRepository};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -105,6 +105,7 @@ impl<R: GarageRepository> GarageService<R> {
         fuel: f64,
         damage: f64,
         hit_points_json: String,
+        look: VehicleLook,
     ) -> Result<Garage, String> {
         // Get existing garage or create new one
         let mut garage = match self.repository.get(&key)? {
@@ -124,7 +125,7 @@ impl<R: GarageRepository> GarageService<R> {
         let hit_points = HitPoints::from_json_str(&hit_points_json)?;
 
         // Create new vehicle entry with validation
-        let new_vehicle = Vehicle::new(plate, classname, fuel, damage, hit_points)
+        let new_vehicle = Vehicle::new(plate, classname, fuel, damage, hit_points, look)
             .map_err(|e| format!("Validation failed: {}", e))?;
 
         // Add new vehicle to garage
@@ -242,6 +243,7 @@ impl<R: GarageRepository, H: GarageHotRepository> GarageHotStateService<R, H> {
         fuel: f64,
         damage: f64,
         hit_points_json: String,
+        look: VehicleLook,
     ) -> Result<Garage, String> {
         let mut garage = match self.repository.get(&uid)? {
             Some(garage) => garage,
@@ -257,7 +259,7 @@ impl<R: GarageRepository, H: GarageHotRepository> GarageHotStateService<R, H> {
 
         let plate = Uuid::new_v4().to_string();
         let hit_points = HitPoints::from_json_str(&hit_points_json)?;
-        let new_vehicle = Vehicle::new(plate, classname, fuel, damage, hit_points)
+        let new_vehicle = Vehicle::new(plate, classname, fuel, damage, hit_points, look)
             .map_err(|e| format!("Validation failed: {}", e))?;
 
         garage

@@ -4,9 +4,8 @@
 The garage addon is the server-side bridge for player vehicle storage and
 owner-scoped vehicle unlock storage.
 
-Garage hot state is owned by the extension. SQF validates Arma-facing requests,
-serializes vehicle payloads, sends client syncs, and marks editor-placed garage
-objects.
+Garage hot state is owned by the extension. SQF checks requests, creates and
+removes the vehicles, sends client syncs, and marks editor-placed garage objects.
 
 ## Dependencies
 - `forge_server_main`
@@ -18,12 +17,32 @@ objects.
 - `fnc_initGarage.sqf` initializes garage world objects.
 - `fnc_initGarageStore.sqf` manages player garage hot state.
 - `fnc_initVGStore.sqf` manages owner-scoped vehicle unlock state.
+- `fnc_initVehicleService.sqf` brings vehicles out and puts them away.
 
 ## Supported Operations
 - initialize player garage data
 - save player and owner-scoped garage state
 - store and retrieve player vehicles
 - initialize and save owner-scoped vehicle storage
+
+## Bringing Out and Storing
+The player's game only names the vehicle and the garage object. The server checks
+that:
+
+- the player is within 15 m of a garage object
+- the garage has a spot for the category, and it is free (6 m around it)
+- a vehicle from the virtual garage is unlocked
+- a vehicle to store is empty, near the garage or the player (30 m), and not
+  another player's
+
+It reads class, fuel, damage, paint and parts from the vehicle itself, and gives
+them back when the vehicle comes out. Cargo and used ammo are not kept. Vehicles from a garage
+carry `forge_garage_owner_uid`, the UID of the player who brought them out.
+Vehicles without an owner can be stored by anybody.
+
+Spots are map markers within 25 m of the garage object whose name contains
+`garage` and the category, such as `garage_hq_cars`. A marker that contains the
+garage object's own name goes before the others, then the nearest.
 
 ## Runtime Notes
 `forge_server_main_fnc_saveHotState` saves both `GarageStore` and

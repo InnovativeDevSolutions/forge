@@ -15,6 +15,19 @@ pub struct Vehicle {
     pub fuel: f64,
     pub damage: f64,
     pub hit_points: HitPoints,
+    #[serde(default)]
+    pub look: VehicleLook,
+}
+
+/// How a stored vehicle looks: its paint and the parts it is fitted with.
+/// Empty for vehicles that were stored before this was saved.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VehicleLook {
+    pub textures: Vec<String>,
+    pub materials: Vec<String>,
+    /// Animation source name to phase.
+    pub components: HashMap<String, f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,6 +79,7 @@ impl Vehicle {
         fuel: f64,
         damage: f64,
         hit_points: HitPoints,
+        look: VehicleLook,
     ) -> Result<Self, GarageValidationError> {
         let vehicle = Self {
             plate: plate.into(),
@@ -73,6 +87,7 @@ impl Vehicle {
             fuel,
             damage,
             hit_points,
+            look,
         };
 
         vehicle.validate()?;
