@@ -202,20 +202,6 @@ GVAR(GarageContextServiceBaseClass) = compileFinal createHashMapFromArray [
         private _defaultHeading = _resolvedContext getOrDefault ["spawnHeading", getDir player];
         _self call ["selectSpawnLane", [_spawnLanes, _category, _defaultPosition, _defaultHeading]]
     }],
-    ["getExactSpawnLane", compileFinal {
-        params [["_category", "", [""]], ["_context", createHashMap, [createHashMap]]];
-
-        private _resolvedContext = _context;
-        if (_resolvedContext isEqualTo createHashMap) then {
-            _resolvedContext = _self call ["getContext", []];
-        };
-
-        private _normalizedCategory = GVAR(GarageHelperService) call ["normalizeGarageCategory", [_category]];
-        if (_normalizedCategory isEqualTo "") exitWith { createHashMap };
-
-        private _spawnLanes = _resolvedContext getOrDefault ["spawnLanes", createHashMap];
-        _spawnLanes getOrDefault [_normalizedCategory, createHashMap]
-    }],
     ["resolveContext", compileFinal {
         params [["_preferredGarageObject", objNull, [objNull]]];
 

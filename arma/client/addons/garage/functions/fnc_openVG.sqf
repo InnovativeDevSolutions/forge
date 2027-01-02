@@ -74,44 +74,16 @@ if !(GVAR(isPreLoaded)) then {
                 missionNamespace setVariable [QGVAR(activeVGContext), nil];
             };
 
-            private _veh = typeOf _obj;
-            private _textures = getObjectTextures _obj;
-            private _animationNames = animationNames _obj;
+            // The server brings out the real one, with the same look.
             private _context = missionNamespace getVariable [QGVAR(activeVGContext), createHashMap];
-            private _spawnCategory = GVAR(GarageHelperService) call ["resolveVGCategory", [_veh]];
-            private _spawnLane = GVAR(GarageContextService) call ["getExactSpawnLane", [_spawnCategory, _context]];
-            private _spawnLabel = GVAR(GarageHelperService) call ["resolveGarageCategoryLabel", [_spawnCategory]];
-
+            private _garage = _context getOrDefault ["sourceObject", objNull];
+            private _request = [getPlayerUID player, typeOf _obj, _garage, [_obj] call BFUNC(getVehicleCustomization)];
             { deleteVehicle _x } forEach _spawnedVehicles;
 
-            if (_spawnLane isEqualTo createHashMap) exitWith {
-                missionNamespace setVariable [QGVAR(activeVGNearbyVehicles), nil];
-                missionNamespace setVariable [QGVAR(activeVGContext), nil];
-                private _params = ["warning", "Virtual Garage", format ["This garage does not support spawning %1.", _spawnLabel], 4000];
-                EGVAR(notifications,NotificationService) call ["create", _params];
-            };
-
-            private _spawnPosition = _spawnLane getOrDefault ["spawnPosition", FORGE_VehSpawnPos];
-            private _spawnHeading = _spawnLane getOrDefault ["spawnHeading", getDir _obj];
-            private _createVehicle = createVehicle [_veh, _spawnPosition, [], 0, "CAN_COLLIDE"];
-            _createVehicle setDir _spawnHeading;
-
-            if (_textures isNotEqualTo []) then {
-                private _count = 0;
-                {
-                    _createVehicle setObjectTextureGlobal [_count, _x];
-                    _count = _count + 1;
-                } forEach _textures;
-            };
-
-            if (_animationNames isNotEqualTo []) then {
-                private _animationPhase = [];
-
-                for "_i" from 0 to count _animationNames -1 do {
-                    _animationPhase pushBack [_animationNames select _i, _obj animationPhase (_animationNames select _i)];
-                    { _createVehicle animate _x; } forEach _animationPhase;
-                };
-            };
+            // Once the preview is gone, or it would be in the way.
+            [{ (_this select 1) findIf { !isNull _x } < 0 }, {
+                [SRPC(garage,requestSpawnUnlocked), _this select 0] call CFUNC(serverEvent);
+            }, [_request, _spawnedVehicles]] call CFUNC(waitUntilAndExecute);
         };
 
         missionNamespace setVariable [QGVAR(activeVGNearbyVehicles), nil];

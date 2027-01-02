@@ -79,12 +79,13 @@
         const isCrewed = vehicle.isEmpty === false;
         const isFull = session.capacityUsed >= session.capacityMax;
         const isBusy = Boolean(pending);
+        const isOthers = Boolean(vehicle.isOthers);
 
         return [
             button(
                 pending === "store" ? "Storing..." : "Store vehicle",
                 true,
-                isBusy || isCrewed,
+                isBusy || isCrewed || isOthers,
                 () => actions.requestStoreSelected(),
             ),
             h(
@@ -112,11 +113,13 @@
             h(
                 "p",
                 { className: "garage-note" },
-                isCrewed
-                    ? "Everyone must get out before it can be stored."
-                    : isFull
-                      ? "The garage is full. Retrieve a vehicle to free a slot."
-                      : "Fuel, repairs and ammo are billed to your organization.",
+                isOthers
+                    ? "It belongs to another player. Only they can store it."
+                    : isCrewed
+                      ? "Everyone must get out before it can be stored."
+                      : isFull
+                        ? "The garage is full. Retrieve a vehicle to free a slot."
+                        : "Fuel, repairs and ammo are billed to your organization.",
             ),
         ];
     }

@@ -41,6 +41,12 @@ if (isNil QGVAR(VGRepository)) then { call FUNC(initVGRepository); true };
     };
 }] call CFUNC(addEventHandler);
 
+[QGVAR(responseSpawnUnlocked), {
+    params [["_message", "", [""]]];
+
+    EGVAR(notifications,NotificationService) call ["create", ["warning", "Virtual Garage", _message, 4000]];
+}] call CFUNC(addEventHandler);
+
 [QGVAR(initVG), {
     GVAR(VGRepository) call ["init", []];
 }] call CFUNC(addEventHandler);

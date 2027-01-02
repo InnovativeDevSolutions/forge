@@ -18,7 +18,7 @@ pub use bank::{
 pub use dispatch::{
     DispatchJsonMap, DispatchRecord, DispatchRequestMutationResult, DispatchRequestSubmitSeed,
 };
-pub use garage::{Garage, HitPoints, Vehicle};
+pub use garage::{Garage, HitPoints, Vehicle, VehicleLook};
 pub use locker::{Item, Locker};
 pub use org::{
     CreditLineSummary, DEFAULT_CREDIT_LINE_INTEREST_RATE, HotOrgRecord, MemberSummary, Org,

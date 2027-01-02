@@ -18,8 +18,8 @@ the client.
   details.
 - `fnc_initContextService.sqf` gathers nearby/current vehicle context.
 - `fnc_initPayloadService.sqf` builds browser hydrate payloads.
-- `fnc_initActionService.sqf` sends store/retrieve requests, forwards selected
-  nearby vehicle refuel/repair service requests, and handles action responses.
+- `fnc_initActionService.sqf` asks the server to store, retrieve, refuel, repair
+  or rearm a vehicle, and shows how it went.
 - `fnc_initUIBridge.sqf` pushes hydrate/sync events to the browser.
 - `fnc_openUI.sqf` opens `RscGarage`.
 - `fnc_openVG.sqf` opens the Arma garage-style virtual garage view.
@@ -38,13 +38,14 @@ the client.
 - `garage::close`
 
 ## Runtime Notes
-The client builds vehicle context and sends requests. The server garage addon
-and extension own stored vehicle state.
+The client shows the vehicles and sends requests. The server garage addon checks
+them, creates and removes the vehicles, and reads their fuel and damage itself.
+A vehicle that came out of a garage can only be stored by the player who brought
+it out.
 
-Virtual garage spawning resolves the active garage context and category lane,
-then finalizes only the vehicle selected in that BIS garage session. Nearby
-world vehicles are ignored as spawn candidates and are only used for the spawn
-blocking check at the resolved lane.
+The virtual garage uses Arma's garage screen as a preview. When it closes, the
+preview is removed and the server brings out the real vehicle with the same
+look, in the spot for its category.
 
 Refuel and repair buttons are available from the selected vehicle detail panel
 for nearby world vehicles. Stored records must be retrieved before they can be

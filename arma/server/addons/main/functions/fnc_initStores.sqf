@@ -36,6 +36,9 @@ if (isNil QEGVAR(garage,GarageStore)) then { call EFUNC(garage,initGarageStore);
 // VGarage
 if (isNil QEGVAR(garage,VGarageStore)) then { call EFUNC(garage,initVGStore); true };
 
+// Garage vehicles
+if (isNil QEGVAR(garage,VehicleService)) then { call EFUNC(garage,initVehicleService); true };
+
 // Locker
 if (isNil QEGVAR(locker,LockerStore)) then { call EFUNC(locker,initLockerStore); true };
 

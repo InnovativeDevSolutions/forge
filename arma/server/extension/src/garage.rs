@@ -3,7 +3,7 @@
 //! Provides Arma 3 extension commands for vehicle storage, retrieval, and updates.
 
 use arma_rs::{CallContext, Group};
-use forge_models::Vehicle;
+use forge_models::{Vehicle, VehicleLook};
 use forge_repositories::InMemoryGarageHotRepository;
 use forge_services::{GarageHotStateService, GarageService};
 use std::collections::HashMap;
@@ -130,6 +130,14 @@ pub(crate) fn remove_hot_garage(call_context: CallContext, key: String) -> Strin
     }
 }
 
+/// The vehicle's look, or an empty one when it is missing or malformed: a
+/// vehicle must never fail to be stored because of its paint.
+fn vehicle_look(data: &serde_json::Value) -> VehicleLook {
+    data.get("look")
+        .and_then(|look| serde_json::from_value(look.clone()).ok())
+        .unwrap_or_default()
+}
+
 pub(crate) fn add_hot_vehicle(call_context: CallContext, key: String, json_data: String) -> String {
     let resolved_uid = match resolve_uid(&key, &call_context) {
         Some(uid) => uid,
@@ -167,6 +175,7 @@ pub(crate) fn add_hot_vehicle(call_context: CallContext, key: String, json_data:
         fuel,
         damage,
         hit_points_json,
+        vehicle_look(&data),
     ) {
         Ok(garage) => {
             enqueue_save("garage", &resolved_uid.clone(), move || {
@@ -401,6 +410,7 @@ pub fn add_vehicle(call_context: CallContext, key: String, json_data: String) ->
         fuel,
         damage,
         hit_points_json,
+        vehicle_look(&data),
     ) {
         Ok(garage) => {
             log(
